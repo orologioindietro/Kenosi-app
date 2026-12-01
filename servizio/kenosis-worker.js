@@ -1,0 +1,353 @@
+/*
+ * Kenosis — servizio di sincronizzazione (Cloudflare Worker + D1)
+ *
+ * Il servizio NON può leggere i dati: ogni record e ogni file arriva già
+ * cifrato dal dispositivo con una chiave che nasce dalla password e non
+ * lascia mai il telefono. Qui si conservano solo:
+ *   - record cifrati (id casuale, data di modifica, testo cifrato)
+ *   - file cifrati
+ *   - per ogni dispositivo: l'indirizzo per le notifiche e i "momenti" in cui
+ *     svegliarlo (data, ora e una lettera per il tipo: senza dire cosa)
+ *
+ * Tipi di momento:  m = riepilogo del mattino   t = ora della terapia
+ *                   s = sollecito della terapia (se non è ancora stata segnata)
+ *                   r = rifiuti da mettere fuori   v = visita o accompagnamento
+ * I momenti di terapia (t, s) valgono per tutti i dispositivi collegati.
+ *
+ * Casella d'arrivo delle fatture: lo script sulla Gmail della cooperativa
+ * deposita qui le fatture e gli avvisi di pagamento che trova, GIÀ CIFRATI
+ * con una chiave che conoscono solo lo script e l'app. Il servizio vede solo
+ * un codice e un testo illeggibile; quando l'app li prende, il testo si cancella
+ * e resta solo il codice (così la stessa fattura non entra due volte).
+ */
+
+const MAX_RECORD = 200 * 1024;          // un record cifrato
+const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
+const MAX_PER_INVIO = 300;
+const ID_OK = /^[a-z0-9]{6,40}$/i;
+const NOVITA_OGNI_MS = 30 * 60 * 1000;
+const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
+const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
+const MAX_ARRIVO = 64 * 1024;           // una fattura cifrata
+const MAX_ARRIVI_PER_INVIO = 50;
+const ARRIVI_TENUTI_GIORNI = 400;       // i codici delle fatture già prese si ricordano per 400 giorni
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
+    try {
+      const risposta = await gestisci(request, env, ctx);
+      const h = new Headers(risposta.headers);
+      for (const [k, v] of Object.entries(cors())) h.set(k, v);
+      return new Response(risposta.body, { status: risposta.status, headers: h });
+    } catch (e) {
+      console.error(e);
+      return json({ errore: 'errore interno' }, 500);
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(promemoria(env));
+  }
+};
+
+function cors() {
+  return {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Kenosis-Token, X-Arrivi-Token',
+    'Access-Control-Max-Age': '86400'
+  };
+}
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+async function leggiConfig(env, k) {
+  const r = await env.DB.prepare('SELECT v FROM config WHERE k = ?').bind(k).first();
+  return r ? r.v : null;
+}
+async function sha256Hex(testo) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(testo));
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function uguali(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+async function autorizzato(request, env) {
+  const token = request.headers.get('X-Kenosis-Token') || '';
+  if (!/^[0-9a-f]{64}$/.test(token)) return false;
+  const atteso = await leggiConfig(env, 'token');
+  return !!atteso && uguali(await sha256Hex(token), atteso);
+}
+
+async function gestisci(request, env, ctx) {
+  const url = new URL(request.url);
+  const p = url.pathname.replace(/\/+$/, '');
+  const m = request.method;
+
+  if (p === '' || p === '/') return new Response('Kenosis: servizio di sincronizzazione attivo.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
+  // ---------------------------------------------------- senza autorizzazione
+  if (p === '/api/stato' && m === 'GET') {
+    const sale = await leggiConfig(env, 'sale');
+    return json({ pronto: !!sale, sale });
+  }
+
+  if (p === '/api/crea' && m === 'POST') {
+    const b = await request.json().catch(() => ({}));
+    if (!/^[0-9a-f]{32}$/.test(b.sale || '') || !/^[0-9a-f]{64}$/.test(b.token || '')) return json({ errore: 'dati non validi' }, 400);
+    const hash = await sha256Hex(b.token);
+    // Solo il primo dispositivo crea lo spazio: dopo, la password è fissata.
+    const r = await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('sale', ?)").bind(b.sale),
+      env.DB.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('token', ?)").bind(hash)
+    ]);
+    const salvatoSale = await leggiConfig(env, 'sale');
+    const salvatoToken = await leggiConfig(env, 'token');
+    if (salvatoSale !== b.sale || salvatoToken !== hash) return json({ errore: 'spazio già creato' }, 409);
+    return json({ ok: true, creato: r[0].meta.changes === 1 });
+  }
+
+  // Lo script delle fatture ha una sua chiave, diversa dalla password dello spazio:
+  // può solo depositare, non leggere niente.
+  if (p === '/api/arrivi' && m === 'POST' && request.headers.get('X-Arrivi-Token')) {
+    const token = request.headers.get('X-Arrivi-Token') || '';
+    const atteso = await leggiConfig(env, 'arrivi');
+    if (!/^[0-9a-f]{64}$/.test(token) || !atteso || !uguali(await sha256Hex(token), atteso)) return json({ errore: 'chiave dello script non valida' }, 401);
+    const b = await request.json().catch(() => null);
+    const lista = b && Array.isArray(b.arrivi) ? b.arrivi : null;
+    if (!lista || lista.length > MAX_ARRIVI_PER_INVIO) return json({ errore: 'dati non validi' }, 400);
+    for (const a of lista) {
+      if (!ID_OK.test(a.id || '') || typeof a.dati !== 'string' || !a.dati || a.dati.length > MAX_ARRIVO) return json({ errore: 'fattura non valida' }, 400);
+    }
+    await tabellaArrivi(env);
+    const ora = Date.now();
+    let nuovi = 0;
+    if (lista.length) {
+      const r = await env.DB.batch(lista.map(a => env.DB.prepare('INSERT OR IGNORE INTO arrivi (id, dati, t, preso) VALUES (?, ?, ?, 0)').bind(a.id, a.dati, ora)));
+      nuovi = r.reduce((n, x) => n + (x.meta.changes || 0), 0);
+    }
+    // Anche un invio vuoto conta: dice all'app che lo script sta controllando la posta.
+    await env.DB.prepare("INSERT INTO config (k, v) VALUES ('arriviContatto', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
+      .bind(JSON.stringify({ quando: new Date(ora).toISOString(), info: String((b && b.info) || '').slice(0, 200) })).run();
+    return json({ ok: true, nuovi });
+  }
+
+  // ------------------------------------------------------ con autorizzazione
+  if (!p.startsWith('/api/')) return json({ errore: 'non trovato' }, 404);
+  if (!(await autorizzato(request, env))) return json({ errore: 'password non valida' }, 401);
+
+  if (p === '/api/verifica' && m === 'POST') return json({ ok: true });
+
+  if (p === '/api/cambi' && m === 'GET') {
+    const da = Math.max(0, parseInt(url.searchParams.get('da') || '0', 10) || 0);
+    const { results } = await env.DB.prepare('SELECT id, ver, dati FROM record WHERE ver > ? ORDER BY ver LIMIT 300').bind(da).all();
+    return json({ record: results, ultimo: results.length ? results[results.length - 1].ver : da, altri: results.length === 300 });
+  }
+
+  if (p === '/api/invia' && m === 'POST') {
+    const b = await request.json().catch(() => null);
+    const lista = b && Array.isArray(b.record) ? b.record : null;
+    if (!lista || lista.length > MAX_PER_INVIO) return json({ errore: 'dati non validi' }, 400);
+    for (const r of lista) {
+      if (!ID_OK.test(r.id || '') || typeof r.dati !== 'string' || r.dati.length > MAX_RECORD || typeof r.agg !== 'string' || r.agg.length > 40) {
+        return json({ errore: 'record non valido' }, 400);
+      }
+    }
+    if (lista.length) {
+      // Vince la modifica più recente. Il numero di versione cresce sempre,
+      // così ogni dispositivo sa da dove riprendere.
+      await env.DB.batch(lista.map(r => env.DB.prepare(
+        `INSERT INTO record (id, agg, ver, dati) VALUES (?1, ?2, (SELECT COALESCE(MAX(ver), 0) + 1 FROM record), ?3)
+         ON CONFLICT(id) DO UPDATE SET agg = excluded.agg, ver = excluded.ver, dati = excluded.dati WHERE excluded.agg >= record.agg`
+      ).bind(r.id, r.agg, r.dati)));
+      if (ID_OK.test(b.dispositivo || '')) ctx.waitUntil(avvisaNovita(env, b.dispositivo));
+    }
+    return json({ ok: true, ricevuti: lista.length });
+  }
+
+  const mf = p.match(/^\/api\/file\/([a-z0-9]{6,40})$/i);
+  if (mf && m === 'PUT') {
+    const testo = await request.text();
+    if (testo.length > MAX_FILE) return json({ errore: 'file troppo grande' }, 413);
+    await env.DB.prepare('INSERT INTO file (id, dati, creato) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET dati = excluded.dati')
+      .bind(mf[1], testo, new Date().toISOString()).run();
+    return json({ ok: true });
+  }
+  if (mf && m === 'GET') {
+    const r = await env.DB.prepare('SELECT dati FROM file WHERE id = ?').bind(mf[1]).first();
+    if (!r) return json({ errore: 'file non trovato' }, 404);
+    return new Response(r.dati, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
+  if (mf && m === 'DELETE') {
+    await env.DB.prepare('DELETE FROM file WHERE id = ?').bind(mf[1]).run();
+    return json({ ok: true });
+  }
+
+  if (p === '/api/push-chiave' && m === 'GET') {
+    const v = await chiaviVapid(env);
+    return json({ chiave: v.pub });
+  }
+
+  if (p === '/api/dispositivo' && m === 'POST') {
+    const b = await request.json().catch(() => null);
+    if (!b || !ID_OK.test(b.id || '')) return json({ errore: 'dati non validi' }, 400);
+    const indirizzoOk = e => /^https:\/\//.test(e) || (env.PROVA_HTTP === '1' && /^http:\/\/localhost[:/]/.test(e)); // il secondo caso solo nei test locali
+    const sub = b.sub && typeof b.sub.endpoint === 'string' && indirizzoOk(b.sub.endpoint) ? JSON.stringify(b.sub) : null;
+    const ora = /^\d{2}:\d{2}$/.test(b.ora || '') ? b.ora : '08:30';
+    // La colonna "giorni" contiene i momenti in cui svegliare il dispositivo.
+    const giorni = Array.isArray(b.momenti) ? [...new Set(b.momenti.filter(g => typeof g === 'string' && MOMENTO_OK.test(g)))].slice(0, 800) : [];
+    await env.DB.prepare(
+      `INSERT INTO dispositivo (id, sub, ora, giorni, novita, agg) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+       ON CONFLICT(id) DO UPDATE SET sub = excluded.sub, ora = excluded.ora, giorni = excluded.giorni, novita = excluded.novita, agg = excluded.agg`
+    ).bind(b.id, sub, ora, JSON.stringify(giorni), b.novita ? 1 : 0, new Date().toISOString()).run();
+    return json({ ok: true, push: !!sub });
+  }
+
+  if (p === '/api/chiudi' && m === 'POST') {
+    // "La terapia di quell'ora è stata segnata": niente sollecito.
+    const b = await request.json().catch(() => null);
+    if (!b || !SLOT_OK.test(b.k || '')) return json({ errore: 'dati non validi' }, 400);
+    await tabellaChiusi(env);
+    await env.DB.prepare('INSERT OR IGNORE INTO chiusi (k, quando) VALUES (?, ?)').bind(b.k, Date.now()).run();
+    return json({ ok: true });
+  }
+
+  if (p === '/api/arrivi/chiave' && m === 'POST') {
+    // L'app registra (o toglie) la chiave dello script: qui ne resta solo l'impronta.
+    const b = await request.json().catch(() => null);
+    if (!b || (b.hash !== null && !/^[0-9a-f]{64}$/.test(b.hash || ''))) return json({ errore: 'dati non validi' }, 400);
+    if (b.hash === null) await env.DB.prepare("DELETE FROM config WHERE k IN ('arrivi', 'arriviContatto')").run();
+    else await env.DB.prepare("INSERT INTO config (k, v) VALUES ('arrivi', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(b.hash).run();
+    return json({ ok: true });
+  }
+
+  if (p === '/api/arrivi' && m === 'GET') {
+    await tabellaArrivi(env);
+    const { results } = await env.DB.prepare('SELECT id, dati, t FROM arrivi WHERE preso = 0 ORDER BY t LIMIT 100').all();
+    const c = await leggiConfig(env, 'arriviContatto');
+    let contatto = null;
+    try { contatto = c ? JSON.parse(c) : null; } catch (e) { contatto = null; }
+    return json({ arrivi: results, contatto, attivo: !!(await leggiConfig(env, 'arrivi')) });
+  }
+
+  if (p === '/api/arrivi/presi' && m === 'POST') {
+    const b = await request.json().catch(() => null);
+    const ids = b && Array.isArray(b.ids) ? b.ids.filter(x => ID_OK.test(x || '')).slice(0, 200) : null;
+    if (!ids) return json({ errore: 'dati non validi' }, 400);
+    await tabellaArrivi(env);
+    if (ids.length) await env.DB.batch(ids.map(id => env.DB.prepare("UPDATE arrivi SET preso = 1, dati = '' WHERE id = ?").bind(id)));
+    await env.DB.prepare('DELETE FROM arrivi WHERE preso = 1 AND t < ?').bind(Date.now() - ARRIVI_TENUTI_GIORNI * 86400000).run();
+    return json({ ok: true });
+  }
+
+  const md = p.match(/^\/api\/dispositivo\/([a-z0-9]{6,40})$/i);
+  if (md && m === 'DELETE') {
+    await env.DB.prepare('DELETE FROM dispositivo WHERE id = ?').bind(md[1]).run();
+    return json({ ok: true });
+  }
+
+  return json({ errore: 'non trovato' }, 404);
+}
+
+/* ------------------------------------------------------------- notifiche */
+
+function b64url(bytes) {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+const b64urlTesto = t => b64url(new TextEncoder().encode(t));
+
+async function chiaviVapid(env) {
+  const salvate = await leggiConfig(env, 'vapid');
+  if (salvate) return JSON.parse(salvate);
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const priv = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const pub = b64url(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+  const v = { priv, pub };
+  await env.DB.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('vapid', ?)").bind(JSON.stringify(v)).run();
+  return JSON.parse(await leggiConfig(env, 'vapid'));
+}
+
+// Notifica "vuota": dice solo al telefono di svegliarsi. Il testo lo
+// compone il telefono stesso con i suoi dati, così qui non passa nulla.
+async function inviaPush(env, sub, v) {
+  const aud = new URL(sub.endpoint).origin;
+  const header = b64urlTesto(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const corpo = b64urlTesto(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.CONTATTO || 'mailto:kenosis@example.org' }));
+  const chiave = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const firma = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chiave, new TextEncoder().encode(header + '.' + corpo)));
+  const res = await fetch(sub.endpoint, {
+    method: 'POST',
+    headers: { TTL: '43200', Urgency: 'normal', 'Content-Length': '0', Authorization: 'vapid t=' + header + '.' + corpo + '.' + b64url(firma) + ', k=' + v.pub }
+  });
+  return res.status;
+}
+
+function oraLocale(env) {
+  const parti = new Intl.DateTimeFormat('en-CA', {
+    timeZone: env.FUSO || 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(new Date());
+  const g = t => (parti.find(x => x.type === t) || {}).value;
+  return { data: g('year') + '-' + g('month') + '-' + g('day'), ora: g('hour') + ':' + g('minute') };
+}
+
+function tabellaArrivi(env) {
+  return env.DB.prepare('CREATE TABLE IF NOT EXISTS arrivi (id TEXT PRIMARY KEY, dati TEXT NOT NULL, t INTEGER NOT NULL, preso INTEGER NOT NULL DEFAULT 0)').run();
+}
+function tabellaChiusi(env) {
+  return env.DB.prepare('CREATE TABLE IF NOT EXISTS chiusi (k TEXT PRIMARY KEY, quando INTEGER NOT NULL)').run();
+}
+// "2026-11-25T08:30" -> minuti (ora locale trattata come se fosse UTC: serve solo a confrontare)
+const minuti = t => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)) / 60000;
+
+async function promemoria(env) {
+  await tabellaChiusi(env);
+  await env.DB.prepare('DELETE FROM chiusi WHERE quando < ?').bind(Date.now() - 3 * 86400000).run();
+  const { results } = await env.DB.prepare('SELECT id, sub, giorni, inviato FROM dispositivo').all();
+  if (!results.some(d => d.sub)) return;
+  const l = oraLocale(env);
+  const adesso = l.data + 'T' + l.ora;
+  const nAdesso = minuti(adesso);
+  const chiusi = new Set((await env.DB.prepare('SELECT k FROM chiusi').all()).results.map(r => r.k));
+  const leggi = d => { try { return JSON.parse(d.giorni || '[]').filter(x => typeof x === 'string' && MOMENTO_OK.test(x)); } catch (e) { return []; } };
+  const condivisi = new Set();
+  for (const d of results) for (const x of leggi(d)) if (x[17] === 't' || x[17] === 's') condivisi.add(x);
+  let v = null;
+  for (const d of results) {
+    if (!d.sub) continue;
+    const ultimo = d.inviato && SLOT_OK.test(d.inviato) ? minuti(d.inviato) : -Infinity;
+    const da = Math.max(ultimo, nAdesso - FINESTRA_MIN);
+    const tutti = new Set(leggi(d).filter(x => x[17] !== 't' && x[17] !== 's'));
+    condivisi.forEach(x => tutti.add(x));
+    const dovuti = [...tutti].filter(x => {
+      const n = minuti(x.slice(0, 16));
+      if (n <= da || n > nAdesso) return false;
+      if (x[17] === 's' && chiusi.has(x.slice(19))) return false;
+      return true;
+    });
+    if (!dovuti.length) continue;
+    v = v || await chiaviVapid(env);
+    const stato = await inviaPush(env, JSON.parse(d.sub), v).catch(() => 0);
+    if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
+    else if (stato >= 200 && stato < 300) await env.DB.prepare('UPDATE dispositivo SET inviato = ? WHERE id = ?').bind(adesso, d.id).run();
+  }
+}
+
+async function avvisaNovita(env, mittente) {
+  const limite = Date.now() - NOVITA_OGNI_MS;
+  const { results } = await env.DB.prepare('SELECT id, sub FROM dispositivo WHERE novita = 1 AND sub IS NOT NULL AND id != ? AND COALESCE(ultimaNovita, 0) < ?').bind(mittente, limite).all();
+  if (!results.length) return;
+  const v = await chiaviVapid(env);
+  for (const d of results) {
+    const stato = await inviaPush(env, JSON.parse(d.sub), v).catch(() => 0);
+    if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
+    else await env.DB.prepare('UPDATE dispositivo SET ultimaNovita = ? WHERE id = ?').bind(Date.now(), d.id).run();
+  }
+}

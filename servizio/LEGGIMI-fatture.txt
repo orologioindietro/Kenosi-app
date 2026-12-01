@@ -1,0 +1,91 @@
+KENOSIS 0.7 — LE FATTURE ARRIVANO DA SOLE
+==========================================
+
+Cosa fa
+-------
+Ogni 10 minuti uno script guarda la Gmail della cooperativa (cs.effata@gmail.com).
+- Le fatture elettroniche (anche quelle che arrivano da Tieni il Conto) entrano da sole
+  tra i pagamenti, già nella sezione giusta (acqua, luce, assicurazione…).
+  Se una si paga con l'addebito in banca, l'app lo scrive: "si paga da sola".
+- Gli avvisi scritti nel testo di un'email (TARI con PagoPA, F24, premi…) e gli avvisi
+  di Tieni il Conto senza fattura compaiono in Oggi come "Da controllare":
+  si controlla importo e scadenza e si tocca "Aggiungi ai pagamenti" oppure "Non serve".
+- L'app avvisa se una bolletta è molto più alta del solito, se una bolletta che arriva
+  sempre stavolta non è arrivata, e se una fattura sembra già pagata a mano.
+- Se una bolletta era già stata scritta a mano, non fa doppioni: la collega.
+- In Casa → Pagamenti, in fondo: "Chi ci manda le fatture".
+
+Tutto viaggia cifrato: il servizio su Cloudflare vede solo testo illeggibile.
+Lo script può solo depositare le fatture: non può leggere ospiti, terapie o altro.
+
+Ci vogliono 4 passi, una volta sola. Si fanno dal computer.
+
+
+1) AGGIORNA IL SERVIZIO SU CLOUDFLARE (2 minuti)
+-----------------------------------------------
+- Apri dash.cloudflare.com → Workers & Pages → kenosis-sync → "Modifica codice" (Edit code).
+- Seleziona tutto il codice che c'è (Ctrl+A) e cancellalo.
+- Apri il file kenosis-worker.js, copia tutto, incollalo lì.
+- Premi "Distribuisci" (Deploy).
+Non serve altro: la nuova tabella si crea da sola.
+
+
+2) NELL'APP: PREPARA LA CHIAVE
+------------------------------
+Su un telefono già collegato (o dal PC):
+Impostazioni → Fatture automatiche → "Prepara il collegamento" → "Copia la chiave".
+(Non è il codice della comunità: è un'altra cosa, serve solo allo script.)
+Mandatela a te stesso, per esempio su WhatsApp, per averla sul computer.
+
+
+3) ACCENDI LO SCRIPT SULLA GMAIL DELLA COOPERATIVA
+--------------------------------------------------
+- Sul computer, entra in Google con cs.effata@gmail.com e apri script.google.com
+- "Nuovo progetto". Cancella quello che c'è.
+- Apri il file Kenosis-fatture.gs, copia tutto e incollalo.
+- In alto trovi:  const CHIAVE = 'INCOLLA-QUI-LA-CHIAVE';
+  Sostituisci INCOLLA-QUI-LA-CHIAVE con la chiave copiata dall'app (lascia gli apici ' ').
+- Salva (icona del dischetto).
+- In alto, accanto a "Esegui", scegli la funzione "avvia" e premi "Esegui".
+- Google chiede i permessi: "Esamina autorizzazioni" → scegli cs.effata@gmail.com →
+  "Avanzate" → "Vai a Progetto senza titolo (non sicuro)" → "Consenti".
+  (Dice "non sicuro" solo perché lo script lo avete voi e non è passato dal controllo di Google.)
+- Fatto. In basso compare: "Acceso: controllerò la posta ogni 10 minuti".
+  Nell'app, in Impostazioni, vedrai: "Lo script ha controllato la posta … fa".
+
+La prima volta rilegge le email degli ultimi 400 giorni: così l'app impara chi vi manda
+le fatture e ogni quanto. Le fatture vecchie e già scadute finiscono nello storico,
+NON in Oggi: non vi ritrovate centinaia di "scaduti".
+
+Facoltativo, per leggere anche le bollette in PDF: nello script, a sinistra,
+"Servizi" → "+" → "Drive API" → "Aggiungi". Poi di nuovo "avvia" → "Esegui".
+
+
+4) FAI ARRIVARE TUTTO A cs.effata@gmail.com
+-------------------------------------------
+- Tieni il Conto / Digital Hub Zucchetti: nelle impostazioni delle notifiche metti
+  cs.effata@gmail.com come indirizzo per gli avvisi delle fatture ricevute.
+  Se non trovi dove si fa, chiedi all'assistenza Zucchetti:
+  "Vorrei ricevere per email, all'indirizzo cs.effata@gmail.com, l'avviso di ogni
+   fattura passiva ricevuta, se possibile con allegato il file XML."
+- Se le bollette di Free Energy o AQP arrivano anche per email a Michele:
+  Gmail di Michele → Impostazioni → "Inoltro e POP/IMAP" → aggiungi cs.effata@gmail.com
+  (arriva un codice a cs.effata: confermalo). Poi crea un filtro con l'indirizzo da cui
+  arrivano le bollette → "Inoltra a cs.effata@gmail.com". Così lo script non tocca mai la
+  posta personale di Michele.
+- Più avanti, la cosa più pulita: presso i fornitori cambiare l'email di recapito
+  delle bollette con cs.effata@gmail.com.
+
+
+SE QUALCOSA NON VA
+------------------
+- Nell'app c'è scritto "Da qualche ora lo script non controlla la posta":
+  apri lo script e premi di nuovo "Esegui" su "avvia".
+- Lo script scrive "La chiave non è più valida": nell'app rifai
+  "Prepara il collegamento", copia la chiave nuova e incollala nello script.
+- Per spegnerlo: nello script scegli "ferma" e premi "Esegui".
+- Per fargli rileggere tutto da capo: "ricomincia" e poi "avvia".
+  Le fatture già entrate non entrano due volte.
+
+Nota: l'app è ancora una versione di prova. Collegando la Gmail vera entrano fatture
+vere (non dati sanitari): fatelo quando vi sentite pronti.
