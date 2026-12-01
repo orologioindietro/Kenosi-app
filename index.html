@@ -5804,6 +5804,41 @@ azioni['arrivi-scollega'] = async () => {
   render();
 };
 
+/* ---------------------------------------------------------- dati di esempio */
+// Fatture "arrivate da sole" dalla Gmail della cooperativa: tutte inventate.
+async function esempiFattureArrivate(t, pag) {
+  const id = () => 'fa' + [...crypto.getRandomValues(new Uint8Array(15))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const base = { v: 1, attendibile: true, fonte: 'xml', mittente: 'Fatture (esempio) <fatture@esempio.invalid>', domiciliata: false };
+  const ieri = new Date(Date.now() - 864e5).toISOString();
+  const pagata = async (vid, chi, come) => {
+    const v = voce(vid);
+    if (!v) return;
+    Object.assign(v, { attiva: false, chiusaIl: v.prossima, esempio: true });
+    await salva('voci', v);
+    await salva('eventi', { id: uid(), voceId: v.id, servizio: pag, data: v.prossima, ora: '10:00', chi, tipo: 'pagato', importo: v.importo, come, creato: adesso(), esempio: true });
+  };
+  const nuova = async (d, x) => { await applicaArrivo(d, x); const v = voce(x); if (v) { v.esempio = true; await salva('voci', v); } return x; };
+  // acqua: tre bollette pagate, poi una molto più alta del solito
+  for (const [g, imp] of [[-185, 41.8], [-124, 39.5], [-63, 43.1]]) {
+    const x = await nuova(Object.assign({}, base, { tipo: 'fattura', fornitore: 'Acque del Sud (esempio) S.p.A.', piva: 'IT00000000001', numero: 'A' + (200 + g), data: piuGiorni(t, g),
+      scadenza: piuGiorni(t, g + 20), importo: imp, descrizione: 'Servizio idrico integrato (esempio)', oggetto: 'Fattura acqua (esempio)', ricevuto: ieri }), id());
+    await pagata(x, 'Michele', 'Bollettino o PagoPA');
+  }
+  await nuova(Object.assign({}, base, { tipo: 'fattura', fornitore: 'Acque del Sud (esempio) S.p.A.', piva: 'IT00000000001', numero: 'A202', data: piuGiorni(t, -2),
+    scadenza: piuGiorni(t, 14), importo: 78.9, descrizione: 'Servizio idrico integrato, conguaglio (esempio)', oggetto: 'Fattura acqua (esempio)', ricevuto: adesso() }), id());
+  // internet: arriva ogni mese, stavolta no
+  for (const g of [-110, -80, -50]) {
+    const x = await nuova(Object.assign({}, base, { tipo: 'fattura', fornitore: 'FIBRA VELOCE ESEMPIO SRL', piva: 'IT00000000002', numero: 'T' + (200 + g), data: piuGiorni(t, g),
+      scadenza: piuGiorni(t, g + 15), importo: 24.4, domiciliata: true, descrizione: 'Linea internet in fibra (esempio)', oggetto: 'Fattura internet (esempio)', ricevuto: ieri }), id());
+    await pagata(x, 'Michele', 'Addebito in banca');
+  }
+  // un avviso letto dall'email e uno di Tieni il Conto: da controllare
+  await nuova(Object.assign({}, base, { tipo: 'avviso', attendibile: false, fonte: 'email', fornitore: 'Comune di Esempio', mittente: 'Comune di Esempio <tributi@esempio.invalid>',
+    oggetto: 'Avviso di pagamento TARI - rata 2 (esempio)', data: t, scadenza: piuGiorni(t, 16), importo: 120, pagopa: true, descrizione: 'Avviso di pagamento TARI - rata 2 (esempio)', ricevuto: adesso() }), id());
+  await nuova(Object.assign({}, base, { tipo: 'notifica', attendibile: false, fonte: 'email', fornitore: 'Ferramenta Rossi (esempio)', numero: '55/2026', mittente: 'Tieni il Conto <noreply@esempio.invalid>',
+    oggetto: 'Nuova fattura ricevuta (esempio)', data: t, scadenza: null, importo: null, descrizione: 'Nuova fattura ricevuta (esempio)', ricevuto: adesso() }), id());
+}
+
 /* =========================================================== router */
 
 function rotta() {
@@ -6141,7 +6176,6 @@ async function caricaEsempio() {
   const voci = [
     { nome: 'Luce — Enel (esempio)', pag: 'Luce', categoria: 'Pagamenti', servizio: pag, prossima: piuGiorni(t, -3), ric: null, importo: 184.5, responsabile: 'Michele', chiusura: 'pagato' },
     { nome: 'Gas (esempio)', pag: 'Gas', categoria: 'Pagamenti', servizio: pag, prossima: piuGiorni(t, 9), ric: null, importo: 96.2, responsabile: 'Michele', chiusura: 'pagato', incarico: { chi: 'Michele', quando: piuGiorni(t, -1) + 'T17:20:00.000Z' } },
-    { nome: 'Acqua (esempio)', pag: 'Acqua', categoria: 'Pagamenti', servizio: pag, prossima: piuGiorni(t, 20), ric: null, importo: 41.8, responsabile: 'Michele', chiusura: 'pagato' },
     { nome: 'Telefono e internet (esempio)', pag: 'Telefono e internet', categoria: 'Pagamenti', servizio: pag, prossima: piuGiorni(t, 7), ric: { ogni: 1, unita: 'mesi' }, importo: 29.9, domiciliato: true, chiusura: 'pagato' },
     { nome: 'Polizza RC struttura (esempio)', pag: 'Assicurazione', categoria: 'Pagamenti', servizio: pag, prossima: piuGiorni(t, 5), ric: { ogni: 1, unita: 'anni' }, importo: 1250, responsabile: 'Michele', avviso: 30, chiusura: 'pagato' },
     { nome: 'Commercialista (esempio)', pag: 'Commercialista', categoria: 'Pagamenti', servizio: pag, prossima: piuGiorni(t, 12), ric: { ogni: 3, unita: 'mesi' }, importo: 350, responsabile: 'Michele', avviso: 7, chiusura: 'pagato' },
@@ -6157,6 +6191,7 @@ async function caricaEsempio() {
   await nuovo('eventi', { tipo: 'pagato', voceId: null, servizio: pag, data: piuGiorni(t, -62), ora: '10:05', chi: 'Michele', importo: 172.3, come: 'Bonifico', nome: 'Luce — Enel, bimestre precedente (esempio)', pag: 'Luce' });
   await nuovo('eventi', { tipo: 'pagato', voceId: null, servizio: pag, data: piuGiorni(t, -35), ora: '11:30', chi: 'Rita', importo: 39.6, come: 'Bollettino o PagoPA', nome: 'Acqua, trimestre precedente (esempio)', pag: 'Acqua' });
   await nuovo('eventi', { tipo: 'pagato', voceId: null, servizio: pag, data: piuGiorni(t, -20), ora: '09:45', chi: 'Michele', importo: 480, come: 'Carta', nome: 'Assicurazione pulmino (esempio)', pag: 'Assicurazione pulmino' });
+  await esempiFattureArrivate(t, pag);
   await nuovo('servizi', { tipo: 'modello', nome: 'Revisione del pulmino (esempio)', cosa: 'scadenza', ric: { ogni: 1, unita: 'anni' }, icona: 'car', categoria: 'Servizi della casa', ordine: 1 });
 
   const spesa = (servizioDiTipo('spesa') || {}).id;
