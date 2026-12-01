@@ -396,7 +396,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '0.6 (prova)';
+const VERSIONE = '0.7 (prova)';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const RESPONSABILI = ['Rita', 'Michele', 'Entrambi'];
 const CATEGORIE = ['Pagamenti', 'Servizi della casa', 'Salute ospiti', 'Personale', 'Autorizzazioni e certificati', 'Ospiti', 'Altro'];
@@ -1203,7 +1203,7 @@ function rigaVoce(v, opz = {}) {
   const etichetta = pag ? (v.pag || 'Pagamento') : categoria(v);
   const q = quantoManca(v.prossima, pag);
   const pezzi = [semplifica(v.nome).startsWith(semplifica(etichetta)) ? null : etichetta, v.importo != null ? euro(v.importo) : null,
-    v.domiciliato ? 'si paga da solo' : (v.responsabile && v.responsabile !== 'Entrambi' ? v.responsabile : null), o && !String(v.nome).includes(o.nome) ? o.nome : null].filter(Boolean);
+    v.domiciliato ? 'si paga da solo' : (v.responsabile && v.responsabile !== 'Entrambi' ? v.responsabile : null), o && !String(v.nome).includes(o.nome) ? o.nome : null, ...etichetteAuto(v)].filter(Boolean);
   const quando = chiusa ? 'Chiusa' + (v.chiusaIl ? ' il ' + fmtD(v.chiusaIl) : '') : '<span class="quando-scade ' + q.cls + '">' + esc(q.t) + '</span>';
   const check = opz.check !== false && !chiusa
     ? '<a class="check" href="#/segna?voce=' + v.id + '" aria-label="' + (pag ? 'Segna come pagato: ' : 'Segna come fatto: ') + esc(v.nome) + '">' + ic('check', 22, 2.6) + '</a>' : '';
@@ -1214,7 +1214,7 @@ function rigaVoce(v, opz = {}) {
 function cardPagamento(v) {
   const q = quantoManca(v.prossima, true);
   const o = ospite(v.ospiteId);
-  const altro = [v.domiciliato ? 'si paga da solo: controlla l\'addebito' : null, o && !String(v.nome).includes(o.nome) ? o.nome : null].filter(Boolean).join(' · ');
+  const altro = [v.domiciliato ? 'si paga da solo: controlla l\'addebito' : null, o && !String(v.nome).includes(o.nome) ? o.nome : null, ...etichetteAuto(v)].filter(Boolean).join(' · ');
   // un addebito in banca si controlla solo quando la data è passata: prima non c'è niente da toccare
   const az = v.domiciliato ? (v.prossima <= oggi() ? '<a class="cosa-az p" href="#/segna?voce=' + v.id + '">Controllato</a>' : '')
     : '<a class="cosa-az ok" href="#/segna?voce=' + v.id + '">Pagato</a>';
@@ -1534,7 +1534,7 @@ function coseDiOggi() {
     const o = ospite(v.ospiteId);
     const inc = v.incarico && v.incarico.chi ? (v.incarico.chi === utente() ? 'te ne occupi tu' : 'se ne occupa ' + v.incarico.chi) : null;
     const meta = [v.importo != null ? euro(v.importo) : null, rit ? (ePagamento(v) ? 'scadeva ' : 'era per ') + fmt(v.prossima) : null,
-      v.domiciliato ? 'addebito in banca: controlla che ci sia' : inc || (v.responsabile && v.responsabile !== 'Entrambi' ? v.responsabile : null), o && !v.nome.includes(o.nome) ? o.nome : null].filter(Boolean).join(' · ');
+      v.domiciliato ? 'addebito in banca: controlla che ci sia' : inc || (v.responsabile && v.responsabile !== 'Entrambi' ? v.responsabile : null), o && !v.nome.includes(o.nome) ? o.nome : null, ...etichetteAuto(v)].filter(Boolean).join(' · ');
     let azione;
     if (v.tipo === 'misura') azione = { href: '#/misura?voce=' + v.id, testo: 'Scrivi', tipo: 'p' };
     else if (v.domiciliato) azione = { href: '#/segna?voce=' + v.id, testo: 'Controllato' };
@@ -1567,6 +1567,7 @@ function coseDiOggi() {
   const inAttesa = ordiniInRitardo();
   if (inAttesa.length) cose.push({ titolo: 'Medicine ordinate, non ancora arrivate', meta: inAttesa.slice(0, 3).map(f => f.nome + ' (ordinato ' + fmt(f.ordinatoIl) + ')').join(', ') + (inAttesa.length > 3 ? '…' : ''),
     azione: { href: '#/servizio/' + ((servizioDiTipo('farmacia') || {}).id || ''), testo: 'Controlla', tipo: 'p' }, cls: 'amber' });
+  cose.push(...coseArrivi());
   const adesso = cose.filter(c => !c.ora || c.ora <= ora);
   const dopo = cose.filter(c => c.ora && c.ora > ora).sort((a, b) => a.ora.localeCompare(b.ora));
   // prima le medicine in ritardo, poi le altre cose in ritardo, poi le medicine, poi il resto
@@ -1589,8 +1590,8 @@ function vOggi() {
   let h = testata(saluto() + nome, { kicker: fmtLungo(t).replace(/ \d{4}$/, ''), destra });
   if (collegato()) h += '<a class="sync-pill ' + classeStatoSync() + '" href="#/collega" data-stato-sync>' + esc(testoStatoSync()) + '</a>';
   const daFare = tutte + chiarire.length;
-  h += effie(daFare ? 'Oggi ci sono <b>' + plur(daFare, 'cosa', 'cose') + '</b> da fare. Quando ne finisci una, tocca il suo pulsante.'
-    : 'Per oggi è <b>tutto fatto</b>. Se arriva qualcosa di nuovo, tocca <b>Aggiungi</b>.');
+  h += effie((daFare ? 'Oggi ci sono <b>' + plur(daFare, 'cosa', 'cose') + '</b> da fare. Quando ne finisci una, tocca il suo pulsante.'
+    : 'Per oggi è <b>tutto fatto</b>. Se arriva qualcosa di nuovo, tocca <b>Aggiungi</b>.') + fraseArrivi());
   h += bannerNonCollegato() + bannerUnico() + '<main class="pad">';
   if (chiarire.length) {
     h += sezione('Da chiarire', chiarire.length, 'rust') +
@@ -1850,7 +1851,7 @@ function vScadenze(q) {
   }
   h += '<div class="pad" style="margin-bottom:4px"><div class="seg"><a href="#/scadenze?vista=data" class="' + (vista === 'data' ? 'on' : '') + '">Per data</a><a href="#/scadenze?vista=cat" class="' + (vista === 'cat' ? 'on' : '') + '">Per categoria</a><a href="#/scadenze?vista=chiuse" class="' + (vista === 'chiuse' ? 'on' : '') + '">Chiuse</a></div></div><main class="pad">';
   if (vista === 'chiuse') {
-    const chiuse = S.voci.filter(v => v.attiva === false).sort((a, b) => (b.chiusaIl || '').localeCompare(a.chiusaIl || ''));
+    const chiuse = S.voci.filter(v => v.attiva === false && !v.proposta && !v.scartata).sort((a, b) => (b.chiusaIl || '').localeCompare(a.chiusaIl || ''));
     h += chiuse.length ? chiuse.map(v => rigaVoce(v, { check: false })).join('') : '<p class="empty">Nessuna.</p>';
   } else if (!att.length) {
     h += '<p class="empty">Ancora nessuna scadenza.</p><a class="btn btn-primary" href="#/nuova-voce">' + ic('plus') + ' Nuova scadenza</a>';
@@ -1889,6 +1890,7 @@ function calendario(eventi) {
 function vVoce(id) {
   const v = voce(id);
   if (!v) return nonTrovato();
+  if (v.proposta || v.scartata) return vArrivo(id);
   if (ePagamento(v)) return vVocePagamento(v);
   const o = ospite(v.ospiteId);
   const sv = servizio(v.servizio);
@@ -2113,7 +2115,7 @@ function vGiaFatto(q) {
   const sel = v ? 'v:' + v.id : q.get('servizio') ? 's:' + q.get('servizio') : (q.get('sel') || '');
   const fatte = parseInt(q.get('fatte'), 10) || 0;
   const opzServizi = serviziOrdinati().map(s => '<option value="s:' + esc(s.id) + '"' + ('s:' + s.id === sel ? ' selected' : '') + '>' + esc(s.nome) + '</option>').join('');
-  const opzVoci = [...S.voci].sort(perNome).map(x =>
+  const opzVoci = S.voci.filter(x => !x.proposta && !x.scartata).sort(perNome).map(x =>
     '<option value="v:' + x.id + '"' + ('v:' + x.id === sel ? ' selected' : '') + '>' + esc(x.nome) + (ospite(x.ospiteId) ? ' — ' + esc(ospite(x.ospiteId).nome) : '') + '</option>').join('');
   let h = testata('Una cosa già fatta', { indietro: true, sub: 'Va nel diario. Non sposta le prossime scadenze.' }) + '<main class="pad">';
   if (fatte) h += banner('green', plur(fatte, 'aggiunta', 'aggiunte') + ' al diario. Puoi continuare con la prossima.', 'check');
@@ -3438,6 +3440,7 @@ function vPagamenti(sv) {
   if (dom.length) h += sezione('Si pagano da soli', dom.length) + '<p class="hint" style="margin:0 2px">Addebito in banca: non vanno pagati a mano. Passata la data, controlla che l\'addebito ci sia e tocca «Controllato».</p>' + dom.map(cardPagamento).join('');
   h += '<div class="two" style="margin-top:14px"><a class="btn btn-sm" href="#/pagamenti?v=pagati">' + ic('check', 20) + ' Pagati</a><a class="btn btn-sm" href="#/pagamenti?v=ricevute">' + ic('ricevuta', 20) + ' Ricevute</a></div>';
   h += '<a class="btn btn-sm" href="#/gia-fatto?servizio=' + sv.id + '">' + ic('plus', 20) + ' Segna un pagamento già fatto</a>';
+  if (S.voci.some(eAuto)) h += '<a class="btn btn-sm" href="#/fornitori">' + ic('doc', 20) + ' Chi ci manda le fatture</a>';
   return h + '</main>' + barra('casa');
 }
 // Le pagine interne: una sezione (bollette, assicurazioni…), tutti i pagati, le ricevute.
@@ -3511,6 +3514,9 @@ function vVocePagamento(v) {
     '<div style="min-width:0"><div class="h-importo">' + esc(v.importo != null ? euro(v.importo) : 'Importo da vedere') + '</div>' +
     '<div class="h-sub"><span class="quando-scade ' + (chiusa ? '' : q.cls) + '">' + esc(chiusa ? 'Chiuso' + (v.chiusaIl ? ' il ' + fmtD(v.chiusaIl) : '') : q.t) + '</span></div>' +
     '<div class="hint" style="margin-top:2px">' + esc((chiusa ? 'Era per ' : 'Scadenza: ') + fmtLungo(v.prossima)) + '</div></div></div>';
+  if (v.auto) h += banner(etichetteAuto(v).length ? 'amber' : '', '<b>' + (v.auto.collegata ? 'È arrivata la fattura' : 'Arrivata da sola') + '</b> da ' + esc(nomeBreve(v.auto.fornitore)) +
+    (v.auto.numero ? ' (n. ' + esc(v.auto.numero) + ')' : '') + (etichetteAuto(v).length ? ': ' + esc(etichetteAuto(v).join(', ')) + '.' : '.') +
+    (v.auto.alta ? ' Di solito circa ' + esc(euro(v.auto.alta)) + '.' : ''), 'info');
   if (!chiusa) {
     if (v.domiciliato) h += banner('green', '<b>Si paga da solo</b> (addebito in banca). Passata la data, controlla in banca che l\'addebito ci sia.');
     if (v.incarico && v.incarico.chi) {
@@ -4461,6 +4467,7 @@ function vImpostazioni() {
   h += '<div class="box"><h3>Lettura</h3><div class="chips"><label><input type="checkbox" name="grande-set"' + (S.kv.grande ? ' checked' : '') + '><span>Testo più grande</span></label></div></div>';
   h += '<a class="box" href="#/collega" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit"><span class="dicon ' + (collegato() ? '' : 'rust') + '">' + ic('link', 24) + '</span>' +
     '<span class="row-main"><span class="row-title">Collega i telefoni</span><span class="row-meta" data-stato-sync>' + esc(testoStatoSync()) + '</span></span>' + ic('chev', 20) + '</a>';
+  h += boxArrivi();
   h += '<div class="box"><h3>Notifiche</h3><p class="hint" style="margin:0 0 10px">Su questo dispositivo: <b>' + esc(statoNotifiche()) + '</b>. ' +
     (collegato() ? 'Arrivano agli orari della terapia, la mattina e la sera prima dei rifiuti.' : 'Senza sincronizzazione il riepilogo arriva quando decide il telefono; collegando il dispositivo arriva all\'orario giusto.') + '</p>' +
     (suIPhone() && !installata() ? '<p class="hint" style="margin:0 0 10px"><b>Su iPhone:</b> gli avvisi arrivano solo aprendo Kenosis dalla schermata Home (Condividi → «Aggiungi alla schermata Home»).</p>' : '') +
@@ -4913,6 +4920,7 @@ async function sincronizzaOra() {
     SY.stato = 'ok';
     SY.errore = '';
     SY.ultimoOk = Date.now();
+    setTimeout(() => controllaArrivi().catch(() => {}), 0);
     // gli orari dei promemoria si ricalcolano quando arriva qualcosa (dopoModifica) o ogni 10 minuti:
     // con un controllo ogni 5 secondi, farlo ogni volta sarebbe lavoro inutile per il telefono
     if (Date.now() - (SY.dispQuando || 0) > 10 * 60 * 1000) { SY.dispQuando = Date.now(); aggiornaDispositivo().catch(() => {}); }
@@ -5331,6 +5339,461 @@ azioni.scollega = async function () {
     render();
   };
 
+/* ================================================ fatture che arrivano da sole */
+// Lo script sulla Gmail della cooperativa mette nella casella del servizio le fatture
+// e gli avvisi di pagamento che trova, cifrati con una chiave che conoscono solo lui
+// e l'app. Qui l'app li apre e li trasforma in scadenze:
+//  - le fatture elettroniche (dati sicuri) entrano da sole tra i pagamenti;
+//  - gli avvisi letti dal testo di un'email aspettano un tocco: "Da controllare".
+
+const ARR = { ultimo: 0, tentato: false, inCorso: false, contatto: null, attivo: null, errore: '' };
+const ARR_CHIAVI = new Map();
+
+function confArrivi() {
+  const sv = S.servizi.find(s => s.conf && s.conf.arrivi && s.conf.arrivi.k);
+  return (sv && sv.conf.arrivi) || null;
+}
+const eAuto = v => !!(v && v.auto);
+const proposte = () => S.voci.filter(v => v.proposta && !v.scartata).sort((a, b) => (a.creato || '').localeCompare(b.creato || ''));
+
+/* ---------------------------------------------------------- cifratura */
+// Flusso HMAC-SHA256 a contatore + firma HMAC: la stessa dello script.
+async function chiaviArrivi(kB64) {
+  if (ARR_CHIAVI.has(kB64)) return ARR_CHIAVI.get(kB64);
+  const K = await crypto.subtle.importKey('raw', daB64(kB64), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const deriva = async s => new Uint8Array(await crypto.subtle.sign('HMAC', K, new TextEncoder().encode(s)));
+  const hmac = async raw => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  const c = { enc: await hmac(await deriva('kenosis-arrivi-cifra')), mac: await hmac(await deriva('kenosis-arrivi-firma')), token: CIFRA.hex(await deriva('kenosis-arrivi-accesso')) };
+  ARR_CHIAVI.set(kB64, c);
+  return c;
+}
+async function apriArrivo(ch, testo) {
+  if (!/^a1\./.test(testo || '')) throw new Error('formato sconosciuto');
+  const b = daB64(testo.slice(3));
+  if (b.length < 49) throw new Error('troppo corto');
+  const N = b.subarray(0, 16), C = b.subarray(16, b.length - 32), firma = b.subarray(b.length - 32);
+  const firmato = new Uint8Array(18 + C.length);
+  firmato.set([97, 49]); firmato.set(N, 2); firmato.set(C, 18);
+  if (!(await crypto.subtle.verify('HMAC', ch.mac, firma, firmato))) throw new Error('firma non valida');
+  const P = new Uint8Array(C.length);
+  const blocco = new Uint8Array(20);
+  blocco.set(N);
+  for (let i = 0; i * 32 < C.length; i++) {
+    new DataView(blocco.buffer).setUint32(16, i);
+    const flusso = new Uint8Array(await crypto.subtle.sign('HMAC', ch.enc, blocco));
+    for (let j = 0; j < 32 && i * 32 + j < C.length; j++) P[i * 32 + j] = C[i * 32 + j] ^ flusso[j];
+  }
+  return JSON.parse(new TextDecoder().decode(P));
+}
+function codiceArrivi(conf) {
+  const j = JSON.stringify({ u: conn().url, k: conf.k });
+  return 'KNS1.' + btoa(j).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/* ---------------------------------------------------------- collegamento */
+async function preparaArrivi() {
+  const kB64 = inB64(crypto.getRandomValues(new Uint8Array(32)));
+  const ch = await chiaviArrivi(kB64);
+  const hash = CIFRA.hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ch.token)));
+  await api('POST', '/api/arrivi/chiave', { hash });
+  let sv = servizioDiTipo('pagamenti');
+  if (!sv) {
+    const b = SERVIZI_BASE.find(x => x.tipo === 'pagamenti');
+    sv = JSON.parse(JSON.stringify(b));
+    sv.ordine = serviziOrdinati().length + 1;
+  }
+  sv.conf = Object.assign({}, sv.conf, { arrivi: { k: kB64, creato: adesso(), da: utente() } });
+  await salva('servizi', sv);
+  ARR.attivo = true; ARR.contatto = null; ARR.ultimo = 0;
+}
+async function scollegaArrivi() {
+  try { await api('POST', '/api/arrivi/chiave', { hash: null }); } catch (e) { /* il servizio rifiuterà comunque una chiave che l'app non ha più */ }
+  for (const sv of S.servizi.filter(s => s.conf && s.conf.arrivi)) {
+    sv.conf = Object.assign({}, sv.conf);
+    delete sv.conf.arrivi;
+    await salva('servizi', sv);
+  }
+  ARR.attivo = false; ARR.contatto = null;
+}
+
+/* ---------------------------------------------------------- ricezione */
+async function controllaArrivi(forza) {
+  const conf = confArrivi();
+  if (!collegato() || !conf || ARR.inCorso) return 0;
+  if (!forza && Date.now() - ARR.ultimo < 120 * 1000) return 0;
+  ARR.inCorso = true;
+  ARR.tentato = true;
+  const prima = JSON.stringify([ARR.contatto, ARR.attivo, ARR.errore]);
+  let nuovi = 0;
+  try {
+    const ch = await chiaviArrivi(conf.k);
+    const r = await api('GET', '/api/arrivi');
+    ARR.ultimo = Date.now();
+    ARR.contatto = r.contatto || null;
+    ARR.attivo = !!r.attivo;
+    ARR.errore = '';
+    const presi = [];
+    for (const a of r.arrivi || []) {
+      let d = null;
+      try { d = await apriArrivo(ch, a.dati); } catch (e) { d = null; }   // chiave vecchia o dato rovinato: si scarta
+      if (d && (await applicaArrivo(d, a.id))) nuovi++;
+      presi.push(a.id);
+    }
+    if (presi.length) await api('POST', '/api/arrivi/presi', { ids: presi });
+  } catch (e) {
+    ARR.errore = e.message || String(e);
+  } finally {
+    ARR.inCorso = false;
+  }
+  if (nuovi) { dopoModifica(); ridisegnaSePossibile(); }
+  else if (prima !== JSON.stringify([ARR.contatto, ARR.attivo, ARR.errore]) && (rotta().parti[0] || '') === 'impostazioni' && !formSporco && !bloccato) render();
+  return nuovi;
+}
+
+const SIGLE = /[\s,]*\b(s\.?\s?p\.?\s?a|s\.?\s?r\.?\s?l(\.?\s?s)?|s\.?\s?n\.?\s?c|s\.?\s?a\.?\s?s|soc(ietà|\.)?\s?coop(erativa)?(\s?a\s?r\.?\s?l)?|onlus|unipersonale|in liquidazione)\b\.?/gi;
+function nomeBreve(f) {
+  let n = String(f || '').replace(SIGLE, '').replace(/\s+/g, ' ').trim().replace(/[-–,.]+$/, '').trim();
+  if (n && n === n.toUpperCase()) n = n.toLowerCase().replace(/(^|[\s'-])\S/g, c => c.toUpperCase());
+  return (n || String(f || 'Fornitore')).slice(0, 40);
+}
+// Il tipo di pagamento, indovinato dal fornitore e dalle righe della fattura.
+const PAG_GENERICI = ['Fornitore', 'Altro'];
+function tipoPagamento(d) {
+  const t = semplifica([d.fornitore, d.descrizione, d.oggetto].join(' '));
+  if (d.f24 || /\bf24\b/.test(t)) return 'F24';
+  if (/\btari\b|rifiut|igiene urbana/.test(t)) return 'Rifiuti (TARI)';
+  if (/energia elettrica|elettricita|fornitura elettrica|\bluce\b|\benel\b|kwh/.test(t)) return 'Luce';
+  if (/\bgas\b|metano|\bsmc\b/.test(t)) return 'Gas';
+  if (/idric|acqua|acquedott|fognatur|\baqp\b/.test(t)) return 'Acqua';
+  if (/telefon|internet|fibra|adsl|\btim\b|vodafone|fastweb|\bwind|iliad|tiscali/.test(t)) return 'Telefono e internet';
+  if (/assicura|polizza|\bpremio\b/.test(t)) return 'Assicurazione';
+  if (/confcooperative/.test(t)) return 'Confcooperative';
+  if (/commercialist|consulenz|\bpaghe\b|cedolin/.test(t)) return 'Commercialista';
+  if (/affitt|locazione/.test(t)) return 'Affitto';
+  if (/\binps\b|contribut|stipend/.test(t)) return 'Stipendi e contributi';
+  if (/agenzia delle entrate|\bimu\b|tribut/.test(t)) return 'Tasse';
+  if (/idraulic|ferrament|elettricista|riparazion|manutenzion/.test(t)) return 'Manutenzione';
+  return 'Fornitore';
+}
+const nomeArrivo = (pag, breve) => (PAG_GENERICI.includes(pag) ? '' : pag + ' — ') + breve;
+const chiaveFornitore = a => a.piva || semplifica(nomeBreve(a.fornitore));
+function stessoFornitore(a, b) {
+  if (!a || !b) return false;
+  if (a.piva && b.piva) return a.piva === b.piva;
+  const x = semplifica(nomeBreve(a.fornitore)), y = semplifica(nomeBreve(b.fornitore));
+  return !!x && !!y && (x === y || x.split(' ')[0] === y.split(' ')[0]);
+}
+function mediana(l) {
+  const s = l.slice().sort((a, b) => a - b);
+  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
+}
+
+async function applicaArrivo(d, id) {
+  if (!d || d.v !== 1 || !ID_OK_ARRIVO.test(id) || voce(id)) return false;
+  const auto = {
+    tipo: d.tipo, fonte: d.fonte, attendibile: !!d.attendibile, fornitore: String(d.fornitore || '').slice(0, 120), piva: d.piva || '',
+    numero: d.numero || '', data: d.data || '', rata: d.rata || null, stimata: !!d.stimata, pagopa: !!d.pagopa, f24: !!d.f24,
+    mittente: String(d.mittente || '').slice(0, 120), oggetto: String(d.oggetto || '').slice(0, 140), ricevuto: d.ricevuto || adesso(),
+    descrizione: String(d.descrizione || '').slice(0, 220)
+  };
+  // Una fattura vera rende inutile l'avviso "è arrivata una fattura" dello stesso fornitore.
+  if (d.tipo === 'fattura') {
+    for (const p of proposte().filter(p => p.auto.tipo === 'notifica' && stessoFornitore(p.auto, auto) && (!p.auto.numero || !auto.numero || p.auto.numero === auto.numero))) {
+      p.proposta = false; p.scartata = true; p.chiusaIl = oggi();
+      await salva('voci', p);
+    }
+  } else if (d.tipo === 'notifica' && S.voci.some(v => eAuto(v) && v.auto.tipo === 'fattura' && stessoFornitore(v.auto, auto) && (!auto.numero || v.auto.numero === auto.numero))) {
+    return false;   // la fattura è già arrivata
+  }
+  const pag = tipoPagamento(d);
+  const breve = nomeBreve(d.fornitore);
+  const importo = typeof d.importo === 'number' && isFinite(d.importo) ? Math.round(d.importo * 100) / 100 : null;
+  const scad = dataValida(d.scadenza) ? d.scadenza : null;
+  // C'è già? (scritto a mano, o arrivato prima per un'altra strada)
+  if (d.tipo !== 'nota' && importo != null && scad) {
+    const parola = semplifica(breve).split(' ')[0];
+    const gia = S.voci.find(v => ePagamento(v) && !v.scartata && v.importo != null && Math.abs(v.importo - importo) < 0.01 && Math.abs(giorniTra(v.prossima, scad)) <= 20 &&
+      (eAuto(v) ? stessoFornitore(v.auto, auto) || v.pag === pag : v.attiva !== false && (v.pag === pag || semplifica(v.nome + ' ' + (v.pag || '')).includes(parola))));
+    if (gia && !eAuto(gia)) {
+      gia.auto = Object.assign(auto, { collegata: true });
+      await salva('voci', gia);
+      return true;
+    }
+    if (gia && !gia.proposta) return false;
+    if (gia && gia.proposta && d.tipo === 'fattura' && d.attendibile) {   // arriva la fattura vera: prende il posto dell'avviso
+      Object.assign(gia, { proposta: false, scartata: true, chiusaIl: oggi() });
+      await salva('voci', gia);
+    } else if (gia) return false;
+  }
+  // Già pagata a mano di recente? Entra lo stesso, ma lo scrivo bene in vista.
+  if (importo != null) {
+    const pagata = S.eventi.find(e => e.tipo === 'pagato' && e.importo != null && Math.abs(e.importo - importo) < 0.01 && Math.abs(giorniTra(e.data, oggi())) <= 45 &&
+      ((voce(e.voceId) || {}).pag === pag || semplifica(e.nota || '').includes(semplifica(breve).split(' ')[0])));
+    if (pagata) auto.forseGiaPagata = { data: pagata.data, chi: pagata.chi || '' };
+  }
+  // Più alta del solito? Confronto con le ultime dello stesso fornitore.
+  const prima = S.voci.filter(v => eAuto(v) && v.auto.tipo === 'fattura' && !v.auto.rata && v.importo != null && stessoFornitore(v.auto, auto))
+    .sort((a, b) => (b.auto.data || '').localeCompare(a.auto.data || '')).slice(0, 6).map(v => v.importo);
+  if (d.tipo === 'fattura' && !d.rata && importo != null && prima.length >= 2) {
+    const m = mediana(prima);
+    if (importo > m * 1.4 && importo - m > 10) auto.alta = Math.round(m * 100) / 100;
+  }
+  const sicura = d.tipo === 'fattura' && d.attendibile && scad;
+  const note = [
+    d.numero ? 'Fattura n. ' + d.numero + (d.data ? ' del ' + fmtLungo(d.data) : '') : null,
+    d.rata ? 'Rata ' + d.rata : null,
+    d.stimata ? 'La scadenza non è scritta in fattura: l\'ho messa a 30 giorni.' : null,
+    auto.descrizione || null
+  ].filter(Boolean).join('\n');
+  const v = {
+    id, nome: nomeArrivo(pag, breve) + (d.rata ? ' (rata ' + d.rata + ')' : ''), ancora: null,
+    pag, categoria: 'Pagamenti', servizio: (servizioDiTipo('pagamenti') || {}).id || null,
+    ospiteId: null, prossima: scad || oggi(), ric: null, responsabile: 'Entrambi', domiciliato: !!d.domiciliata, avviso: 3,
+    chiusura: 'pagato', importo, note: note || null, creato: adesso(), da: 'Arrivo automatico', auto,
+    attiva: !!sicura, proposta: !sicura
+  };
+  await salva('voci', v);
+  return true;
+}
+const ID_OK_ARRIVO = /^fa[0-9a-f]{30}$/;
+
+/* ---------------------------------------------------------- bollette mancanti */
+// Se un fornitore manda la fattura con un ritmo regolare e l'ultima tarda, lo dico.
+function bolletteMancanti() {
+  const gruppi = new Map();
+  for (const v of S.voci) {
+    if (!eAuto(v) || v.auto.tipo !== 'fattura' || !dataValida(v.auto.data)) continue;
+    const k = chiaveFornitore(v.auto);
+    if (!gruppi.has(k)) gruppi.set(k, []);
+    gruppi.get(k).push(v);
+  }
+  const out = [];
+  for (const [k, vs] of gruppi) {
+    const date = [...new Set(vs.map(v => v.auto.data))].sort();
+    if (date.length < 3) continue;
+    const salti = date.slice(1).map((d, i) => giorniTra(date[i], d));
+    const g = mediana(salti);
+    if (g < 20 || g > 200 || salti.some(s => s < g * 0.6 || s > g * 1.5)) continue;
+    const ultima = vs.filter(v => v.auto.data === date[date.length - 1]).sort((a, b) => (b.creato || '').localeCompare(a.creato || ''))[0];
+    const atteso = piuGiorni(date[date.length - 1], Math.round(g));
+    const ritardo = giorniTra(atteso, oggi());
+    if (ritardo <= Math.max(15, g * 0.3)) continue;
+    if (ultima.auto.vistoMancante && giorniTra(ultima.auto.vistoMancante, oggi()) < g) continue;
+    out.push({ k, voce: ultima, ogni: g, ultimaData: date[date.length - 1] });
+  }
+  return out;
+}
+function descOgni(g) {
+  const mesi = Math.round(g / 30.4);
+  return mesi >= 1 ? (mesi === 1 ? 'ogni mese' : 'ogni ' + mesi + ' mesi') : 'ogni ' + Math.round(g / 7) + ' settimane';
+}
+azioni['arrivo-mancante-visto'] = async el => {
+  const v = voce(el.dataset.id);
+  if (!v || !v.auto) return;
+  v.auto = Object.assign({}, v.auto, { vistoMancante: oggi() });
+  await salva('voci', v);
+  render();
+  avvisa('Va bene: non lo ricordo più per un po\'');
+};
+
+// Le cose da mostrare in Oggi.
+function coseArrivi() {
+  const cose = [];
+  for (const p of proposte()) {
+    const nota = p.auto.tipo === 'nota';
+    cose.push({
+      titolo: (nota ? 'Nota di credito: ' : p.auto.tipo === 'notifica' && p.importo == null ? 'È arrivata una fattura: ' : 'Da controllare: ') + nomeBreve(p.auto.fornitore),
+      meta: [p.importo != null ? euro(p.importo) : null, !nota && !(p.auto.tipo === 'notifica' && p.importo == null) ? 'scade ' + fmt(p.prossima) : null,
+        nota ? 'non è da pagare' : p.auto.tipo === 'notifica' ? 'su Tieni il Conto' : 'arrivata per email'].filter(Boolean).join(' · '),
+      href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: nota ? 'Vedi' : 'Controlla', tipo: 'p' }, cls: 'amber'
+    });
+  }
+  for (const m of bolletteMancanti()) {
+    cose.push({
+      titolo: 'Non è arrivata la bolletta: ' + nomeBreve(m.voce.auto.fornitore),
+      meta: 'Di solito ' + descOgni(m.ogni) + ' · l\'ultima del ' + fmt(m.ultimaData),
+      href: '#/fornitori?k=' + encodeURIComponent(m.k), azione: { action: 'arrivo-mancante-visto', dati: { id: m.voce.id }, testo: 'Controllato' }, cls: 'amber'
+    });
+  }
+  return cose;
+}
+function fraseArrivi() {
+  const nuove = S.voci.filter(v => eAuto(v) && v.attiva !== false && !v.proposta && v.creato && Date.now() - Date.parse(v.creato) < 2 * 864e5);
+  if (!nuove.length) return '';
+  return nuove.length === 1 ? ' È arrivata da sola <b>una fattura nuova</b>: è in Casa, Pagamenti.'
+    : ' Sono arrivate da sole <b>' + nuove.length + ' fatture nuove</b>: sono in Casa, Pagamenti.';
+}
+function etichetteAuto(v) {
+  if (!eAuto(v)) return [];
+  const t = [];
+  if (v.auto.forseGiaPagata) t.push('forse già pagata il ' + fmt(v.auto.forseGiaPagata.data));
+  if (v.auto.alta) t.push('più alta del solito');
+  if (v.auto.stimata) t.push('scadenza stimata');
+  return t;
+}
+
+/* ---------------------------------------------------------- un arrivo da controllare */
+function vArrivo(id) {
+  const v = voce(id);
+  if (!v || !v.auto) return nonTrovato();
+  const a = v.auto;
+  const nota = a.tipo === 'nota';
+  const fatto = !v.proposta;
+  const daDove = a.tipo === 'notifica' ? 'Avviso di Tieni il Conto' : a.fonte === 'email' ? 'Email' : 'Fattura elettronica';
+  let h = testata(nota ? 'Nota di credito' : 'È arrivato un pagamento', { indietro: true, sub: nomeBreve(a.fornitore) }) + '<main class="pad">';
+  if (fatto) h += banner(v.scartata ? '' : 'green', v.scartata ? 'Messo da parte: non è tra i pagamenti.' : 'Già tra i pagamenti.', v.scartata ? 'info' : 'check');
+  h += '<div class="card">' +
+    '<div class="kv"><span class="k">Da chi</span><span class="v">' + esc(a.fornitore || '—') + '</span></div>' +
+    (a.numero ? '<div class="kv"><span class="k">Fattura</span><span class="v">n. ' + esc(a.numero) + (a.data ? ' del ' + esc(fmt(a.data)) : '') + '</span></div>' : '') +
+    '<div class="kv"><span class="k">Arrivato con</span><span class="v">' + esc(daDove) + ', ' + esc(fmt(String(a.ricevuto).slice(0, 10))) + '</span></div>' +
+    (a.oggetto ? '<div class="kv"><span class="k">Oggetto</span><span class="v" style="font-weight:500">' + esc(a.oggetto) + '</span></div>' : '') +
+    (a.descrizione && a.descrizione !== a.oggetto ? '<div class="kv"><span class="k">Per cosa</span><span class="v" style="font-weight:500">' + esc(a.descrizione) + '</span></div>' : '') +
+    '</div>';
+  if (nota) {
+    h += banner('', 'Una nota di credito <b>non si paga</b>: è un rimborso o uno sconto' + (v.importo != null ? ' di <b>' + esc(euro(v.importo)) + '</b>' : '') + ', di solito tolto dalla bolletta successiva.');
+    if (!fatto) h += '<div class="actions"><button class="btn btn-primary" data-action="arrivo-scarta" data-id="' + v.id + '">' + ic('check', 21, 2.6) + ' Visto</button></div>';
+    return h + '</main>' + barra('');
+  }
+  if (fatto) return h + (v.scartata ? '' : '<a class="btn" href="#/voce/' + v.id + '">Apri il pagamento</a>') + '</main>' + barra('');
+  if (a.tipo === 'notifica' && v.importo == null) h += banner('amber', 'Su Tieni il Conto è arrivata una fattura. Guarda lì quanto è e quando scade, e scrivilo qui sotto.', 'info');
+  else h += banner('amber', 'L\'ho letto dall\'email: controlla che importo e scadenza siano giusti.', 'info');
+  const pag = CAT_PAG.includes(v.pag) ? v.pag : 'Fornitore';
+  const generico = PAG_GENERICI.includes(pag);
+  // Il tipo indovinato e l'addebito in banca restano nascosti: si aprono solo se servono.
+  const diCosa = '<div class="field"><span class="lab">Di cosa?</span>' + chipsPagamento(pag) + '</div>';
+  const addebito = '<div class="field"><div class="chips"><label><input type="checkbox" name="domiciliato"' + (v.domiciliato ? ' checked' : '') + '><span>Si paga da solo (addebito in banca)</span></label></div></div>';
+  h += '<form data-form="arrivo" data-id="' + v.id + '" novalidate>' +
+    (generico ? diCosa : '<p class="hint" style="margin:14px 2px 0">Di cosa: <b>' + esc(pag) + '</b></p>') +
+    campo('importo', 'Quanto?', testo('importo', 'importo', v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 84,20"')) +
+    campo('scadenza', 'Quando scade?', '<input type="date" id="f-scadenza" name="scadenza" value="' + esc(v.importo != null || a.tipo !== 'notifica' ? v.prossima : '') + '">') +
+    (v.domiciliato ? addebito : '') +
+    altreOpzioni((generico ? '' : diCosa) + (v.domiciliato ? '' : addebito), generico ? 'Si paga da solo?' : 'Cambia il tipo, addebito in banca') +
+    '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('check', 21, 2.6) + ' Aggiungi ai pagamenti</button>' +
+    '<button class="btn" type="button" data-action="arrivo-scarta" data-id="' + v.id + '">Non serve</button></div></form>';
+  return h + '</main>' + barra('');
+}
+moduli.arrivo = async form => {
+  const v = voce(form.dataset.id);
+  if (!v) return;
+  const fd = new FormData(form);
+  const scad = String(fd.get('scadenza') || '');
+  const importo = numero(fd.get('importo'));
+  if (!dataValida(scad)) { errore('err-scadenza', 'Scrivi quando scade.'); return; }
+  const pag = String(fd.get('pag') || 'Fornitore');
+  const breve = nomeBreve(v.auto.fornitore);
+  Object.assign(v, {
+    pag, nome: nomeArrivo(pag, breve), importo, prossima: scad,
+    domiciliato: fd.get('domiciliato') === 'on', attiva: true, proposta: false
+  });
+  await salva('voci', v);
+  dopoModifica();
+  avvisa('Aggiunto ai pagamenti: te lo ricordo io');
+  vai('#/oggi', true);
+};
+azioni['arrivo-scarta'] = async el => {
+  const v = voce(el.dataset.id);
+  if (!v) return;
+  const prima = JSON.parse(JSON.stringify(v));
+  Object.assign(v, { proposta: false, scartata: true, attiva: false, chiusaIl: oggi() });
+  await salva('voci', v);
+  dopoModifica();
+  vai('#/oggi', true);
+  avvisa(v.auto.tipo === 'nota' ? 'Visto' : 'Messo da parte', async () => { await salva('voci', prima); dopoModifica(); render(); });
+};
+
+/* ---------------------------------------------------------- chi ci manda le fatture */
+function fornitoriArrivi() {
+  const gruppi = new Map();
+  for (const v of S.voci) {
+    if (!eAuto(v) || v.scartata || v.proposta || v.auto.tipo === 'nota') continue;
+    const k = chiaveFornitore(v.auto);
+    if (!gruppi.has(k)) gruppi.set(k, { k, voci: [] });
+    gruppi.get(k).voci.push(v);
+  }
+  const anno = piuGiorni(oggi(), -365);
+  return [...gruppi.values()].map(g => {
+    g.voci.sort((a, b) => (b.auto.data || b.prossima || '').localeCompare(a.auto.data || a.prossima || ''));
+    const date = [...new Set(g.voci.map(v => v.auto.data).filter(dataValida))].sort();
+    const salti = date.slice(1).map((d, i) => giorniTra(date[i], d));
+    const recenti = g.voci.filter(v => (v.auto.data || v.prossima) >= anno);
+    return Object.assign(g, {
+      nome: nomeBreve(g.voci[0].auto.fornitore), pag: g.voci[0].pag, ogni: salti.length >= 2 ? mediana(salti) : null,
+      ultima: date[date.length - 1] || null, anno: recenti.length, totale: recenti.reduce((a, v) => a + (v.importo || 0), 0),
+      domiciliata: !!g.voci[0].domiciliato, aperte: g.voci.filter(v => v.attiva !== false).length
+    });
+  }).sort((a, b) => b.totale - a.totale || a.nome.localeCompare(b.nome, 'it'));
+}
+function vFornitori(q) {
+  const k = q.get('k');
+  const tutti = fornitoriArrivi();
+  if (k) {
+    const g = tutti.find(x => x.k === k);
+    if (!g) return nonTrovato();
+    let h = testata(g.nome, { indietro: true, sub: [g.ogni ? 'Fattura ' + descOgni(g.ogni) : null, g.domiciliata ? 'si paga da sola' : null].filter(Boolean).join(' · ') }) + '<main class="pad">';
+    if (g.anno) h += '<div class="card"><div class="kv"><span class="k">Ultimo anno</span><span class="v">' + esc(plur(g.anno, 'fattura', 'fatture')) + ' · ' + esc(euro(g.totale)) + '</span></div></div>';
+    h += sezione('Fatture', g.voci.length) + g.voci.map(v => rigaVoce(v, { check: v.attiva !== false })).join('');
+    return h + '</main>' + barra('casa');
+  }
+  let h = testata('Chi ci manda le fatture', { indietro: true, sub: 'Quello che è arrivato da solo nell\'ultimo anno' }) + '<main class="pad">';
+  if (!tutti.length) h += '<p class="empty">Ancora niente: le fatture compariranno qui quando arrivano.</p>';
+  h += tutti.map(g => '<a class="row" href="#/fornitori?k=' + encodeURIComponent(g.k) + '"><span class="dicon">' + ic('euro', 21) + '</span>' +
+    '<span class="row-main"><span class="row-title">' + esc(g.nome) + '</span><span class="row-meta">' +
+    esc([g.pag !== g.nome ? g.pag : null, g.ogni ? descOgni(g.ogni) : null, g.domiciliata ? 'si paga da sola' : null, g.ultima ? 'ultima ' + fmt(g.ultima) : null].filter(Boolean).join(' · ')) + '</span></span>' +
+    '<span class="row-when">' + esc(g.totale ? euro(g.totale) : '') + '</span>' + ic('chev', 20) + '</a>').join('');
+  return h + '</main>' + barra('casa');
+}
+
+/* ---------------------------------------------------------- impostazioni */
+function boxArrivi() {
+  if (!collegato()) return '';
+  const conf = confArrivi();
+  let h = '<div class="box"><h3>Fatture automatiche</h3>';
+  if (!conf) {
+    return h + '<p class="hint" style="margin:0 0 10px">Le fatture e le bollette che arrivano sulla Gmail della cooperativa (anche da Tieni il Conto) entrano da sole nei pagamenti. Serve uno script da attivare una volta sola dal computer.</p>' +
+      '<button class="btn btn-sm btn-primary" data-action="arrivi-prepara">Prepara il collegamento</button></div>';
+  }
+  const n = S.voci.filter(v => eAuto(v) && !v.scartata).length;
+  let stato;
+  if (ARR.attivo === false) stato = banner('rust', 'Il collegamento non risulta più sul servizio: premi "Scollega" qui sotto e poi preparalo di nuovo.', 'warn');
+  else if (ARR.contatto && ARR.contatto.quando) {
+    const ore = (Date.now() - Date.parse(ARR.contatto.quando)) / 36e5;
+    stato = '<p style="margin:0 0 4px;font-weight:600;font-size:15px">Lo script ha controllato la posta ' + esc(tempoFa(ARR.contatto.quando)) + '</p>' +
+      (ore > 3 ? banner('rust', 'Da qualche ora lo script non controlla la posta. Apri lo script sul computer e premi di nuovo "Esegui" su avvia.', 'warn') : '');
+  } else stato = '<p style="margin:0 0 4px;font-weight:600;font-size:15px">' + (ARR.tentato && !ARR.inCorso ? 'Lo script non si è ancora fatto sentire' : 'Controllo…') + '</p>';
+  if (!ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
+  h += stato + '<p class="hint" style="margin:0 0 10px">Arrivate finora: ' + n + (ARR.errore ? ' · ultimo problema: ' + esc(ARR.errore) : '') + '</p>' +
+    '<div class="two"><button class="btn btn-sm" data-action="arrivi-controlla">Controlla adesso</button><a class="btn btn-sm" href="#/fornitori">Chi ci manda le fatture</a></div>';
+  h += altreOpzioni('<p class="hint" style="margin:0 0 6px">Va incollata nello script sulla Gmail della cooperativa (cs.effata@gmail.com). È come una password: non mandarla a nessuno. Non è il codice della comunità.</p>' +
+    '<textarea id="codice-arrivi" readonly rows="3" style="font-family:monospace;font-size:13px" aria-label="Chiave per lo script">' + esc(codiceArrivi(conf)) + '</textarea>' +
+    '<div class="two" style="margin-top:8px"><button class="btn btn-sm btn-primary" data-action="arrivi-copia">Copia la chiave</button><button class="btn btn-sm btn-danger" data-action="arrivi-scollega">Scollega</button></div>', 'Chiave per lo script');
+  return h + '</div>';
+}
+azioni['arrivi-prepara'] = async () => {
+  try { await preparaArrivi(); } catch (e) { avvisa('Non riesco a parlare con il servizio: riprova quando c\'è rete'); return; }
+  avvisa('Pronto: ora copia la chiave nello script');
+  render();
+  const t = document.getElementById('codice-arrivi');
+  const d = t && t.closest('details');
+  if (d) { d.open = true; t.scrollIntoView({ block: 'center' }); }
+};
+azioni['arrivi-copia'] = async () => {
+  const t = document.getElementById('codice-arrivi');
+  if (!t) return;
+  try { await navigator.clipboard.writeText(t.value); avvisa('Chiave copiata'); }
+  catch (e) { t.focus(); t.select(); avvisa('Selezionato: tieni premuto e scegli Copia'); }
+};
+azioni['arrivi-controlla'] = async () => {
+  avvisa('Controllo…');
+  const n = await controllaArrivi(true);
+  avvisa(n ? plur(n, 'cosa nuova arrivata', 'cose nuove arrivate') : ARR.errore ? 'Non riesco a controllare adesso' : 'Niente di nuovo');
+};
+azioni['arrivi-scollega'] = async () => {
+  if (!confirm('Scollegare le fatture automatiche? Lo script non potrà più mandare niente. Quelle già arrivate restano.')) return;
+  await scollegaArrivi();
+  avvisa('Scollegate');
+  render();
+};
+
 /* =========================================================== router */
 
 function rotta() {
@@ -5386,7 +5849,9 @@ const VISTE = {
   nota: (p, q) => vNota(q),
   archivio: (p, q) => vArchivio(q),
   doc: p => vDoc(p[1]),
-  'nuovo-doc': (p, q) => vFormDoc(q)
+  'nuovo-doc': (p, q) => vFormDoc(q),
+  arrivo: p => vArrivo(p[1]),
+  fornitori: (p, q) => vFornitori(q)
 };
 
 let ultimaRotta = '';
