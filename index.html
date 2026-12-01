@@ -5427,19 +5427,23 @@ async function controllaArrivi(forza) {
   let nuovi = 0;
   try {
     const ch = await chiaviArrivi(conf.k);
-    const r = await api('GET', '/api/arrivi');
-    ARR.ultimo = Date.now();
-    ARR.contatto = r.contatto || null;
-    ARR.attivo = !!r.attivo;
-    ARR.errore = '';
-    const presi = [];
-    for (const a of r.arrivi || []) {
-      let d = null;
-      try { d = await apriArrivo(ch, a.dati); } catch (e) { d = null; }   // chiave vecchia o dato rovinato: si scarta
-      if (d && (await applicaArrivo(d, a.id))) nuovi++;
-      presi.push(a.id);
+    // la prima volta possono essere centinaia: si prendono a pacchi di 100
+    for (let giro = 0; giro < 20; giro++) {
+      const r = await api('GET', '/api/arrivi');
+      ARR.ultimo = Date.now();
+      ARR.contatto = r.contatto || null;
+      ARR.attivo = !!r.attivo;
+      ARR.errore = '';
+      const presi = [];
+      for (const a of r.arrivi || []) {
+        let d = null;
+        try { d = await apriArrivo(ch, a.dati); } catch (e) { d = null; }   // chiave vecchia o dato rovinato: si scarta
+        if (d && (await applicaArrivo(d, a.id))) nuovi++;
+        presi.push(a.id);
+      }
+      if (presi.length) await api('POST', '/api/arrivi/presi', { ids: presi });
+      if ((r.arrivi || []).length < 100) break;
     }
-    if (presi.length) await api('POST', '/api/arrivi/presi', { ids: presi });
   } catch (e) {
     ARR.errore = e.message || String(e);
   } finally {
@@ -5509,6 +5513,11 @@ async function applicaArrivo(d, id) {
   const breve = nomeBreve(d.fornitore);
   const importo = typeof d.importo === 'number' && isFinite(d.importo) ? Math.round(d.importo * 100) / 100 : null;
   const scad = dataValida(d.scadenza) ? d.scadenza : null;
+  // Email vecchia (la prima volta lo script rilegge gli ultimi 400 giorni): quello che è
+  // già scaduto è storia, serve solo a conoscere i fornitori. Non deve finire in Oggi.
+  const vecchia = !!d.ricevuto && Date.now() - Date.parse(d.ricevuto) > 10 * 864e5;
+  const storico = vecchia && d.tipo === 'fattura' && scad && scad < oggi();
+  if (vecchia && (d.tipo === 'nota' || (d.tipo !== 'fattura' && (!scad || scad < oggi())))) return false;
   // C'è già? (scritto a mano, o arrivato prima per un'altra strada)
   if (d.tipo !== 'nota' && importo != null && scad) {
     const parola = semplifica(breve).split(' ')[0];
@@ -5552,6 +5561,7 @@ async function applicaArrivo(d, id) {
     chiusura: 'pagato', importo, note: note || null, creato: adesso(), da: 'Arrivo automatico', auto,
     attiva: !!sicura, proposta: !sicura
   };
+  if (storico) Object.assign(v, { attiva: false, proposta: false, chiusaIl: scad, auto: Object.assign(auto, { storico: true }) });
   await salva('voci', v);
   return true;
 }
@@ -5577,7 +5587,7 @@ function bolletteMancanti() {
     const ultima = vs.filter(v => v.auto.data === date[date.length - 1]).sort((a, b) => (b.creato || '').localeCompare(a.creato || ''))[0];
     const atteso = piuGiorni(date[date.length - 1], Math.round(g));
     const ritardo = giorniTra(atteso, oggi());
-    if (ritardo <= Math.max(15, g * 0.3)) continue;
+    if (ritardo <= Math.max(15, g * 0.3) || ritardo > g * 3) continue;   // molto tempo fa: avranno cambiato fornitore
     if (ultima.auto.vistoMancante && giorniTra(ultima.auto.vistoMancante, oggi()) < g) continue;
     out.push({ k, voce: ultima, ogni: g, ultimaData: date[date.length - 1] });
   }
