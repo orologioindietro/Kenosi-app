@@ -1,0 +1,73 @@
+KENOSIS — PERCHÉ GLI AVVISI NON ARRIVANO, E COME SI SISTEMA
+==========================================================
+
+Gli avvisi (medicine, scadenze, rifiuti, riepilogo del mattino) partono dal
+servizio su Cloudflare. Il servizio però non si sveglia da solo: serve un
+"orologio" (Cron Trigger) che lo faccia girare ogni minuto. Se manca, gli
+avvisi non arrivano né su Android né su iPhone.
+
+Si fa una volta sola, dal computer. Ci vogliono 5 minuti.
+
+
+1) AGGIORNARE IL SERVIZIO
+-------------------------
+   - Apri https://dash.cloudflare.com e entra.
+   - Workers & Pages → kenosis-sync (o il nome che gli hai dato).
+   - In alto a destra: "Edit code" (Modifica codice).
+   - Seleziona tutto il codice e cancellalo.
+   - Incolla tutto il contenuto del file servizio/kenosis-worker.js
+     (quello nuovo, di questa cartella).
+   - "Deploy" (Distribuisci).
+
+   Non si perde niente: i dati stanno nel database, non nel codice.
+   La versione vecchia dell'app continua a funzionare come prima.
+
+
+2) ACCENDERE L'OROLOGIO (Cron Trigger)
+--------------------------------------
+   - Sempre in kenosis-sync: Settings (Impostazioni) → Triggers.
+   - "Cron Triggers" → "Add" (Aggiungi).
+   - Scrivi:   * * * * *        (cinque asterischi separati da spazi:
+                                  vuol dire "ogni minuto")
+   - Salva.
+
+   È gratis: il piano gratuito permette 100.000 richieste al giorno,
+   l'orologio ne usa circa 1.440.
+
+
+3) IL CONTATTO (consigliato)
+----------------------------
+   - Settings → Variables and Secrets → Add.
+   - Nome:   CONTATTO
+   - Valore: mailto:cs.effata@gmail.com
+   - Salva e distribuisci.
+
+   Google e Apple vogliono sapere chi manda gli avvisi. Con l'indirizzo
+   finto di prima alcuni telefoni potrebbero rifiutarli.
+
+
+4) CONTROLLARE DAL TELEFONO
+---------------------------
+   Nell'app nuova: Impostazioni → "Non arrivano? Controllo passo per passo"
+   (oppure apri .../nuova/#/avvisi).
+
+   Devono essere tutte spunte verdi:
+     ✓ Permesso del telefono          → se manca, tocca "Attiva gli avvisi"
+     ✓ App aperta dalla schermata Home → su iPhone è obbligatorio
+     ✓ Telefono collegato agli altri
+     ✓ Il servizio conosce questo telefono
+     ✓ Il servizio si sveglia da solo  → se è rosso, manca il punto 2
+
+   Poi tocca "Manda un avviso di prova dal servizio": entro un minuto deve
+   arrivare "Avviso di prova: è arrivato dal servizio. Funziona!",
+   anche con l'app chiusa.
+
+
+SE ANCORA NON ARRIVANO
+----------------------
+   iPhone:  serve iOS 16.4 o più recente. L'app va aggiunta alla schermata
+            Home da Safari (Condividi → "Aggiungi alla schermata Home") e
+            aperta da lì. Poi Impostazioni dell'iPhone → Notifiche →
+            Kenosis → "Consenti notifiche".
+   Android: Impostazioni del telefono → App → Chrome → Notifiche: accese.
+            Anche "Risparmio energetico" per Chrome: meglio "Senza limiti".

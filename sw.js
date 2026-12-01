@@ -4,7 +4,7 @@
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-v9';
+const CACHE = 'kenosis-v10';
 const FILE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -13,13 +13,14 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(chiavi => Promise.all(chiavi.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(chiavi => Promise.all(chiavi.filter(k => k !== CACHE && !k.startsWith('kenosis-nuova-')).map(k => caches.delete(k))))   // quelle di nuova/ sono della versione di prova
       .then(() => self.clients.claim())
   );
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (new URL(req.url).pathname.includes('/nuova/')) return;   // la versione di prova ha il suo service worker
   if (req.mode === 'navigate') {
     // Prima la rete, così gli aggiornamenti arrivano; senza rete, la copia salvata.
     e.respondWith(

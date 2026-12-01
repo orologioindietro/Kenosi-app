@@ -194,6 +194,25 @@ async function gestisci(request, env, ctx) {
     return json({ chiave: v.pub });
   }
 
+  // Perché gli avvisi non arrivano: l'ultima volta che il servizio si è svegliato da solo (Cron Trigger)
+  // e cosa sa di questo telefono. Niente dati: solo date e «c'è / non c'è».
+  if (p === '/api/avvisi-stato' && m === 'GET') {
+    const id = url.searchParams.get('id') || '';
+    const d = ID_OK.test(id) ? await env.DB.prepare('SELECT sub, inviato, agg FROM dispositivo WHERE id = ?').bind(id).first() : null;
+    return json({ giro: await leggiConfig(env, 'ultimoGiro'), sub: !!(d && d.sub), inviato: d ? d.inviato : null, agg: d ? d.agg : null, contatto: !!env.CONTATTO });
+  }
+
+  // Un avviso di prova mandato adesso al telefono: fa la stessa strada degli avvisi veri.
+  if (p === '/api/prova-push' && m === 'POST') {
+    const b = await request.json().catch(() => null);
+    if (!b || !ID_OK.test(b.id || '')) return json({ errore: 'dati non validi' }, 400);
+    const d = await env.DB.prepare('SELECT sub FROM dispositivo WHERE id = ?').bind(b.id).first();
+    if (!d || !d.sub) return json({ sub: false, stato: 0 });
+    const stato = await inviaPush(env, JSON.parse(d.sub), await chiaviVapid(env)).catch(() => 0);
+    if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(b.id).run();
+    return json({ sub: true, stato });
+  }
+
   if (p === '/api/dispositivo' && m === 'POST') {
     const b = await request.json().catch(() => null);
     if (!b || !ID_OK.test(b.id || '')) return json({ errore: 'dati non validi' }, 400);
@@ -308,6 +327,8 @@ function tabellaChiusi(env) {
 const minuti = t => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)) / 60000;
 
 async function promemoria(env) {
+  // il segno che l'orologio (Cron Trigger) funziona: l'app lo mostra nella pagina «Avvisi»
+  await env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoGiro', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(new Date().toISOString()).run();
   await tabellaChiusi(env);
   await env.DB.prepare('DELETE FROM chiusi WHERE quando < ?').bind(Date.now() - 3 * 86400000).run();
   const { results } = await env.DB.prepare('SELECT id, sub, giorni, inviato FROM dispositivo').all();
