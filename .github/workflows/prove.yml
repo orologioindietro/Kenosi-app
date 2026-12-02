@@ -29,12 +29,14 @@ jobs:
         run: pip install playwright && python -m playwright install --with-deps chromium
       - name: Servizio (Worker su SQLite)
         run: node --no-warnings tests/prova_servizio.mjs
+      - name: Avvisi cifrati (RFC 8291, decifrati come farebbe il telefono)
+        run: node tests/prova_avvisi_cifrati.mjs servizio/kenosis-worker.js
       - name: Sito e servizio locali
         run: |
           python -m http.server 8770 --bind localhost > /tmp/sito.log 2>&1 &
           node --no-warnings tests/servizio_locale.mjs > /tmp/servizio.log 2>&1 &
           sleep 3
-      - name: Due telefoni e cambio del codice
+      - name: Due telefoni, avvisi, chat privata e cambio del codice
         run: python tests/prova_due_telefoni.py
       - name: Pagine (390 × 844)
         run: python tests/prova_pagine.py 390 844

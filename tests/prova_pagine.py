@@ -57,8 +57,8 @@ with sync_playwright() as p:
         pg.evaluate("h => { location.hash = h }", r)
         pg.wait_for_timeout(450)
         pg.screenshot(path=out + name + suf + '.png', full_page=True)
-        # testo che esce dallo schermo a destra
-        largo = pg.evaluate("""() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll('#app *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1; }).slice(0, 3).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)); }""")
+        # testo che esce dallo schermo a destra (le file di filtri che scorrono di lato non contano)
+        largo = pg.evaluate("""() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll('#app *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1 && !e.closest('.seg, .conv'); }).slice(0, 3).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)); }""")
         print(name, pg.evaluate("document.documentElement.scrollHeight"), largo if largo else '')
     print('ERRORI', errs)
     b.close()

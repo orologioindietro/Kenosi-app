@@ -25,8 +25,8 @@ const MAX_RECORD = 200 * 1024;          // un record cifrato
 const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
-const NOVITA_OGNI_MS = 30 * 60 * 1000;
-const VERSIONE_SERVIZIO = 3;
+const NOVITA_OGNI_MS = 2 * 60 * 1000;   // le novità di qualche minuto arrivano in un solo avviso
+const VERSIONE_SERVIZIO = 4;
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -138,7 +138,7 @@ async function gestisci(request, env, ctx) {
     // Anche un invio vuoto conta: dice all'app che lo script sta controllando la posta.
     await env.DB.prepare("INSERT INTO config (k, v) VALUES ('arriviContatto', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
       .bind(JSON.stringify({ quando: new Date(ora).toISOString(), info: String((b && b.info) || '').slice(0, 200) })).run();
-    if (nuovi) ctx.waitUntil(campanello(env, null));
+    if (nuovi) ctx.waitUntil(campanello(env, null, 'posta'));
     return json({ ok: true, nuovi });
   }
 
@@ -203,7 +203,7 @@ async function gestisci(request, env, ctx) {
   if (p === '/api/campanello' && m === 'POST') {
     const b = await request.json().catch(() => null);
     const da = b && ID_OK.test(b.dispositivo || '') ? b.dispositivo : null;
-    ctx.waitUntil(campanello(env, da));
+    ctx.waitUntil(campanello(env, da, 'chat'));
     return json({ ok: true });
   }
 
@@ -236,7 +236,8 @@ async function gestisci(request, env, ctx) {
         `INSERT INTO record (id, agg, ver, dati) VALUES (?1, ?2, (SELECT COALESCE(MAX(ver), 0) + 1 FROM record), ?3)
          ON CONFLICT(id) DO UPDATE SET agg = excluded.agg, ver = excluded.ver, dati = excluded.dati WHERE excluded.agg >= record.agg`
       ).bind(r.id, r.agg, r.dati)));
-      if (ID_OK.test(b.dispositivo || '')) ctx.waitUntil(avvisaNovita(env, b.dispositivo));
+      // avvisa: false = solo cose di servizio (letture, impostazioni): non si sveglia nessuno
+      if (b.avvisa !== false && ID_OK.test(b.dispositivo || '')) ctx.waitUntil(avvisaNovita(env, b.dispositivo));
     }
     return json({ ok: true, ricevuti: lista.length });
   }
@@ -278,7 +279,7 @@ async function gestisci(request, env, ctx) {
     if (!b || !ID_OK.test(b.id || '')) return json({ errore: 'dati non validi' }, 400);
     const d = await env.DB.prepare('SELECT sub FROM dispositivo WHERE id = ?').bind(b.id).first();
     if (!d || !d.sub) return json({ sub: false, stato: 0 });
-    const stato = await inviaPush(env, JSON.parse(d.sub), await chiaviVapid(env)).catch(() => 0);
+    const stato = await inviaPush(env, JSON.parse(d.sub), await chiaviVapid(env), { k: 'prova' }).catch(() => 0);
     await segnaEsito(env, b.id, 'prova', stato);
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(b.id).run();
     return json({ sub: true, stato });
@@ -375,17 +376,49 @@ async function segnaEsito(env, id, tipo, stato) {
     await env.DB.prepare('INSERT INTO esiti (id, t, tipo, stato) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t, tipo = excluded.tipo, stato = excluded.stato').bind(id, Date.now(), tipo, stato).run();
   } catch (e) { /* solo diagnostica */ }
 }
-async function inviaPush(env, sub, v) {
+// Il motivo dell'avviso viaggia dentro l'avviso, cifrato per quel telefono (RFC 8291):
+// Apple e Google lo consegnano senza poterlo leggere. Contiene solo il tipo e gli orari, mai nomi o dati.
+async function inviaPush(env, sub, v, dati) {
   const aud = new URL(sub.endpoint).origin;
   const header = b64urlTesto(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
   const corpo = b64urlTesto(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 3600 - 60, sub: env.CONTATTO || 'mailto:cs.effata@gmail.com' }));
   const chiave = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const firma = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chiave, new TextEncoder().encode(header + '.' + corpo)));
-  const res = await fetch(sub.endpoint, {
-    method: 'POST',
-    headers: { TTL: '43200', Urgency: 'normal', 'Content-Length': '0', Authorization: 'vapid t=' + header + '.' + corpo + '.' + b64url(firma) + ', k=' + v.pub }
-  });
+  const h = { TTL: '43200', Urgency: dati && (dati.k === 'chat' || dati.k === 'promemoria') ? 'high' : 'normal', Authorization: 'vapid t=' + header + '.' + corpo + '.' + b64url(firma) + ', k=' + v.pub };
+  let body = null;
+  if (dati && sub.keys && sub.keys.p256dh && sub.keys.auth) {
+    try { body = await cifraPush(sub.keys, JSON.stringify(dati)); } catch (e) { body = null; }
+  }
+  if (body) { h['Content-Encoding'] = 'aes128gcm'; h['Content-Type'] = 'application/octet-stream'; }
+  else h['Content-Length'] = '0';
+  const res = await fetch(sub.endpoint, { method: 'POST', headers: h, body });
+  // se il servizio di Apple o Google rifiutasse il contenuto, si ripiega sull'avviso vuoto di prima
+  if (body && (res.status === 400 || res.status === 413)) {
+    delete h['Content-Encoding']; delete h['Content-Type']; h['Content-Length'] = '0';
+    return (await fetch(sub.endpoint, { method: 'POST', headers: h })).status;
+  }
   return res.status;
+}
+const daB64url = t => { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const s = atob(t); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+const unisci = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+async function hkdf(sale, ikm, info, byte) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: sale, info }, k, byte * 8));
+}
+async function cifraPush(chiavi, testo) {
+  const ua = daB64url(chiavi.p256dh), auth = daB64url(chiavi.auth);
+  const coppia = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', coppia.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const condiviso = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, coppia.privateKey, 256));
+  const enc = new TextEncoder();
+  const ikm = await hkdf(auth, condiviso, unisci(enc.encode('WebPush: info'), new Uint8Array([0]), ua, asPub), 32);
+  const sale = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(sale, ikm, unisci(enc.encode('Content-Encoding: aes128gcm'), new Uint8Array([0])), 16);
+  const nonce = await hkdf(sale, ikm, unisci(enc.encode('Content-Encoding: nonce'), new Uint8Array([0])), 12);
+  const k = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const cifrato = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, k, unisci(enc.encode(testo), new Uint8Array([2]))));
+  return unisci(sale, new Uint8Array([0, 0, 16, 0]), new Uint8Array([65]), asPub, cifrato);
 }
 
 function oraLocale(env) {
@@ -411,6 +444,7 @@ async function promemoria(env, daOrologio) {
   await env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoGiro', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(ora).run();
   if (daOrologio) await env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoCron', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(ora).run();
   await copiaDelGiorno(env).catch(e => console.error('copia del giorno', e));
+  await novitaInSospeso(env).catch(e => console.error('novità in sospeso', e));
   await tabellaChiusi(env);
   await env.DB.prepare('DELETE FROM chiusi WHERE quando < ?').bind(Date.now() - 3 * 86400000).run();
   const { results } = await env.DB.prepare('SELECT id, sub, giorni, inviato FROM dispositivo').all();
@@ -437,7 +471,7 @@ async function promemoria(env, daOrologio) {
     });
     if (!dovuti.length) continue;
     v = v || await chiaviVapid(env);
-    const stato = await inviaPush(env, JSON.parse(d.sub), v).catch(() => 0);
+    const stato = await inviaPush(env, JSON.parse(d.sub), v, { k: 'promemoria', m: dovuti.sort().slice(-6) }).catch(() => 0);
     await segnaEsito(env, d.id, 'promemoria', stato);
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
     else if (stato >= 200 && stato < 300) await env.DB.prepare('UPDATE dispositivo SET inviato = ? WHERE id = ?').bind(adesso, d.id).run();
@@ -445,20 +479,38 @@ async function promemoria(env, daOrologio) {
 }
 
 async function avvisaNovita(env, mittente) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS novita_attesa (id TEXT PRIMARY KEY, t INTEGER NOT NULL)').run();
   const limite = Date.now() - NOVITA_OGNI_MS;
-  const { results } = await env.DB.prepare('SELECT id, sub FROM dispositivo WHERE novita = 1 AND sub IS NOT NULL AND id != ? AND COALESCE(ultimaNovita, 0) < ?').bind(mittente, limite).all();
-  if (!results.length) return;
+  const { results } = await env.DB.prepare('SELECT id, sub, COALESCE(ultimaNovita, 0) u FROM dispositivo WHERE novita = 1 AND sub IS NOT NULL AND id != ?').bind(mittente || '').all();
+  const subito = results.filter(d => d.u < limite);
+  // chi ha appena ricevuto un avviso lo riceve tra poco, con tutte le novità insieme (vedi novitaInSospeso)
+  const dopo = results.filter(d => d.u >= limite);
+  if (dopo.length) await env.DB.batch(dopo.map(d => env.DB.prepare('INSERT INTO novita_attesa (id, t) VALUES (?, ?) ON CONFLICT(id) DO NOTHING').bind(d.id, Date.now())));
+  if (subito.length) await suonaNovita(env, subito);
+}
+async function suonaNovita(env, lista) {
   const v = await chiaviVapid(env);
-  for (const d of results) {
-    const stato = await inviaPush(env, JSON.parse(d.sub), v).catch(() => 0);
+  for (const d of lista) {
+    const stato = await inviaPush(env, JSON.parse(d.sub), v, { k: 'novita' }).catch(() => 0);
+    await segnaEsito(env, d.id, 'novita', stato);
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
     else await env.DB.prepare('UPDATE dispositivo SET ultimaNovita = ? WHERE id = ?').bind(Date.now(), d.id).run();
+    await env.DB.prepare('DELETE FROM novita_attesa WHERE id = ?').bind(d.id).run();
   }
+}
+// Ogni minuto: le novità rimaste indietro per non suonare troppo spesso.
+async function novitaInSospeso(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS novita_attesa (id TEXT PRIMARY KEY, t INTEGER NOT NULL)').run();
+  const limite = Date.now() - NOVITA_OGNI_MS;
+  const { results } = await env.DB.prepare(
+    'SELECT d.id, d.sub FROM novita_attesa a JOIN dispositivo d ON d.id = a.id WHERE d.sub IS NOT NULL AND d.novita = 1 AND COALESCE(d.ultimaNovita, 0) < ?').bind(limite).all();
+  if (results.length) await suonaNovita(env, results);
+  await env.DB.prepare('DELETE FROM novita_attesa WHERE t < ?').bind(Date.now() - 86400000).run();
 }
 
 // Il campanello per una novità che non ha un orario (messaggio, posta): suona su tutti i telefoni
 // tranne quello di chi l'ha mandata. Al massimo uno ogni 15 secondi per telefono.
-async function campanello(env, mittente) {
+async function campanello(env, mittente, tipo) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS campanelli (id TEXT PRIMARY KEY, t INTEGER NOT NULL)').run();
   const { results } = await env.DB.prepare('SELECT d.id, d.sub, c.t FROM dispositivo d LEFT JOIN campanelli c ON c.id = d.id WHERE d.sub IS NOT NULL').all();
   const ora = Date.now();
@@ -466,7 +518,7 @@ async function campanello(env, mittente) {
   if (!lista.length) return;
   const v = await chiaviVapid(env);
   for (const d of lista) {
-    const stato = await inviaPush(env, JSON.parse(d.sub), v).catch(() => 0);
+    const stato = await inviaPush(env, JSON.parse(d.sub), v, { k: tipo || 'chat' }).catch(() => 0);
     await segnaEsito(env, d.id, 'campanello', stato);
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
     else await env.DB.prepare('INSERT INTO campanelli (id, t) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t').bind(d.id, ora).run();

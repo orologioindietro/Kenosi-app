@@ -632,6 +632,78 @@ nav.bottom a.on{color:var(--green);font-weight:700}
 .passo .ok{color:var(--ok);flex:none}.passo .no{color:var(--rust);flex:none}.passo .neutro{color:var(--ink2);flex:none}
 .passo .stato{margin-left:auto;font-size:15px;font-weight:600;color:var(--ink2);text-align:right}
 .passo .stato.no{color:var(--rust)}
+
+/* ===================== 1.4: più ordine, meno cose ===================== */
+/* iPhone: la pagina non «rimbalza» più trascinandosi dietro la barra in basso */
+html,body{overscroll-behavior-y:none}
+a,button,label,summary,[data-action]{touch-action:manipulation}
+[data-action]{cursor:pointer}
+/* il tocco si vede subito */
+.row,.cosa,.cosa-link,.cosa-az,.btn,.pill,nav.bottom a,.segm a,.conv a,.seg a,.scelta{transition:opacity .12s,transform .12s}
+.row:active,.cosa-link:active,.cosa-az:active,.btn:active,.pill:active,.segm a:active,.conv a:active,.seg a:active,.scelta:active{opacity:.6}
+nav.bottom a:active .tab-ic{transform:scale(.92)}
+[data-occupato]{opacity:.5;pointer-events:none}
+
+/* barra in basso: scritte piccole che non si toccano, la pagina attiva si vede */
+nav.bottom{padding:6px 0 calc(6px + env(safe-area-inset-bottom));background:rgba(255,253,249,.94)}
+nav.bottom .in{max-width:520px}
+nav.bottom a{flex:1 1 0;min-width:0;gap:3px;min-height:52px;padding:2px 0;font-size:11.5px;font-weight:600;letter-spacing:0;color:#8A7866}
+nav.bottom a .tab-ic{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:32px;border-radius:16px;transition:background .15s,transform .12s}
+nav.bottom a .tab-t{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+nav.bottom a.on{color:var(--green)}
+nav.bottom a.on .tab-ic{background:#E9DCC8}
+nav.bottom a.on .tab-t{font-weight:800}
+nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height:19px;line-height:19px;font-size:11.5px;padding:0 5px;border:2px solid #FFFDF9;box-sizing:content-box}
+
+/* Oggi: testata e schede più ariose */
+.oggi-testa{padding:calc(10px + env(safe-area-inset-top)) 16px 6px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.oggi-testa .kicker{margin:0 0 2px;font-size:14px;font-weight:600;color:var(--ink2);text-transform:none;letter-spacing:0}
+.oggi-testa h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.oggi-testa .dx{display:flex;gap:8px;align-items:center;flex:none;padding-bottom:2px}
+.tondo-piu{width:44px;height:44px;border-radius:22px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.schede{display:flex;gap:8px;margin:8px 16px 14px;padding:4px;background:var(--neutro);border-radius:14px}
+.schede a{flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;text-decoration:none;color:var(--ink2);font-size:15.5px;font-weight:650;white-space:nowrap}
+.schede a.on{background:var(--card);color:var(--ink);font-weight:800;box-shadow:0 1px 3px rgba(43,27,11,.16)}
+.schede a i{font-style:normal;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:rgba(74,44,12,.1);font-size:13px;font-weight:800;line-height:22px;text-align:center;color:var(--ink)}
+.schede a.on i{background:var(--green);color:#fff}
+.schede a i.rosso{background:var(--rust);color:#fff}
+.sotto-titolo{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin:18px 4px 8px}
+.sotto-titolo:first-child{margin-top:2px}
+
+/* le righe di Oggi: tutta la riga si tocca; i pulsanti restano solo per «Fatto» e simili */
+.cosa{gap:10px;padding:10px 12px 10px 10px;min-height:68px;border-radius:16px}
+.cosa + .cosa{margin-top:8px}
+.cosa .row-title{font-size:17px;line-height:1.25}
+.cosa .row-meta{font-size:14.5px;line-height:1.3}
+.cosa-link{gap:12px}
+.cosa .dicon,.cosa .cosa-ora{width:48px;height:48px;border-radius:12px}
+.cosa .cosa-ora{font-size:15.5px}
+.cosa .chev{flex:none;color:var(--ink2);opacity:.7;align-self:center}
+.cosa-az{min-width:64px;min-height:52px;font-size:14.5px;border-radius:12px}
+
+/* liste raggruppate (diario): una scheda per giorno, righe separate da una linea sottile */
+.lista{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.lista > .row{border:0;border-radius:0;background:transparent;min-height:60px;margin:0}
+.lista > .row + .row{border-top:1px solid var(--line2)}
+.lista > .row .dicon{width:40px;height:40px;border-radius:10px}
+.lista > .row .row-title{font-size:16px}
+.lista > .row .row-meta{font-size:14px}
+.giorno-testa{margin:20px 4px 8px;font-size:14px}
+.seg{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 6px;padding:2px 16px 4px;-webkit-overflow-scrolling:touch}
+.seg::-webkit-scrollbar{display:none}
+.seg a,.seg button{flex:none;min-height:40px;padding:0 14px;font-size:14.5px}
+
+/* chat: a chi scrivi */
+.conv{display:flex;gap:8px;overflow-x:auto;margin:-4px -16px 4px;padding:2px 16px 6px;scrollbar-width:none}
+.conv::-webkit-scrollbar{display:none}
+.conv a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--btnline);background:var(--card);color:var(--ink);text-decoration:none;font-size:15px;font-weight:650}
+.conv a.on{background:var(--green);border-color:var(--green);color:#fff}
+.conv-n{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--rust);color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.letto{margin:2px 10px 10px;font-size:13.5px}
+.letto.no{color:var(--ink2);font-weight:500}
+.msg .ora{font-size:13px}
+.msg .chi{font-size:14px}
+.chat-giorno{font-size:13.5px}
 </style>
 </head>
 <body>
@@ -646,7 +718,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.3 (prova)';
+const VERSIONE = '1.4 (prova)';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
@@ -1391,7 +1463,7 @@ function barra(attiva) {
   return '<nav class="bottom" aria-label="Sezioni principali"><div class="in">' + voci.map(v => {
     const on = v[0] === attiva;
     const num = v[0] === 'messaggi' && n ? '<span class="num" aria-label="' + plur(n, 'messaggio nuovo', 'messaggi nuovi') + '">' + (n > 9 ? '9+' : n) + '</span>' : '';
-    return '<a href="' + v[3] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + ic(v[2], 26) + num + '<span>' + v[1] + '</span></a>';
+    return '<a href="' + v[3] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '><span class="tab-ic">' + ic(v[2], 24, on ? 2.4 : 2) + num + '</span><span class="tab-t">' + v[1] + '</span></a>';
   }).join('') + '</div></nav>';
 }
 const suIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1499,7 +1571,7 @@ function rigaVoce(v, opz = {}) {
   let az = '';
   if (opz.elimina) az = '<button class="cosa-az rosso" data-action="elimina-voce-lista" data-id="' + v.id + '" aria-label="' + esc('Elimina: ' + v.nome) + '">' + ic('trash', 20, 2.2) + '<span>Elimina</span></button>';
   else if (!chiusa && opz.check !== false) {
-    if (v.tipo === 'misura') az = '<a class="cosa-az p" href="#/misura?voce=' + v.id + '"><span>Apri</span></a>';
+    if (v.tipo === 'misura') az = '<a class="cosa-az ok" href="#/misura?voce=' + v.id + '" aria-label="' + esc('Segna la misura: ' + v.nome) + '">' + ic('edit', 20, 2.4) + '<span>Segna</span></a>';
     else if (futuroDom) az = '';
     else if (pag) az = '<button class="cosa-az ok" data-action="paga-veloce" data-id="' + v.id + '" aria-label="' + esc((v.domiciliato ? 'Addebito controllato: ' : 'Pagato: ') + v.nome) + '">' + ic('check', 20, 2.6) + '<span>' + (v.domiciliato ? 'Fatto' : 'Pagato') + '</span></button>';
     else az = '<button class="cosa-az ok" data-action="fatto-veloce" data-id="' + v.id + '" aria-label="' + esc('Fatto: ' + v.nome) + '">' + ic('check', 20, 2.6) + '<span>Fatto</span></button>';
@@ -1560,7 +1632,10 @@ function rigaSlot(s, opz = {}) {
     '<span class="row-when">' + plur(s.dosi.length, 'farmaco', 'farmaci') + '</span>' + ic('chev', 20) + '</a>';
 }
 // La foto dell'ospite, se c'è, altrimenti le iniziali: nel giro delle medicine aiuta a non sbagliare persona.
+// Con un nome (le persone che usano l'app) c'è solo l'iniziale; con un ospite, foto o iniziali.
+// (Prima c'erano due funzioni con lo stesso nome: la seconda vinceva e sugli ospiti compariva «[».)
 function avatar(o, size) {
+  if (o == null || typeof o === 'string') return '<span class="avatar' + (size === true ? ' grande' : '') + '" aria-hidden="true">' + esc(String(o || '?').charAt(0).toUpperCase()) + '</span>';
   const st = size ? ' style="width:' + size + 'px;height:' + size + 'px;border-radius:' + (size / 2) + 'px;font-size:' + Math.round(size * 0.36) + 'px"' : '';
   return '<span class="avatar"' + st + '>' + (o && o.foto ? '<img src="' + esc(o.foto) + '" alt="">' : esc(iniziali(o ? o.nome : '?'))) + '</span>';
 }
@@ -1659,6 +1734,11 @@ function cosaOggi(c) {
   const cls = c.cls === 'adesso' ? '' : (c.cls || '');
   const sx = c.ora ? '<span class="cosa-ora">' + esc(fmtOra(c.ora)) + '</span>' : c.data ? bloccoData(c.data) : '<span class="dicon ' + (cls === 'rust' ? 'rust' : cls === 'amber' ? 'amber' : '') + '">' + ic(c.icona || 'check', 26) + '</span>';
   let az = '';
+  // un pulsante «Apri» accanto a una riga che si apre già da sola è solo rumore: diventa la freccina
+  if (c.azione && c.azione.tipo === 'p' && c.azione.href) {
+    if (!c.href) c.href = c.azione.href;
+    c = Object.assign({}, c, { azione: null, freccia: true });
+  }
   if (c.azione) {
     const verde = (c.azione.tipo || 'ok') === 'ok';
     const dentro = (verde ? ic('check', 20, 2.6) : '') + '<span>' + esc(verde ? c.azione.testo : 'Apri') + '</span>';
@@ -1666,7 +1746,8 @@ function cosaOggi(c) {
       : '<button class="cosa-az ' + (verde ? 'ok' : 'p') + '" data-action="' + c.azione.action + '"' + Object.entries(c.azione.dati || {}).map(([k, v]) => ' data-' + k + '="' + esc(v) + '"').join('') + '>' + dentro + '</button>';
   }
   const corpo = sx + '<span class="row-main"><span class="row-title">' + esc(c.titolo) + '</span>' + (c.stato ? '<span class="quando-scade ' + (c.statoCls || '') + '">' + esc(c.stato) + '</span>' : '') + (c.meta ? '<span class="row-meta">' + esc(c.meta) + '</span>' : '') + '</span>';
-  return '<div class="cosa ' + cls + '">' + (c.href ? '<a class="cosa-link" href="' + c.href + '">' + corpo + '</a>' : '<span class="cosa-link">' + corpo + '</span>') + az + '</div>';
+  const freccia = c.freccia && c.href ? '<span class="chev">' + ic('chev', 20) + '</span>' : '';
+  return '<div class="cosa ' + cls + '">' + (c.href ? '<a class="cosa-link" href="' + c.href + '">' + corpo + freccia + '</a>' : '<span class="cosa-link">' + corpo + '</span>') + az + '</div>';
 }
 function bottoniFine(testoSalva = 'Salva') {
   return '<div class="actions"><button class="btn btn-primary" type="submit">' + testoSalva + '</button><button class="btn" type="button" data-action="indietro">Annulla</button></div>';
@@ -1869,7 +1950,14 @@ function coseDiOggi() {
   const inAttesa = ordiniInRitardo();
   if (inAttesa.length) cose.push({ titolo: 'Medicine ordinate, non ancora arrivate', meta: inAttesa.slice(0, 3).map(f => f.nome + ' (ordinato ' + fmt(f.ordinatoIl) + ')').join(', ') + (inAttesa.length > 3 ? '…' : ''),
     azione: { href: '#/servizio/' + ((servizioDiTipo('farmacia') || {}).id || ''), testo: 'Apri', tipo: 'p' }, icona: 'pill', cls: 'amber' });
-  cose.push(...coseArrivi());
+  const arrivi = coseArrivi();
+  const daPosta = arrivi.filter(c => c.href && c.href.indexOf('#/arrivo/') === 0);
+  if (daPosta.length > 2) {
+    const sol = daPosta.filter(c => c.cls === 'rust').length;
+    cose.push({ icona: 'mail', titolo: plur(daPosta.length, 'cosa arrivata', 'cose arrivate') + ' per posta', meta: 'Fatture e PEC da controllare' + (sol ? ' · ' + plur(sol, 'sollecito', 'solleciti') : ''),
+      href: '#/mail', freccia: true, cls: sol ? 'rust' : 'amber' });
+    cose.push(...arrivi.filter(c => !daPosta.includes(c)));
+  } else cose.push(...arrivi);
   const adesso = cose.filter(c => !c.ora || c.ora <= ora);
   const dopo = cose.filter(c => c.ora && c.ora > ora).sort((a, b) => a.ora.localeCompare(b.ora));
   // prima le medicine in ritardo, poi le altre cose in ritardo, poi le medicine, poi il resto
@@ -1912,13 +2000,20 @@ function righeInArrivo(t) {
 }
 function vOggi(q) {
   const t = oggi();
-  const tab = ['adesso', 'dopo', 'arrivo', 'fatto'].includes(q && q.get('t')) ? q.get('t') : 'adesso';
+  let tab = q && q.get('t');
+  if (tab === 'arrivo') tab = 'dopo';
+  if (!['adesso', 'dopo', 'fatto'].includes(tab)) tab = 'adesso';
   const { adesso, dopo } = coseDiOggi();
   const chiarire = dosiDaChiarire();
   const consegne = consegneDaLeggere();
   const nl = nonLetti();
-  const rigaMsg = nl.length ? [cosaOggi({ icona: 'chat', titolo: nl.length === 1 ? nl[0].da + ' ti ha scritto' : plur(nl.length, 'messaggio nuovo', 'messaggi nuovi'),
-    meta: nl[nl.length - 1].testo.length > 80 ? nl[nl.length - 1].testo.slice(0, 78) + '…' : nl[nl.length - 1].testo, href: '#/messaggi', azione: { href: '#/messaggi', testo: 'Apri', tipo: 'p' } })] : [];
+  let rigaMsg = [];
+  if (nl.length) {
+    const u = nl[nl.length - 1], c = convDi(u);
+    const hrefMsg = '#/messaggi' + (c && c !== 'tutti' ? '?con=' + encodeURIComponent(c) : '');
+    rigaMsg = [cosaOggi({ icona: 'chat', titolo: nl.length === 1 ? u.da + (privato(u) ? ' ti ha scritto' : ' ha scritto a tutti') : plur(nl.length, 'messaggio nuovo', 'messaggi nuovi'),
+      meta: u.testo.length > 80 ? u.testo.slice(0, 78) + '…' : u.testo, href: hrefMsg, freccia: true })];
+  }
   const listaAdesso = rigaMsg.concat(consegne.map(cardConsegna))
     .concat(chiarire.map(s => cosaOggi({ icona: 'pill', titolo: 'Medicine di ' + fmtGiorno(s.data).toLowerCase() + ' alle ' + fmtOra(s.ora), stato: plur(s.mancano, 'senza esito', 'senza esito'), statoCls: 'rust',
       meta: nomiMancanti(s) + ' · chiedi al collega', href: giroHref(s), azione: { href: giroHref(s), testo: 'Apri', tipo: 'p' }, cls: 'rust' })))
@@ -1927,26 +2022,31 @@ function vOggi(q) {
   const listaArrivo = righeInArrivo(t);
   const listaFatto = vociFatto('', '').filter(x => x.data === t && !x.registro).sort((a, b) => (b.ord || '').localeCompare(a.ord || '')).map(it => rigaDiario(it));
   const doppi = bannerDoppi();
-  const nome = utente() && utente() !== 'Vincenzo' ? ', ' + utente() : '';
   const giorno = fmtLungo(t).replace(/ \d{4}$/, '');
-  let h = testata(saluto() + nome, { sinistra: '<span class="kicker" style="margin:0">' + esc(giorno.charAt(0).toUpperCase() + giorno.slice(1)) + '</span>',
-    destra: '<a class="icon-btn iniziale" href="#/impostazioni" aria-label="Impostazioni e notifiche">' + esc((utente() || '?').charAt(0)) + '</a>', aggiungi: '#/aggiungi' });
+  titoloPagina = 'Oggi';
+  let h = '<header class="oggi-testa"><div><div class="kicker">' + esc(giorno.charAt(0).toUpperCase() + giorno.slice(1)) + '</div><h1>Oggi</h1></div><div class="dx">' +
+    '<a class="icon-btn iniziale" href="#/impostazioni" aria-label="Impostazioni e notifiche">' + esc((utente() || '?').charAt(0)) + '</a>' +
+    '<a class="pill pieno" href="#/aggiungi">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a></div></header>';
   h += strisciaOggi();
-  const ritardo = listaAdesso.filter(x => x.indexOf('class="cosa rust') === 0 || x.indexOf('<div class="cosa rust') === 0).length;
+  const ritardo = listaAdesso.filter(x => x.indexOf('<div class="cosa rust') === 0).length;
   const n = listaAdesso.length;
-  h += '<div class="effie-riga"><button class="ef-tocca" data-action="effie" aria-label="Effie">' + effieSvg(56) + '</button><p>' +
-    (n ? 'Adesso ci sono <b>' + plur(n, 'cosa', 'cose') + '</b> da fare' + (ritardo ? ', <b>' + ritardo + ' in ritardo</b>' : '') + '. Parti dall\'alto.'
-      : 'Per adesso è <b>tutto fatto</b>.' + (listaDopo.length ? ' Più tardi: ' + plur(listaDopo.length, 'cosa', 'cose') + '.' : '')) + fraseArrivi() + '</p></div>';
-  const schede = [['adesso', 'Adesso', n], ['dopo', 'Più tardi', listaDopo.length], ['arrivo', 'In arrivo', listaArrivo.length], ['fatto', 'Già fatto', listaFatto.length]];
-  h += '<nav class="segm due" aria-label="Oggi">' + schede.map(([k, l, c]) => '<a href="#/oggi?t=' + k + '"' + (k === tab ? ' class="on" aria-current="page"' : '') + '><b>' + l + '</b><span>' + plur(c, 'cosa', 'cose') + '</span></a>').join('') + '</nav>';
+  const schede = [['adesso', 'Adesso', n, ritardo > 0], ['dopo', 'Più tardi', listaDopo.length + listaArrivo.length], ['fatto', 'Fatto', listaFatto.length]];
+  h += '<nav class="schede" aria-label="Oggi">' + schede.map(([k, l, c, rosso]) => '<a href="#/oggi?t=' + k + '"' + (k === tab ? ' class="on" aria-current="page"' : '') + '>' + l +
+    (c ? '<i class="' + (rosso ? 'rosso' : '') + '">' + (c > 99 ? '99+' : c) + '</i>' : '') + '</a>').join('') + '</nav>';
   h += '<main class="pad">';
-  const corpo = { adesso: listaAdesso, dopo: listaDopo, arrivo: listaArrivo, fatto: listaFatto }[tab];
-  const vuoti = { adesso: 'Niente da fare adesso.', dopo: 'Niente più tardi, oggi.', arrivo: 'Niente nei prossimi 7 giorni.', fatto: 'Oggi ancora niente.' };
-  if (tab === 'adesso' && doppi) h += doppi;
-  h += corpo.length ? corpo.join('') : '<p class="vuoto-lista">' + vuoti[tab] + '</p>';
-  if (tab === 'arrivo') h += '<a class="btn" style="margin-top:8px" href="#/scadenze">' + ic('cal', 22) + ' Tutte le scadenze</a><a class="btn btn-sm" href="#/prossimi">I prossimi 14 giorni</a>';
-  if (tab === 'fatto') h += '<a class="btn" style="margin-top:8px" href="#/fatto">' + ic('book', 22) + ' Apri il diario</a>';
-  h += '<a class="btn" style="margin-top:24px" href="#/consegne">' + ic('chat', 22) + ' Lascia le consegne di fine turno</a>';
+  if (tab === 'adesso') {
+    if (doppi) h += doppi;
+    h += n ? listaAdesso.join('') : '<p class="vuoto-lista">Per adesso è tutto fatto.' + (listaDopo.length ? ' Più tardi: ' + plur(listaDopo.length, 'cosa', 'cose') + '.' : '') + '</p>';
+    h += '<a class="btn btn-sm" style="margin-top:20px" href="#/consegne">' + ic('chat', 20) + ' Lascia le consegne di fine turno</a>';
+  } else if (tab === 'dopo') {
+    if (listaDopo.length) h += '<div class="sotto-titolo">Oggi, più tardi</div>' + listaDopo.join('');
+    if (listaArrivo.length) h += '<div class="sotto-titolo">Nei prossimi 7 giorni</div>' + listaArrivo.join('');
+    if (!listaDopo.length && !listaArrivo.length) h += '<p class="vuoto-lista">Niente più tardi e niente nei prossimi 7 giorni.</p>';
+    h += '<a class="btn btn-sm" style="margin-top:16px" href="#/scadenze">' + ic('cal', 20) + ' Tutte le scadenze</a>';
+  } else {
+    h += listaFatto.length ? '<div class="lista">' + listaFatto.join('') + '</div>' : '<p class="vuoto-lista">Oggi ancora niente.</p>';
+    h += '<a class="btn btn-sm" style="margin-top:16px" href="#/fatto">' + ic('book', 20) + ' Apri il diario</a>';
+  }
   return h + '</main>' + barra('oggi');
 }
 // Le cose di un giorno futuro (senza le medicine di tutti i giorni).
@@ -2611,11 +2711,53 @@ moduli.fatto = async (form, e) => {
 
 /* ========================================================== Ospiti */
 
+// Lo stesso ospite inserito due volte (per esempio da due telefoni prima di collegarli):
+// stesso nome, scritto magari con maiuscole o accenti diversi, e nessun codice diverso.
+const chiaveOspite = o => semplifica(o.nome || '').replace(/[^a-z0-9]/g, '');
+function ospitiDoppi() {
+  const gruppi = new Map();
+  for (const o of S.ospiti) {
+    const k = chiaveOspite(o);
+    if (!k) continue;
+    if (!gruppi.has(k)) gruppi.set(k, []);
+    gruppi.get(k).push(o);
+  }
+  return [...gruppi.values()].filter(g => g.length > 1 && new Set(g.map(o => o.codice).filter(Boolean)).size <= 1);
+}
+const STORES_CON_OSPITE = ['voci', 'eventi', 'documenti', 'farmaci', 'somministrazioni', 'visite', 'parametri', 'lista'];
+azioni['unisci-ospiti'] = async () => {
+  const gruppi = ospitiDoppi();
+  if (!gruppi.length) return;
+  const ok = await conferma('Unire gli ospiti doppi?', gruppi.map(g => g[0].nome + ': ' + g.length + ' schede').join('\n') +
+    '\n\nMedicine, visite, misure, documenti e scadenze finiscono tutti sulla stessa scheda. Vale per tutti i telefoni.', 'Sì, unisci');
+  if (!ok) return;
+  let n = 0;
+  for (const g of gruppi) {
+    // resta la scheda attiva più vecchia: ogni telefono sceglie la stessa
+    g.sort((a, b) => (a.attivo === false) - (b.attivo === false) || (a.creato || '').localeCompare(b.creato || '') || a.id.localeCompare(b.id));
+    const tieni = g[0];
+    for (const d of g.slice(1)) {
+      for (const st of STORES_CON_OSPITE) {
+        for (const x of S[st].filter(x => x.ospiteId === d.id)) { x.ospiteId = tieni.id; await salva(st, x); }
+      }
+      for (const [k, v] of Object.entries(d)) if (!['id', 'creato', 'agg', 'da'].includes(k) && (tieni[k] == null || tieni[k] === '') && v != null && v !== '') tieni[k] = v;
+      await togli('ospiti', d.id);
+      n++;
+    }
+    await salva('ospiti', tieni);
+  }
+  dopoModifica();
+  avvisa(n === 1 ? 'Fatto: tolta una scheda doppia' : 'Fatto: tolte ' + n + ' schede doppie');
+  render();
+};
 function vOspiti(q) {
   const ex = q.get('vista') === 'ex';
   const destra = '<a class="pill pieno" href="#/nuovo-ospite">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a>';
   const lista = ex ? S.ospiti.filter(o => o.attivo === false).sort(perNome) : ospitiAttivi();
   let h = testata(ex ? 'Non più ospiti' : 'Ospiti', { sub: ex ? '' : plur(lista.length, 'ospite', 'ospiti'), destra, indietro: ex }) + '<main class="pad">';
+  const doppi = ex ? [] : ospitiDoppi();
+  if (doppi.length) h += '<div class="banner amber">' + ic('users', 19) + '<div><b>' + (doppi.length === 1 ? esc(doppi[0][0].nome) + ' c\'è due volte.' : plur(doppi.length, 'ospite è', 'ospiti sono') + ' due volte.') + '</b> Succede quando si inseriscono da due telefoni.' +
+    '<div style="margin-top:10px"><button class="btn btn-sm btn-primary" data-action="unisci-ospiti">Unisci i doppioni</button></div></div></div>';
   if (!lista.length) h += '<p class="empty">' + (ex ? 'Nessuno.' : 'Nessun ospite ancora.') + '</p>' + (ex ? '' : '<a class="btn btn-primary" href="#/nuovo-ospite">' + ic('plus') + ' Aggiungi un ospite</a>');
   const t = oggi();
   h += lista.map(o => {
@@ -4724,10 +4866,10 @@ function vStorico(q) {
   if (!sv) h += '<div class="seg">' + FILTRI_FATTO.map(([k, l]) => '<a class="' + (k === f ? 'on' : '') + '" href="' + base + (k ? 'f=' + k : '') + '">' + l + '</a>').join('') + '</div>';
   let giorno = '', n = 0;
   for (const it of items) {
-    if (it.data !== giorno) { if (giorno) h += '</div>'; giorno = it.data; n++; h += '<div data-gruppo="g' + n + '"><div class="giorno-testa">' + esc(fmtGiorno(giorno)) + '</div>'; }
+    if (it.data !== giorno) { if (giorno) h += '</div></div>'; giorno = it.data; n++; h += '<div data-gruppo="g' + n + '"><div class="giorno-testa">' + esc(fmtGiorno(giorno)) + '</div><div class="lista">'; }
     h += rigaDiario(it, 'g' + n);
   }
-  if (giorno) h += '</div>';
+  if (giorno) h += '</div></div>';
   if (!items.length) h += '<p class="empty">Ancora niente. Quando segnate qualcosa come fatto, o scrivete una nota, compare qui.</p>';
   h += '<p class="empty hidden" id="nessun-risultato">Nessun risultato. Prova con un\'altra parola.</p>';
   if (troppi) h += '<p class="hint">Sono mostrate le 1500 cose più recenti.</p>';
@@ -5184,9 +5326,6 @@ async function salvaProtezione(nome, tipo, valore) {
   await setKV('accesso', a);
 }
 
-function avatar(nome, grande) {
-  return '<span class="avatar' + (grande ? ' grande' : '') + '" aria-hidden="true">' + esc(String(nome || '?').charAt(0).toUpperCase()) + '</span>';
-}
 function testaAccesso(titolo, sotto) {
   return '<header class="acc-testa">' + effieSvg(64) + '<h1>' + esc(titolo) + '</h1>' + (sotto ? '<p>' + sotto + '</p>' : '') + '</header>';
 }
@@ -5435,23 +5574,64 @@ function dopoModifica() {
 
 /* ================================================ Messaggi: la chat tra colleghi */
 
+// Ogni messaggio è per tutti (nessun campo «a») oppure per una persona sola (a: ['Rita']).
+// Nota onesta: «per una persona sola» vuol dire che gli altri non lo vedono nell'app; i dati sono
+// cifrati con la chiave della comunità, che hanno tutti i telefoni collegati.
 const messaggiChat = () => S.messaggi.filter(m => m.tipo === 'msg' && !m.tolto && m.testo).sort((a, b) => (a.quando || '').localeCompare(b.quando || ''));
-const lettoDa = nome => ((S.messaggi.find(m => m.tipo === 'letto' && m.nome === nome) || {}).fino) || '';
-function nonLetti() {
-  const io = utente(), f = lettoDa(io);
-  return messaggiChat().filter(m => m.da !== io && m.quando > f);
+const privato = m => !!(m.a && m.a.length);
+// la conversazione di un messaggio, vista da chi usa questo telefono: 'tutti' o il nome dell'altra persona
+function convDi(m, io = utente()) {
+  if (!privato(m)) return 'tutti';
+  if (m.da === io) return m.a[0];
+  return m.a.includes(io) ? m.da : null;   // un messaggio privato tra altri due: qui non si vede
 }
+const messaggiDi = (con, io = utente()) => messaggiChat().filter(m => convDi(m, io) === con);
+// Fin dove ha letto una persona in una conversazione. Si prende il più recente fra tutti i segni
+// (prima si prendeva il primo trovato: con due segni per la stessa persona restava fermo).
+function lettoDa(nome, con = 'tutti') {
+  let f = '';
+  for (const m of S.messaggi) {
+    if (m.tipo !== 'letto' || semplifica(m.nome) !== semplifica(nome)) continue;
+    if ((m.con || 'tutti') !== con) continue;
+    if ((m.fino || '') > f) f = m.fino;
+  }
+  return f;
+}
+// per una conversazione privata il segno di lettura dell'altro è quello della conversazione con me
+const conDiLui = (con, io) => con === 'tutti' ? 'tutti' : io;
+function nonLetti(con) {
+  const io = utente();
+  return messaggiChat().filter(m => {
+    if (m.da === io) return false;
+    const c = convDi(m, io);
+    if (!c || (con && c !== con)) return false;
+    return m.quando > lettoDa(io, c);
+  });
+}
+// solo lettere e numeri, al massimo 40: il servizio rifiuta tutto il resto
+const idLetto = (io, con) => con === 'tutti' ? 'letto' + idNome(io) : ('letto' + idNome(io).slice(0, 15) + 'con' + idNome(con).slice(0, 15));
+const conversazioni = () => ['tutti'].concat(UTENTI.filter(n => n !== utente()));
 const oraLoc = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 let segnandoLetti = false;
-async function segnaLetti() {
-  if (segnandoLetti || document.hidden) return;
-  const l = messaggiChat();
+async function segnaLetti(perCon) {
+  if (segnandoLetti || document.hidden || (rotta().parti[0] || '') !== 'messaggi') return;
+  const con = convAperta();
+  if (perCon && perCon !== con) return;   // nel frattempo si è passati a un'altra conversazione
+  const l = messaggiDi(con);
   if (!l.length) return;
   const ultimo = l[l.length - 1].quando;
-  if (lettoDa(utente()) >= ultimo) return;
+  const io = utente();
+  if (lettoDa(io, con) >= ultimo) return;
   segnandoLetti = true;
-  try { await salva('messaggi', { id: 'letto' + idNome(utente()), tipo: 'letto', nome: utente(), fino: ultimo }); } finally { segnandoLetti = false; }
-  if ((rotta().parti[0] || '') === 'messaggi') { const b = document.querySelector('nav.bottom .num'); if (b) b.remove(); }
+  try { await salva('messaggi', { id: idLetto(io, con), tipo: 'letto', nome: io, con, fino: ultimo }); } finally { segnandoLetti = false; }
+  // aggiorna solo i numerini, senza ridisegnare la pagina (si sta leggendo)
+  const n = nonLetti().length;
+  document.querySelectorAll('nav.bottom .num').forEach(b => { if (n) b.textContent = n > 9 ? '9+' : n; else b.remove(); });
+  const chip = document.querySelector('.conv a.on .conv-n'); if (chip) chip.remove();
+}
+function convAperta() {
+  const c = (rotta().q && rotta().q.get('con')) || 'tutti';
+  return conversazioni().includes(c) ? c : 'tutti';
 }
 function segmMessaggi(on) {
   const n = nonLetti().length;
@@ -5460,35 +5640,44 @@ function segmMessaggi(on) {
 }
 function vMessaggi() {
   const io = utente();
-  const l = messaggiChat();
-  const altri = UTENTI.filter(n => n !== io);
-  let h = testata('Messaggi', { sub: 'Tra ' + elencoNomi(UTENTI) }) + '<div class="pad-x">' + segmMessaggi('chat') + '</div><main class="chat" id="chat">';
+  const con = convAperta();
+  const l = messaggiDi(con);
+  const altri = con === 'tutti' ? UTENTI.filter(n => n !== io) : [con];
+  let h = testata('Messaggi', { sub: con === 'tutti' ? 'A tutti: ' + elencoNomi(UTENTI) : 'Solo tra te e ' + con }) + '<div class="pad-x">' + segmMessaggi('chat') +
+    '<nav class="conv" aria-label="A chi">' + conversazioni().map(c => {
+      const n = nonLetti(c).length;
+      return '<a href="#/messaggi' + (c === 'tutti' ? '' : '?con=' + encodeURIComponent(c)) + '"' + (c === con ? ' class="on" aria-current="page"' : '') + '>' +
+        (c === 'tutti' ? ic('users', 18) + 'Tutti' : esc(c)) + (n ? '<span class="conv-n">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</a>';
+    }).join('') + '</nav></div><main class="chat" id="chat">';
   if (!collegato()) h += banner('amber', 'Questo telefono non è collegato agli altri: i messaggi restano qui. <a href="#/collega">Collegalo</a>.', 'info');
-  if (!l.length) h += '<p class="vuoto-lista">Ancora nessun messaggio. Scrivi qui sotto: lo leggono ' + esc(elencoNomi(altri)) + '.</p>';
+  if (!l.length) h += '<p class="vuoto-lista">' + (con === 'tutti' ? 'Ancora nessun messaggio a tutti. Scrivi qui sotto: lo leggono ' + esc(elencoNomi(altri)) + '.' : 'Ancora nessun messaggio con ' + esc(con) + '. Quello che scrivi qui lo legge solo ' + esc(con) + '.') + '</p>';
+  const ultimoMio = l.slice().reverse().find(m => m.da === io);
   let giorno = '', prima = '';
   for (const m of l) {
     const g = giornoDi(m.quando);
     if (g !== giorno) { h += '<div class="chat-giorno">' + esc(fmtGiorno(g)) + '</div>'; giorno = g; prima = ''; }
     const mio = m.da === io;
-    h += '<div class="msg' + (mio ? ' mio' : '') + '">' + (!mio && m.da !== prima ? '<span class="chi">' + esc(m.da) + '</span>' : '') +
+    h += '<div class="msg' + (mio ? ' mio' : '') + '">' + (!mio && m.da !== prima && con === 'tutti' ? '<span class="chi">' + esc(m.da) + '</span>' : '') +
       '<div class="fum">' + esc(m.testo) + '</div><span class="ora">' + esc(oraLoc(m.quando)) + '</span></div>';
+    // «Letto da» subito sotto il mio ultimo messaggio, non in fondo alla chat
+    if (m === ultimoMio) {
+      const chi = altri.filter(n => lettoDa(n, conDiLui(con, io)) >= m.quando);
+      h += '<div class="letto' + (chi.length ? '' : ' no') + '">' + (chi.length ? ic('check', 16, 2.6) + ' Letto da ' + esc(chi.length === altri.length && altri.length > 1 ? 'tutti' : elencoNomi(chi)) : 'Non ancora letto') + '</div>';
+    }
     prima = m.da;
   }
-  const ultimoMio = l.slice().reverse().find(m => m.da === io);
-  if (ultimoMio) {
-    const chi = altri.filter(n => lettoDa(n) >= ultimoMio.quando);
-    if (chi.length) h += '<div class="letto">' + ic('check', 18, 2.6) + ' Letto da ' + esc(elencoNomi(chi)) + '</div>';
-  }
-  h += '</main><form class="scrivi" data-form="messaggio" novalidate><textarea name="testo" rows="1" maxlength="2000" placeholder="Scrivi un messaggio" aria-label="Scrivi un messaggio"></textarea>' +
+  h += '</main><form class="scrivi" data-form="messaggio" novalidate><textarea name="testo" rows="1" maxlength="2000" placeholder="' + (con === 'tutti' ? 'Scrivi a tutti' : 'Scrivi a ' + esc(con)) + '" aria-label="Scrivi un messaggio"></textarea>' +
     '<button type="submit" aria-label="Invia">' + ic('send', 22, 2.2) + '<span>Invia</span></button></form>';
   return h + barra('messaggi');
 }
 moduli.messaggio = async form => {
   const t = String(new FormData(form).get('testo') || '').trim();
   if (!t) return;
+  const con = convAperta();
   const m = { id: uid(), tipo: 'msg', da: utente(), testo: t.slice(0, 2000), quando: new Date().toISOString(), creato: adesso() };
+  if (con !== 'tutti') m.a = [con];
   await salva('messaggi', m);
-  await salva('messaggi', { id: 'letto' + idNome(utente()), tipo: 'letto', nome: utente(), fino: m.quando });
+  await salva('messaggi', { id: idLetto(utente(), con), tipo: 'letto', nome: utente(), con, fino: m.quando });
   formSporco = false;
   render();
   suonaCampanello();
@@ -5507,7 +5696,8 @@ function dopoChat() {
   const fine = () => window.scrollTo(0, document.documentElement.scrollHeight);
   fine();
   requestAnimationFrame(fine);
-  setTimeout(segnaLetti, 600);
+  const con = convAperta();
+  setTimeout(() => segnaLetti(con), 600);
 }
 
 
@@ -6112,7 +6302,7 @@ async function aggiornaPrima(freschezza = 8000) {
   if (freschezza > 0 && Date.now() - (SY.ultimoOk || 0) < freschezza && !SY.inCoda) return { stato: 'ok' };
   // se un aggiornamento è già in corso, potrebbe essere partito prima della modifica del collega: se ne fa un altro
   const giro = async () => { if (SY.promessa) { try { await SY.promessa; } catch (e) { /* niente */ } } await sincronizza(); };
-  try { await Promise.race([giro(), new Promise(ok => setTimeout(ok, 6000))]); } catch (e) { /* conta lo stato */ }
+  try { await Promise.race([giro(), new Promise(ok => setTimeout(ok, 3000))]); } catch (e) { /* conta lo stato */ }
   return { stato: Date.now() - (SY.ultimoOk || 0) < 7000 ? 'ok' : (SY.stato === 'rete' ? 'rete' : 'errore') };
 }
 async function sincronizzaOra() {
@@ -6127,6 +6317,8 @@ async function sincronizzaOra() {
     const coda = await DB.all('coda');
     const pacchi = [];
     for (const q of coda) {
+      // un id che il servizio non accetterebbe bloccherebbe per sempre la coda: si scarta (resta solo qui)
+      if (!/^[a-z0-9]{6,40}$/i.test(q.rid || '')) { console.warn('id non valido, non inviato:', q.rid); await DB.del('coda', q.id); continue; }
       const o = q.x ? null : (S[q.s] || []).find(x => x.id === q.rid);
       if (!q.x && !o) { await DB.del('coda', q.id); continue; }
       const agg = q.x ? (q.t || adesso()) : (o.agg || adesso());
@@ -6135,7 +6327,10 @@ async function sincronizzaOra() {
     }
     for (let i = 0; i < pacchi.length; i += 100) {
       const parte = pacchi.slice(i, i + 100);
-      await api('POST', '/api/invia', { dispositivo: conn().dispositivo, record: parte.map(p => p.r) });
+      // avvisa: i colleghi ricevono un avviso solo per le cose segnate davvero (non per letture, chat e impostazioni:
+      // la chat suona già da sé)
+      const avvisa = parte.some(p => !p.q.x && !STORES_NUOVI.includes(p.q.s));
+      await api('POST', '/api/invia', { dispositivo: conn().dispositivo, avvisa, record: parte.map(p => p.r) });
       for (const p of parte) {
         if (p.q.x && p.q.s === 'documenti') api('DELETE', '/api/file/' + p.q.rid).catch(() => {});
         const ancora = await DB.get('coda', p.q.id);
@@ -6204,6 +6399,8 @@ async function scollegaDispositivo() {
 // aperta, si aspetta un attimo (un pulsante che si sposta mentre lo tocchi fa segnare la cosa sbagliata).
 let ultimoTocco = 0, timerRidisegno = null;
 document.addEventListener('pointerdown', () => { ultimoTocco = Date.now(); }, true);
+// su iPhone serve un ascoltatore di touchstart perché il tocco «si veda» subito (:active)
+document.addEventListener('touchstart', () => {}, { passive: true });
 function ridisegnaSePossibile() {
   if (bloccato || !utente()) return;
   clearTimeout(timerRidisegno);
@@ -6413,8 +6610,8 @@ function vCollegato(q) {
     (SY.errore ? '<br>Ultimo problema: ' + esc(SY.errore) : '') + '</p><button class="btn btn-sm" data-action="sync-ora">' + ic('clock', 20) + ' Aggiorna adesso</button></div>';
   h += '<form class="box" data-form="sync-avvisi" novalidate><h3>Avvisi su questo telefono</h3>' +
     '<div class="field" style="margin-top:4px"><label for="f-ora">Riepilogo del mattino alle</label><input type="time" id="f-ora" name="ora" value="' + esc(c.ora || '08:30') + '"></div>' +
-    '<div class="field"><div class="chips"><label><input type="checkbox" name="novita"' + (c.novita ? ' checked' : '') + '><span>Avvisami quando gli altri segnano qualcosa</span></label></div></div>' +
-    '<p class="hint" style="margin:10px 0 0">' + esc(SY.push === true ? 'Promemoria attivi su questo telefono.' : 'Promemoria non ancora attivi: tocca «Salva gli avvisi» e consenti le notifiche.') + ' Gli avvisi non contengono nomi.</p>' +
+    '<div class="field"><div class="chips"><label><input type="checkbox" name="novita"' + (c.novita ? ' checked' : '') + '><span>Avvisami quando gli altri segnano qualcosa (pagato, fatto, medicine, note)</span></label></div></div>' +
+    '<p class="hint" style="margin:10px 0 0">' + esc(SY.push === true ? 'Promemoria attivi su questo telefono.' : 'Promemoria non ancora attivi: tocca «Salva gli avvisi» e consenti le notifiche.') + ' Gli avvisi dicono cosa è successo; per nascondere i dettagli sullo schermo bloccato c\'è «Avvisi discreti» in Impostazioni.</p>' +
     '<div class="actions" style="margin-top:12px"><button class="btn btn-sm btn-primary" type="submit">Salva gli avvisi</button></div></form>';
   h += altreOpzioni('<p class="hint" style="margin:0 0 10px">Collegato a <b>' + esc((() => { try { return new URL(c.url).host; } catch (e) { return c.url; } })()) + '</b>. Ricevuti finora: ' + (c.ultimo || 0) + ' aggiornamenti.</p>' +
     '<button class="btn btn-sm btn-danger" data-action="scollega">Scollega questo telefono</button>', 'Altre opzioni');
@@ -6513,7 +6710,7 @@ async function collegaDispositivo(url, codice, crea, grezzo) {
   await setKV('syncChiave', chiave);
   await setKV('syncToken', token);
   await setKV('syncCodice', codice);
-  await setKV('sync', { url, ultimo: 0, dispositivo: uid(), ora: '08:30', novita: false, ultimaSync: null });
+  await setKV('sync', { url, ultimo: 0, dispositivo: uid(), ora: '08:30', novita: true, ultimaSync: null });
   await DB.clear('coda');
   if (ciSonoDati && !invia) {
     for (const s of STORES_CONDIVISI) await DB.clear(s);
@@ -7236,6 +7433,7 @@ const VISTE = {
 let ultimaRotta = '';
 let formSporco = false;   // qualcuno sta scrivendo: non ridisegnare sotto le dita
 function render() {
+  const eraSporco = formSporco;
   formSporco = false;
   urlAperti.forEach(u => URL.revokeObjectURL(u));
   urlAperti = [];
@@ -7255,8 +7453,10 @@ function render() {
     const f = VISTE[parti[0]] || VISTE.oggi;
     try { html = f(parti, q); } catch (e) { console.error(e); html = nonTrovato(); }
   }
-  app.innerHTML = html;
-  if ((parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat();
+  // stessa pagina, stesso contenuto: non si tocca niente (un ridisegno inutile può «mangiare» un tocco)
+  const uguale = !eraSporco && html === ultimoHtml && location.hash === ultimaRotta && app.firstChild && !app.querySelector('form[data-form]');
+  if (!uguale) { app.innerHTML = html; ultimoHtml = html; }
+  if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat();
   if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Impostazioni' }[parti[0] || 'oggi'] || titoloPagina;
   if (fileInSospeso) {
     if (!app.querySelector('input[type=file]') && parti[0] !== 'aggiungi') fileInSospeso = null;
@@ -7271,6 +7471,7 @@ function render() {
   if (c && SY_CERCA[location.hash.split('?')[0]]) { c.value = SY_CERCA[location.hash.split('?')[0]]; filtraRicerca(c.value); }
 }
 const SY_CERCA = {};
+let ultimoHtml = '';
 // Le pagine aperte, per scrivere sul pulsante «Indietro» dove si torna.
 let pilaTit = [];
 let sostituisciPila = false;
@@ -7600,6 +7801,8 @@ async function caricaEsempio() {
     try { await navigator.serviceWorker.register('sw.js'); if (window.Notification && Notification.permission === 'granted') registraAvvisiBackground(); } catch (e) { /* anteprima senza service worker */ }
   }
   dopoModifica();
+  // 1.4: gli avvisi «cosa hanno segnato gli altri» diventano di serie (prima andavano accesi a mano)
+  if (collegato() && !S.kv.novitaDiSerie) { const c = conn(); c.novita = true; await setKV('sync', c); await setKV('novitaDiSerie', 1); SY.dispQuando = 0; }
   if (collegato()) { await contaCoda(); sincronizza(); }
   // Mentre qualcuno usa l'app, le novità degli altri telefoni arrivano ogni 5 secondi;
   // con lo schermo acceso ma senza tocchi, ogni 30. A telefono bloccato non si controlla.

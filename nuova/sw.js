@@ -1,10 +1,10 @@
-/* Kenosis 1.0 (versione di prova, cartella nuova/) — service worker
+/* Kenosis 1.4 (versione di prova, cartella nuova/) — service worker
    1) tiene l'app disponibile anche senza rete;
    2) mostra gli avvisi. Il testo lo prepara l'app (sul telefono) e lo lascia qui:
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-nuova-v4';
+const CACHE = 'kenosis-nuova-v5';
 const FILE = ['./', './index.html', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -75,13 +75,20 @@ async function daMostrare(db, finestraMin) {
   const a = momentoDi(new Date(ora.getTime() + 2 * 60000));
   return { elenco: elenco.filter(m => m.t > da && m.t <= a && !mostrati.has(m.t + m.x)), mostrati };
 }
+// Il titolo dice di cosa si tratta; il testo, i dettagli. (Il nome dell'app lo scrive già il telefono.)
+function titoloDi(m) {
+  const ora = x => x ? x.slice(11, 16) : '';
+  return { t: 'Medicine delle ' + ora(m.t), s: 'Medicine delle ' + ora(m.k || m.t) + ' da segnare', m: 'Il programma di oggi', r: 'Rifiuti stasera',
+    v: 'Tra poco', p: 'Avviso di prova' }[m.x] || 'Promemoria';
+}
+const maiuscola = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 async function mostra(db, lista, mostrati) {
   if (!lista.length) return false;
   // il più importante prima: terapia, poi solleciti, poi il resto
   const peso = { p: 0, t: 0, s: 1, v: 2, m: 3, r: 4 };
   lista.sort((x, y) => (peso[x.x] ?? 9) - (peso[y.x] ?? 9));
-  const titolo = lista[0].x === 't' || lista[0].x === 's' ? 'Kenosis · Medicine' : lista[0].x === 'p' ? 'Kenosis · Prova' : 'Kenosis';
-  const corpo = lista.map(m => m.testo).join('\n');
+  const titolo = titoloDi(lista[0]);
+  const corpo = lista.map((m, i) => maiuscola(i === 0 ? String(m.testo).replace(/^Medicine delle \d\d:\d\d: /, '') : m.testo)).join('\n');
   await self.registration.showNotification(titolo, {
     body: corpo, icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-' + lista[0].x, renotify: true,
     data: { url: lista[0].x === 't' || lista[0].x === 's' ? './#/oggi' : './' }
@@ -91,20 +98,44 @@ async function mostra(db, lista, mostrati) {
   return true;
 }
 
-self.addEventListener('push', e => { e.waitUntil(suCampanello()); });
-async function suCampanello() {
+self.addEventListener('push', e => {
+  let d = null;
+  try { d = e.data ? e.data.json() : null; } catch (x) { d = null; }
+  e.waitUntil(suCampanello(d));
+});
+// d = il motivo, mandato dal servizio dentro l'avviso: { k: 'promemoria' | 'chat' | 'novita' | 'posta' | 'prova', m: ['2026-12-02T20:00|t', …] }
+async function suCampanello(d) {
+  const k = d && d.k;
   let fatto = false;
   try {
     const db = await apriDB();
-    const { elenco, mostrati } = await daMostrare(db, 45);
-    fatto = await mostra(db, elenco, mostrati);
+    if (!k || k === 'promemoria' || k === 'prova') {
+      const { elenco, mostrati } = await daMostrare(db, 45);
+      fatto = await mostra(db, elenco, mostrati);
+      if (!fatto && d && Array.isArray(d.m)) fatto = await mostraDalServizio(db, d.m, mostrati);
+    }
     if (!fatto) fatto = await novitaDalServizio(db);
   } catch (err) { /* sotto, comunque una notifica */ }
   if (!fatto) {
-    await self.registration.showNotification('Kenosis', {
-      body: 'C\'è qualcosa da vedere: apri l\'app.', icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-novita', data: { url: './' }
-    });
+    // il telefono non è riuscito a leggere i dettagli (senza rete, o app mai aperta): almeno il motivo
+    const t = { chat: ['Nuovo messaggio', 'Apri Kenosis per leggerlo.', './#/messaggi'], novita: ['Un collega ha segnato qualcosa', 'Apri Kenosis per vedere cosa.', './'],
+      posta: ['Dalla posta: fattura o PEC', 'Apri Kenosis per controllarla.', './#/mail'], prova: ['Avviso di prova', 'È arrivato dal servizio: gli avvisi funzionano.', './'],
+      promemoria: ['Promemoria', 'C\'è qualcosa in programma adesso: apri Kenosis.', './#/oggi'] }[k] || ['Novità in Kenosis', 'Apri l\'app per vederle.', './'];
+    await self.registration.showNotification(t[0], { body: t[1], icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-' + (k || 'novita'), data: { url: t[2] } });
   }
+}
+// Il promemoria che il servizio ha mandato ma che questo telefono non aveva in lista
+// (succede con le medicine, che suonano su tutti i telefoni): il testo si scrive da qui.
+async function mostraDalServizio(db, lista, mostrati) {
+  const ore = t => t.slice(11, 16);
+  const voci = lista.map(x => String(x).split('|')).filter(p => p[0] && p[1] && !mostrati.has(p[0] + p[1]))
+    .map(([t, x, k]) => ({ t, x, k, testo: x === 't' ? 'Medicine delle ' + ore(t) + ': da dare e segnare.'
+      : x === 's' ? 'Medicine delle ' + ore(k || t) + ': qualcosa non è ancora segnato.'
+      : x === 'm' ? 'Apri Kenosis per vedere le cose di oggi.'
+      : x === 'r' ? 'Stasera ci sono i rifiuti da portare fuori.'
+      : x === 'v' ? 'Tra poco c\'è una visita o un accompagnamento.'
+      : x === 'p' ? 'È arrivato dal servizio: gli avvisi funzionano.' : 'Apri Kenosis.' }));
+  return mostra(db, voci, mostrati);
 }
 
 // Un campanello senza orario: un messaggio nella chat o posta nuova (fattura, PEC).
@@ -117,6 +148,72 @@ async function apri(chiave, testo, id) {
 }
 // Una richiesta che non risponde non deve bloccare l'avviso: dopo 8 secondi si lascia perdere.
 const conTempo = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+function leggiDa(db, store, id) {
+  return new Promise(resolve => {
+    try {
+      if (!db.objectStoreNames.contains(store)) return resolve(null);
+      const req = db.transaction(store, 'readonly').objectStore(store).get(id);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+const euro = n => (Math.round(Number(n) * 100) / 100).toFixed(2).replace('.', ',') + ' €';
+const corto = (t, n = 70) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const elenco = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
+
+// Cosa ha fatto un collega, in una riga: «Pagato: Luce — Enel · 120,00 €».
+async function descrivi(db, p, nuovi) {
+  const o = p.o;
+  const cerca = async (store, id) => id ? (nuovi[store] && nuovi[store].get(id)) || await leggiDa(db, store, id) : null;
+  const nomeOspite = async id => { const x = await cerca('ospiti', id); return x ? x.nome : ''; };
+  // solo le cose nuove: una modifica a una cosa già vista (una lettura, una correzione) non suona
+  if (await leggiDa(db, p.s, o.id)) return null;
+  switch (p.s) {
+    case 'eventi': {
+      const v = await cerca('voci', o.voceId);
+      const sv = await cerca('servizi', o.servizio);
+      const os = await nomeOspite(o.ospiteId);
+      const imp = o.importo != null ? euro(o.importo) : '';
+      switch (o.tipo) {
+        case 'pagato': return { t: (o.come === 'Addebito in banca' ? 'Addebito controllato: ' : 'Pagato: ') + (v ? v.nome : o.nome || o.nota || 'un pagamento'), d: [imp, os].filter(Boolean).join(' · '), url: './#/scadenze' };
+        case 'fatto': return { t: 'Fatto: ' + (v ? v.nome : o.nome || (sv ? sv.nome : 'una cosa')), d: [o.nota, os].filter(Boolean).join(' · '), url: './#/fatto' };
+        case 'consegna': return { t: 'Consegne di fine turno', d: corto(o.testo || o.riepilogo || '', 120), url: './#/oggi' };
+        case 'nota': return { t: 'Nota nel diario' + (os ? ' per ' + os : ''), d: corto(o.testo, 120), url: './#/fatto' };
+        case 'spesa': return { t: 'Spesa fatta', d: [o.articoli && o.articoli.length ? corto(o.articoli.join(', ')) : '', imp].filter(Boolean).join(' · '), url: './#/fatto' };
+        case 'lavanderia': return { t: 'Lavanderia', d: os || 'della casa', url: './#/fatto' };
+        case 'pulizia': return { t: 'Pulizie: ' + (o.zona || ''), d: '', url: './#/fatto' };
+        case 'rifiuti': return { t: 'Rifiuti portati fuori', d: o.nota || '', url: './#/fatto' };
+        case 'guasto': return { t: (o.urgente ? 'Guasto urgente: ' : 'Guasto: ') + (o.cosa || ''), d: o.dove || '', url: './#/casa' };
+        case 'trasporto': return { t: (o.fatto ? 'Accompagnamento fatto: ' : 'Accompagnamento in programma: ') + (o.dove || ''), d: os, url: './#/oggi' };
+        case 'farmacia': return { t: corto(o.nota || 'Farmacia'), d: '', url: './#/oggi' };
+        case 'terapia': return { t: 'Terapia cambiata' + (os ? ': ' + os : ''), d: corto(o.nota), url: './#/ospiti' };
+        case 'correzione': return null;
+      }
+      return { t: (sv ? sv.nome : 'Diario') + (o.nota ? ': ' + corto(o.nota) : ''), d: os, url: './#/fatto' };
+    }
+    case 'somministrazioni':
+      if (o.bisogno) return { t: 'Medicina al bisogno', d: await nomeOspite(o.ospiteId), url: './#/oggi', k: 'med' + o.data + o.ora };
+      return { t: 'Medicine delle ' + (o.ora || '') + ' segnate', d: '', url: './#/oggi', k: 'med' + o.data + o.ora };
+    case 'voci':
+      if (o.proposta) return null;
+      return { t: 'Nuova scadenza: ' + o.nome, d: [o.importo != null ? euro(o.importo) : '', o.prossima ? 'per il ' + o.prossima.split('-').reverse().slice(0, 2).join('/') : ''].filter(Boolean).join(' · '), url: './#/scadenze' };
+    case 'visite':
+      return { t: 'Nuova visita: ' + (o.tipo || ''), d: [await nomeOspite(o.ospiteId), o.data ? 'il ' + o.data.split('-').reverse().slice(0, 2).join('/') : ''].filter(Boolean).join(' · '), url: './#/oggi' };
+    case 'ospiti':
+      return { t: 'Nuovo ospite: ' + o.nome, d: '', url: './#/ospiti' };
+    case 'farmaci':
+      return { t: 'Nuova medicina: ' + o.nome, d: await nomeOspite(o.ospiteId), url: './#/ospiti' };
+    case 'documenti':
+      return { t: 'Nuovo documento: ' + corto(o.nome || 'senza nome'), d: '', url: './' };
+    case 'lista':
+      return { t: 'Lista della spesa: ' + corto(o.nome || o.testo || ''), d: '', url: './#/casa' };
+  }
+  return null;
+}
+
+// Un campanello senza orario: messaggio, cosa segnata da un collega, posta nuova.
+// Il telefono chiede al servizio le novità, le apre con la sua chiave e scrive l'avviso.
 async function novitaDalServizio(db) {
   const sync = await leggi(db, 'sync');
   const token = await leggi(db, 'syncToken');
@@ -125,38 +222,104 @@ async function novitaDalServizio(db) {
   const io = await leggi(db, 'utente');
   const h = { 'X-Kenosis-Token': token };
   const visti = new Set((await leggi(db, 'msgMostrati')) || []);
-  const nuovi = [];
+  const discreti = !!(await leggi(db, 'avvisiDiscreti'));
+  const partenza = Math.max(sync.ultimo || 0, (await leggi(db, 'swVisto')) || 0);
+  const tutti = [];
+  let da = partenza;
   try {
-    const r = await fetch(sync.url + '/api/cambi?da=' + (sync.ultimo || 0), { headers: h, cache: 'no-store', signal: conTempo(8000) });
-    if (r.ok) {
-      for (const rec of (await r.json()).record || []) {
-        try {
-          const p = await apri(chiave, rec.dati, rec.id);
-          if (p.s === 'messaggi' && p.o && p.o.tipo === 'msg' && p.o.da !== io && !visti.has(p.o.id)) nuovi.push(p.o);
-        } catch (e) { /* non è per noi */ }
+    for (let g = 0; g < 4; g++) {
+      const r = await fetch(sync.url + '/api/cambi?da=' + da, { headers: h, cache: 'no-store', signal: conTempo(8000) });
+      if (!r.ok) break;
+      const j = await r.json();
+      for (const rec of j.record || []) {
+        try { tutti.push(await apri(chiave, rec.dati, rec.id)); } catch (e) { /* non è per noi */ }
       }
+      da = j.ultimo;
+      if (!j.altri) break;
     }
   } catch (e) { /* senza rete */ }
-  if (nuovi.length) {
-    nuovi.sort((a, b) => (a.quando || '').localeCompare(b.quando || ''));
-    const u = nuovi[nuovi.length - 1];
-    // «avvisi discreti»: sullo schermo bloccato solo chi ha scritto, non cosa
-    const discreti = !!(await leggi(db, 'avvisiDiscreti'));
-    const corpo = discreti ? (nuovi.length === 1 ? 'Ti ha scritto un messaggio: apri l\'app per leggerlo.' : 'Hanno scritto ' + [...new Set(nuovi.map(m => m.da))].join(', ') + '.')
-      : nuovi.length === 1 ? u.testo : nuovi.slice(-4).map(m => m.da + ': ' + m.testo).join('\n');
-    await self.registration.showNotification(nuovi.length === 1 ? u.da + ' · Kenosis' : 'Kenosis · ' + nuovi.length + ' messaggi nuovi', {
-      body: String(corpo).slice(0, 400), icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-msg', renotify: true, data: { url: './#/messaggi' }
-    });
-    nuovi.forEach(m => visti.add(m.id));
-    await scrivi(db, 'msgMostrati', [...visti].slice(-300));
-    return true;
+  if (da > partenza) await scrivi(db, 'swVisto', da);
+  // la prima volta non si racconta tutta la storia: solo le ultime 12 ore
+  const recente = Date.now() - 12 * 3600 * 1000;
+  const fresco = o => { const t = Date.parse(o.quando || o.creato || o.agg || ''); return !isNaN(t) && t > recente; };
+  const nuovi = {};
+  for (const p of tutti) if (p.o && p.o.id && !p.x) { (nuovi[p.s] = nuovi[p.s] || new Map()).set(p.o.id, p.o); }
+
+  const chat = [], fatti = [], chiavi = new Set();
+  const posta = [];
+  for (const p of tutti) {
+    if (p.x || !p.o) continue;
+    const o = p.o;
+    if (p.s === 'messaggi') {
+      if (o.tipo === 'msg' && o.da !== io && !visti.has(o.id) && (!o.a || !o.a.length || o.a.includes(io)) && fresco(o)) chat.push(o);
+      continue;
+    }
+    if (p.s === 'voci' && o.proposta && !o.scartata && fresco(o) && !(await leggiDa(db, 'voci', o.id))) {
+      posta.push(o); continue;
+    }
+    const autore = o.chi || o.da || '';
+    if (autore && autore === io) continue;
+    if (!fresco(o)) continue;
+    const x = await descrivi(db, p, nuovi).catch(() => null);
+    if (!x) continue;
+    const k = x.k || p.s + o.id;
+    if (chiavi.has(k)) continue;
+    chiavi.add(k);
+    x.chi = autore;
+    fatti.push(x);
   }
+  let fatto = false;
+  if (chat.length) {
+    chat.sort((a, b) => (a.quando || '').localeCompare(b.quando || ''));
+    const u = chat[chat.length - 1];
+    const chi = [...new Set(chat.map(m => m.da))];
+    const privato = u.a && u.a.length;
+    // si apre la conversazione privata solo se tutti i messaggi nuovi sono lì
+    const soloPrivati = chat.every(m => m.a && m.a.length && m.da === u.da);
+    const titolo = chat.length === 1 ? u.da + (privato ? ' ti ha scritto' : ' ha scritto a tutti') : plurale(chat.length, 'messaggio', 'messaggi') + ' da ' + elenco(chi);
+    const corpo = discreti ? 'Apri Kenosis per leggere.' : chat.length === 1 ? u.testo : chat.slice(-4).map(m => m.da + ': ' + m.testo).join('\n');
+    await self.registration.showNotification(titolo, {
+      body: String(corpo).slice(0, 400), icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-msg', renotify: true,
+      data: { url: './#/messaggi' + (soloPrivati ? '?con=' + encodeURIComponent(u.da) : '') }
+    });
+    chat.forEach(m => visti.add(m.id));
+    await scrivi(db, 'msgMostrati', [...visti].slice(-300));
+    fatto = true;
+  }
+  if (fatti.length) {
+    const chi = [...new Set(fatti.map(x => x.chi).filter(Boolean))];
+    const da2 = chi.length ? ' da ' + elenco(chi) : '';
+    let titolo, corpo;
+    if (fatti.length === 1) {
+      titolo = fatti[0].t;
+      corpo = [fatti[0].d, fatti[0].chi ? 'Segnato da ' + fatti[0].chi : ''].filter(Boolean).join('\n') || 'Apri Kenosis per vederlo.';
+    } else {
+      titolo = plurale(fatti.length, 'cosa segnata', 'cose segnate') + da2;
+      corpo = fatti.slice(0, 5).map(x => x.t + (x.d ? ' · ' + x.d : '')).join('\n') + (fatti.length > 5 ? '\n…e altre ' + (fatti.length - 5) : '');
+    }
+    if (discreti) { titolo = 'Novità' + da2; corpo = plurale(fatti.length, 'cosa segnata', 'cose segnate') + ': apri Kenosis per vederle.'; }
+    await self.registration.showNotification(titolo, {
+      body: corpo, icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-fatti', renotify: true, data: { url: fatti[0].url || './' }
+    });
+    fatto = true;
+  }
+  if (posta.length) {
+    const u = posta[posta.length - 1];
+    const forn = (u.auto && (u.auto.fornitore || u.auto.oggetto)) || u.nome || '';
+    const pec = u.auto && u.auto.tipo === 'pec';
+    await self.registration.showNotification(posta.length === 1 ? (pec ? 'Arrivata una PEC' : 'Arrivata una fattura') : 'Dalla posta: ' + plurale(posta.length, 'cosa nuova', 'cose nuove'), {
+      body: discreti ? 'Apri Kenosis per controllarla.' : posta.length === 1 ? [corto(forn, 60), u.importo != null ? euro(u.importo) : '', 'da controllare'].filter(Boolean).join(' · ') : posta.slice(-4).map(x => corto((x.auto && x.auto.fornitore) || x.nome || '', 40) + (x.importo != null ? ' · ' + euro(x.importo) : '')).join('\n'),
+      icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta', renotify: true, data: { url: './#/mail' }
+    });
+    fatto = true;
+  }
+  if (fatto) return true;
   try {
     const r = await fetch(sync.url + '/api/arrivi-conta', { headers: h, cache: 'no-store', signal: conTempo(6000) });
     const n = r.ok ? (await r.json()).n || 0 : 0;
     if (n > 0) {
-      await self.registration.showNotification('Kenosis · Dalla posta', {
-        body: n === 1 ? 'È arrivata una cosa nuova (fattura o PEC): apri l\'app per vederla.' : 'Sono arrivate ' + n + ' cose nuove (fatture o PEC): apri l\'app per vederle.',
+      await self.registration.showNotification(n === 1 ? 'Dalla posta: una cosa nuova' : 'Dalla posta: ' + n + ' cose nuove', {
+        body: 'Fattura o PEC: apri Kenosis per controllarla.',
         icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta', renotify: true, data: { url: './#/mail' }
       });
       return true;
@@ -164,6 +327,7 @@ async function novitaDalServizio(db) {
   } catch (e) { /* senza rete */ }
   return false;
 }
+const plurale = (n, uno, tanti) => n + ' ' + (n === 1 ? uno : tanti);
 
 // Senza sincronizzazione: quando Chrome lo permette, il riepilogo di oggi.
 self.addEventListener('periodicsync', e => {

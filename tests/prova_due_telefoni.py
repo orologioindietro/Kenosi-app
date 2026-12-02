@@ -48,6 +48,44 @@ with sync_playwright() as p:
     Bp.evaluate("sincronizza()"); Bp.wait_for_timeout(1500)
     print('B vede:', Bp.evaluate("!!voce('vocprova1')"), Bp.evaluate("messaggiChat().map(m => m.da + ': ' + m.testo)"))
 
+    # --- avvisi: Michele paga e scrive (a tutti e solo a Rita); il telefono di Rita compone l'avviso come farebbe il service worker
+    A.evaluate("() => { SY.promessa = new Promise(() => {}); }")    # Rita non si aggiorna da sola: deve essere il service worker a scoprire le novità
+    Bp.evaluate("""async () => {
+      await salva('eventi', { id: uid(), tipo: 'pagato', voceId: 'vocprova1', chi: 'Michele', importo: 50, data: oggi(), ora: oraAdesso(), creato: adesso() });
+      await salva('messaggi', { id: uid(), tipo: 'msg', da: 'Michele', testo: 'Pagata la luce', quando: new Date().toISOString(), creato: adesso() });
+      await salva('messaggi', { id: uid(), tipo: 'msg', da: 'Michele', a: ['Rita'], testo: 'Solo per te: domani cambio turno', quando: new Date(Date.now() + 1000).toISOString(), creato: adesso() });
+      await sincronizza(); }""")
+    Bp.wait_for_timeout(800)
+    sw = A.context.new_page()
+    sw.goto('http://localhost:8770/tests/vuota.html')
+    sw.evaluate("() => { window.avvisi = []; window.registration = { showNotification: (t, o) => { avvisi.push([t, o.body, o.data && o.data.url]); return Promise.resolve(); } }; }")
+    sw.add_script_tag(url='/nuova/sw.js')
+    sw.evaluate("() => { suCampanello({ k: 'novita' }); }"); sw.wait_for_timeout(1500)
+    avvisi = sw.evaluate("avvisi")
+    for a in avvisi: print('avviso:', a)
+    assert any(a[0] == 'Pagato: Bolletta luce di prova' and '50,00 €' in a[1] and 'Michele' in a[1] for a in avvisi), avvisi
+    assert any(a[0].startswith('2 messaggi da Michele') and 'Solo per te' in a[1] for a in avvisi), avvisi
+    # una seconda volta non ripete le stesse cose; se non c'è niente di nuovo, l'avviso dice almeno il motivo
+    sw.evaluate("avvisi.length = 0; suCampanello({ k: 'novita' })"); sw.wait_for_timeout(1200)
+    print('seconda volta:', sw.evaluate("avvisi"))
+    assert sw.evaluate("avvisi.length === 1 && avvisi[0][0] === 'Un collega ha segnato qualcosa'")
+    sw.evaluate("avvisi.length = 0; suCampanello({ k: 'promemoria', m: ['2030-01-01T13:00|t'] })"); sw.wait_for_timeout(800)
+    print('promemoria dal servizio:', sw.evaluate("avvisi"))
+    assert sw.evaluate("avvisi[0][0] === 'Medicine delle 13:00'")
+    sw.close()
+    A.evaluate("() => { SY.promessa = null; sincronizza(); }"); A.wait_for_timeout(1500)
+    # la chat: il messaggio privato sta nella conversazione con Michele, non in «Tutti»
+    A.evaluate("location.hash = '#/messaggi'"); A.wait_for_timeout(1000)
+    tutti = A.locator('.msg .fum').all_inner_texts()
+    A.evaluate("location.hash = '#/messaggi?con=Michele'"); A.wait_for_timeout(500)
+    privati = A.locator('.msg .fum').all_inner_texts()
+    print('chat tutti:', tutti, '| con Michele:', privati, '| placeholder:', A.get_attribute('textarea[name=testo]', 'placeholder'))
+    assert 'Solo per te: domani cambio turno' not in tutti and privati == ['Solo per te: domani cambio turno']
+    A.wait_for_timeout(900)
+    print('non letti dopo aver aperto le due chat:', A.evaluate("nonLetti().length"))
+    assert A.evaluate("nonLetti().length") == 0
+    A.screenshot(path=out + 'c1-chat-privata.png', full_page=True)
+
     # A cambia il codice
     A.evaluate("location.hash = '#/cambia-codice'"); A.wait_for_timeout(400)
     A.screenshot(path=out + 'r1-cambia.png', full_page=True)
