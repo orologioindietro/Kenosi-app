@@ -69,15 +69,32 @@ await cf('PUT', base + '/schedules', [{ cron: OROLOGIO }]);
 const orologi = await cf('GET', base + '/schedules');
 console.log('Orologio: ' + JSON.stringify((orologi.schedules || orologi || []).map(x => x.cron)));
 
-// 3) un controllo: quanti telefoni sono pronti a ricevere gli avvisi (solo numeri)
 const db = legami.find(b => b.type === 'd1');
+const dbId = db ? (db.id || db.database_id) : null;
+const query = async sql => { const q = await cf('POST', '/accounts/' + conto.id + '/d1/database/' + dbId + '/query', { sql }); return (q[0] && q[0].results) || []; };
+
+// 3) la chiave privata degli avvisi: dal database a un segreto del Worker (stessa chiave, i telefoni non se ne accorgono)
+if (dbId) {
+  try {
+    const giaSegreto = (impostazioni.bindings || []).some(b => b.name === 'VAPID' && (b.type === 'secret_text' || b.type === 'secret_key'));
+    const riga = (await query("SELECT v FROM config WHERE k = 'vapid'"))[0];
+    if (riga && riga.v) {
+      if (!giaSegreto) {
+        await cf('PUT', base + '/secrets', { name: 'VAPID', text: riga.v, type: 'secret_text' });
+        console.log('Chiave degli avvisi spostata in un segreto del Worker.');
+      }
+      await query("DELETE FROM config WHERE k = 'vapid'");
+      console.log('Chiave degli avvisi tolta dal database.');
+    } else console.log('Chiave degli avvisi: ' + (giaSegreto ? 'già nel segreto.' : 'non ancora creata.'));
+  } catch (e) {
+    console.log('Chiave degli avvisi non spostata (si riprova al prossimo giro): ' + e.message);
+  }
+}
+
+// 4) un controllo: quanti telefoni sono pronti a ricevere gli avvisi (solo numeri)
 if (db) {
   try {
-    const id = db.id || db.database_id;
-    const q = await cf('POST', '/accounts/' + conto.id + '/d1/database/' + id + '/query', {
-      sql: "SELECT (SELECT COUNT(*) FROM dispositivo) AS telefoni, (SELECT COUNT(*) FROM dispositivo WHERE sub IS NOT NULL) AS conAvvisi, (SELECT v FROM config WHERE k = 'ultimoCron') AS ultimoOrologio"
-    });
-    const r = (q[0] && q[0].results && q[0].results[0]) || {};
+    const r = (await query("SELECT (SELECT COUNT(*) FROM dispositivo) AS telefoni, (SELECT COUNT(*) FROM dispositivo WHERE sub IS NOT NULL) AS conAvvisi, (SELECT v FROM config WHERE k = 'ultimoCron') AS ultimoOrologio"))[0] || {};
     console.log('Telefoni registrati: ' + r.telefoni + ' · pronti per gli avvisi: ' + r.conAvvisi + ' · ultimo giro dell\'orologio: ' + (r.ultimoOrologio || 'mai'));
   } catch (e) {
     console.log('Controllo del database non riuscito (al token manca il permesso D1?): ' + e.message);

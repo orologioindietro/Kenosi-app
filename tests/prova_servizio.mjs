@@ -1,0 +1,80 @@
+// Prova del Worker con un database SQLite vero (node:sqlite, Node 22): tentativi, cambio del codice, copie.
+// node --no-warnings tests/prova_servizio.mjs
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, copyFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+const RADICE = fileURLToPath(new URL('..', import.meta.url));
+const COPIA = os.tmpdir() + '/kenosis-worker-prova-servizio.mjs';
+copyFileSync(RADICE + 'servizio/kenosis-worker.js', COPIA);
+const w = (await import(COPIA)).default;
+const db = new DatabaseSync(':memory:');
+db.exec(readFileSync(RADICE + 'servizio/kenosis-tabelle.sql', 'utf8'));
+const conv = a => a.map(x => typeof x === 'boolean' ? (x ? 1 : 0) : x);
+let coda = Promise.resolve();
+const D1 = { prepare(sql) { let args = []; const st = {
+  bind(...a) { args = conv(a); return st; },
+  async first() { return db.prepare(sql).get(...args) || null; },
+  async all() { return { results: db.prepare(sql).all(...args) }; },
+  async run() { const r = db.prepare(sql).run(...args); return { meta: { changes: r.changes } }; } }; return st; },
+  batch(l) { const go = async () => { db.exec('BEGIN'); try { const out = []; for (const s of l) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } }; const p = coda.then(go, go); coda = p.catch(() => {}); return p; } };
+const env = { DB: D1 };
+const fondo = [];
+const ctx = { waitUntil: p => fondo.push(p.catch(e => { throw new Error('lavoro in sottofondo: ' + e.message); })) };
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const T1 = 'a'.repeat(64), T2 = 'b'.repeat(64), SBAGLIATO = 'f'.repeat(64);
+db.prepare("INSERT INTO config (k, v) VALUES ('sale', ?), ('token', ?)").run('c'.repeat(32), await sha(T1));
+for (let i = 0; i < 5; i++) db.prepare('INSERT INTO record (id, agg, ver, dati) VALUES (?, ?, ?, ?)').run('rec00' + i, '2026-12-0' + (i + 1), i + 1, 'vecchio' + i);
+db.prepare("INSERT INTO file (id, dati, creato) VALUES ('rec001', 'filevecchio', 'x')").run();
+db.prepare("INSERT INTO dispositivo (id) VALUES ('telmio1'), ('telperso')").run();
+const call = async (m, path, body, tok = T1, ip = '10.0.0.1', testo = false) => {
+  const r = await w.fetch(new Request('https://x.dev' + path, { method: m, headers: { 'X-Kenosis-Token': tok, 'Content-Type': testo ? 'text/plain' : 'application/json', 'CF-Connecting-IP': ip }, body: body === undefined ? undefined : (testo ? body : JSON.stringify(body)) }), env, ctx);
+  return { s: r.status, j: await r.json().catch(() => null), h: r.headers };
+};
+let ok = 0;
+const prova = async (nome, fn) => { await fn(); ok++; console.log('ok', nome); };
+
+await prova('download con la data della modifica', async () => {
+  const r = await call('GET', '/api/cambi?da=0');
+  assert.equal(r.s, 200); assert.equal(r.j.record.length, 5); assert.equal(typeof r.j.record[0].agg, 'string');
+  assert.ok(r.h.get('Access-Control-Expose-Headers').includes('Date'));
+});
+await prova('blocco dopo 20 tentativi sbagliati, solo per quell\'indirizzo', async () => {
+  for (let i = 0; i < 20; i++) assert.equal((await call('POST', '/api/verifica', {}, SBAGLIATO, '6.6.6.6')).s, 401);
+  assert.equal((await call('POST', '/api/verifica', {}, SBAGLIATO, '6.6.6.6')).s, 429);
+  assert.equal((await call('POST', '/api/verifica', {}, T1, '6.6.6.6')).s, 429);
+  assert.equal((await call('POST', '/api/verifica', {}, T1, '10.0.0.1')).s, 200);
+});
+const lotto = '0123456789abcdef';
+await prova('cambio del codice: lotto incompleto rifiutato', async () => {
+  assert.equal((await call('POST', '/api/ruota/prepara', { lotto, record: [0, 1, 2, 3].map(i => ({ id: 'rec00' + i, agg: '2026-12-0' + (i + 1), dati: 'nuovo' + i })) })).s, 200);
+  const r = await call('POST', '/api/ruota/conferma', { lotto, sale: 'd'.repeat(32), token: T2, verAttesa: 5, dispositivo: 'telmio1' });
+  assert.equal(r.s, 409); assert.equal(r.j.errore, 'incompleto');
+});
+await prova('cambio del codice: dati cambiati nel frattempo', async () => {
+  assert.equal((await call('POST', '/api/ruota/prepara', { lotto, record: [{ id: 'rec004', agg: '2026-12-05', dati: 'nuovo4' }] })).s, 200);
+  assert.equal((await call('PUT', '/api/ruota/file/' + lotto + '/rec001', 'filenuovo', T1, '10.0.0.1', true)).s, 200);
+  const r = await call('POST', '/api/ruota/conferma', { lotto, sale: 'd'.repeat(32), token: T2, verAttesa: 4, dispositivo: 'telmio1' });
+  assert.equal(r.s, 409); assert.equal(r.j.errore, 'cambiato');
+});
+await prova('cambio del codice riuscito', async () => {
+  assert.equal((await call('POST', '/api/ruota/conferma', { lotto, sale: 'd'.repeat(32), token: T2, verAttesa: 5, dispositivo: 'telmio1' })).s, 200);
+  const rec = db.prepare('SELECT id, ver, dati FROM record ORDER BY id').all();
+  assert.deepEqual(rec.map(r => r.dati), ['nuovo0', 'nuovo1', 'nuovo2', 'nuovo3', 'nuovo4']);
+  assert.ok(rec.every(r => r.ver > 5));
+  assert.equal(db.prepare('SELECT dati FROM file').get().dati, 'filenuovo');
+  assert.deepEqual(db.prepare('SELECT id FROM dispositivo').all().map(r => r.id), ['telmio1']);
+  assert.equal((await call('POST', '/api/verifica', {}, T1)).s, 401);
+  assert.equal((await call('POST', '/api/verifica', {}, T2)).s, 200);
+  assert.equal((await call('GET', '/api/stato')).j.sale, 'd'.repeat(32));
+});
+await prova('copia del giorno (dopo le 3)', async () => {
+  await w.scheduled({}, env, ctx);
+  await Promise.all(fondo);
+  const ora = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', hourCycle: 'h23' }).format(new Date());
+  const n = db.prepare('SELECT COUNT(*) AS n FROM copie').get().n;
+  if (Number(ora) >= 3) assert.equal(n, 5); else assert.equal(n, 0);
+});
+await Promise.all(fondo);
+console.log(ok + ' prove superate');

@@ -26,7 +26,7 @@ const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
 const NOVITA_OGNI_MS = 30 * 60 * 1000;
-const VERSIONE_SERVIZIO = 2;
+const VERSIONE_SERVIZIO = 3;
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -58,7 +58,8 @@ function cors() {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, X-Kenosis-Token, X-Arrivi-Token',
-    'Access-Control-Max-Age': '86400'
+    'Access-Control-Max-Age': '86400',
+    'Access-Control-Expose-Headers': 'Date'   // l'app controlla se l'orologio del telefono è giusto
   };
 }
 function json(obj, status = 200) {
@@ -150,6 +151,54 @@ async function gestisci(request, env, ctx) {
 
   if (p === '/api/verifica' && m === 'POST') return json({ ok: true });
 
+  // Cambio del codice della comunità. Il telefono che lo cambia scarica tutto, lo ricifra con la chiave
+  // nuova e lo deposita qui in un «lotto»; poi, in un colpo solo, il lotto prende il posto dei dati,
+  // il sale e il token diventano quelli nuovi e gli altri telefoni vengono dimenticati.
+  if (p === '/api/ruota/prepara' && m === 'POST') {
+    const b = await request.json().catch(() => null);
+    const lista = b && Array.isArray(b.record) ? b.record : null;
+    if (!b || !/^[0-9a-f]{16}$/.test(b.lotto || '') || !lista || lista.length > MAX_PER_INVIO) return json({ errore: 'dati non validi' }, 400);
+    for (const r of lista) if (!ID_OK.test(r.id || '') || typeof r.dati !== 'string' || r.dati.length > MAX_RECORD || typeof r.agg !== 'string' || r.agg.length > 40) return json({ errore: 'record non valido' }, 400);
+    await tabelleRotazione(env);
+    const t = Date.now();
+    if (lista.length) await env.DB.batch(lista.map(r => env.DB.prepare('INSERT OR REPLACE INTO ruota_record (lotto, id, agg, dati, t) VALUES (?, ?, ?, ?, ?)').bind(b.lotto, r.id, r.agg, r.dati, t)));
+    return json({ ok: true });
+  }
+  const mrf = p.match(/^\/api\/ruota\/file\/([0-9a-f]{16})\/([a-z0-9]{6,40})$/i);
+  if (mrf && m === 'PUT') {
+    const testo = await request.text();
+    if (testo.length > MAX_FILE) return json({ errore: 'file troppo grande' }, 413);
+    await tabelleRotazione(env);
+    await env.DB.prepare('INSERT OR REPLACE INTO ruota_file (lotto, id, dati, t) VALUES (?, ?, ?, ?)').bind(mrf[1], mrf[2], testo, Date.now()).run();
+    return json({ ok: true });
+  }
+  if (p === '/api/ruota/conferma' && m === 'POST') {
+    const b = await request.json().catch(() => null);
+    if (!b || !/^[0-9a-f]{16}$/.test(b.lotto || '') || !/^[0-9a-f]{32}$/.test(b.sale || '') || !/^[0-9a-f]{64}$/.test(b.token || '') || !Number.isInteger(b.verAttesa) || !ID_OK.test(b.dispositivo || '')) return json({ errore: 'dati non validi' }, 400);
+    await tabelleRotazione(env);
+    const stato = await env.DB.prepare('SELECT (SELECT COALESCE(MAX(ver), 0) FROM record) AS ver, (SELECT COUNT(*) FROM record) AS n, (SELECT COUNT(*) FROM ruota_record WHERE lotto = ?) AS nl').bind(b.lotto).first();
+    if (stato.ver !== b.verAttesa) return json({ errore: 'cambiato', dettaglio: 'nel frattempo è arrivata una modifica: si riparte' }, 409);
+    if (stato.n !== stato.nl) return json({ errore: 'incompleto', dettaglio: 'mancano ' + (stato.n - stato.nl) + ' record nel lotto' }, 409);
+    const hash = await sha256Hex(b.token);
+    // D1 esegue il batch come una transazione: o tutto o niente
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM record'),
+      env.DB.prepare('INSERT INTO record (id, agg, ver, dati) SELECT id, agg, ?2 + ROW_NUMBER() OVER (ORDER BY id), dati FROM ruota_record WHERE lotto = ?1').bind(b.lotto, b.verAttesa),
+      env.DB.prepare('DELETE FROM file'),
+      env.DB.prepare('INSERT INTO file (id, dati, creato) SELECT id, dati, ?2 FROM ruota_file WHERE lotto = ?1').bind(b.lotto, new Date().toISOString()),
+      env.DB.prepare("UPDATE config SET v = ? WHERE k = 'sale'").bind(b.sale),
+      env.DB.prepare("UPDATE config SET v = ? WHERE k = 'token'").bind(hash),
+      env.DB.prepare('DELETE FROM dispositivo WHERE id != ?').bind(b.dispositivo),
+      env.DB.prepare('DELETE FROM chiusi'),
+      env.DB.prepare('DELETE FROM copie'),
+      env.DB.prepare("DELETE FROM config WHERE k = 'ultimaCopia'"),
+      env.DB.prepare('DELETE FROM ruota_record'),
+      env.DB.prepare('DELETE FROM ruota_file'),
+      env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoCambioCodice', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(new Date().toISOString())
+    ]);
+    return json({ ok: true });
+  }
+
   // Un messaggio nuovo nella chat: il campanello suona subito sugli altri telefoni.
   if (p === '/api/campanello' && m === 'POST') {
     const b = await request.json().catch(() => null);
@@ -167,7 +216,7 @@ async function gestisci(request, env, ctx) {
 
   if (p === '/api/cambi' && m === 'GET') {
     const da = Math.max(0, parseInt(url.searchParams.get('da') || '0', 10) || 0);
-    const { results } = await env.DB.prepare('SELECT id, ver, dati FROM record WHERE ver > ? ORDER BY ver LIMIT 300').bind(da).all();
+    const { results } = await env.DB.prepare('SELECT id, agg, ver, dati FROM record WHERE ver > ? ORDER BY ver LIMIT 300').bind(da).all();
     return json({ record: results, ultimo: results.length ? results[results.length - 1].ver : da, altri: results.length === 300 });
   }
 
@@ -220,7 +269,7 @@ async function gestisci(request, env, ctx) {
   if (p === '/api/avvisi-stato' && m === 'GET') {
     const id = url.searchParams.get('id') || '';
     const d = ID_OK.test(id) ? await env.DB.prepare('SELECT sub, inviato, agg FROM dispositivo WHERE id = ?').bind(id).first() : null;
-    return json({ giro: await leggiConfig(env, 'ultimoCron'), giroApp: await leggiConfig(env, 'ultimoGiro'), versione: VERSIONE_SERVIZIO, sub: !!(d && d.sub), inviato: d ? d.inviato : null, agg: d ? d.agg : null, contatto: !!env.CONTATTO });
+    return json({ giro: await leggiConfig(env, 'ultimoCron'), giroApp: await leggiConfig(env, 'ultimoGiro'), versione: VERSIONE_SERVIZIO, copia: await leggiConfig(env, 'ultimaCopia'), sub: !!(d && d.sub), inviato: d ? d.inviato : null, agg: d ? d.agg : null, contatto: !!env.CONTATTO });
   }
 
   // Un avviso di prova mandato adesso al telefono: fa la stessa strada degli avvisi veri.
@@ -306,6 +355,8 @@ function b64url(bytes) {
 const b64urlTesto = t => b64url(new TextEncoder().encode(t));
 
 async function chiaviVapid(env) {
+  // la chiave sta in un segreto del Worker (VAPID); il database serve solo la prima volta
+  if (env.VAPID) { try { return JSON.parse(env.VAPID); } catch (e) { /* sotto */ } }
   const salvate = await leggiConfig(env, 'vapid');
   if (salvate) return JSON.parse(salvate);
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
@@ -359,6 +410,7 @@ async function promemoria(env, daOrologio) {
   const ora = new Date().toISOString();
   await env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoGiro', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(ora).run();
   if (daOrologio) await env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoCron', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(ora).run();
+  await copiaDelGiorno(env).catch(e => console.error('copia del giorno', e));
   await tabellaChiusi(env);
   await env.DB.prepare('DELETE FROM chiusi WHERE quando < ?').bind(Date.now() - 3 * 86400000).run();
   const { results } = await env.DB.prepare('SELECT id, sub, giorni, inviato FROM dispositivo').all();
@@ -451,4 +503,30 @@ async function segnaTentativo(env, request) {
                                     da = CASE WHEN ?2 - tentativi.da > ?3 THEN ?2 ELSE tentativi.da END`).bind(ipDi(request), ora, TENTATIVI_FINESTRA_MS).run();
     await env.DB.prepare('DELETE FROM tentativi WHERE da < ?').bind(ora - 24 * 3600 * 1000).run();
   } catch (e) { /* il conteggio non deve mai fermare il servizio */ }
+}
+
+// Le tabelle del cambio del codice (lotti in preparazione) e delle copie del giorno.
+async function tabelleRotazione(env) {
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS ruota_record (lotto TEXT NOT NULL, id TEXT NOT NULL, agg TEXT NOT NULL, dati TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (lotto, id))'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS ruota_file (lotto TEXT NOT NULL, id TEXT NOT NULL, dati TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (lotto, id))'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS copie (giorno TEXT NOT NULL, id TEXT NOT NULL, agg TEXT, ver INTEGER, dati TEXT, PRIMARY KEY (giorno, id))'),
+    // lotti lasciati a metà da più di un giorno
+    env.DB.prepare('DELETE FROM ruota_record WHERE t < ?').bind(Date.now() - 86400000),
+    env.DB.prepare('DELETE FROM ruota_file WHERE t < ?').bind(Date.now() - 86400000)
+  ]);
+}
+
+// Ogni notte, dopo le 3, una copia dei dati (cifrati come sono) nella tabella «copie»; se ne tengono 7 giorni.
+// Serve se un errore o una cancellazione rovina i dati: si torna al giorno prima.
+async function copiaDelGiorno(env) {
+  const l = oraLocale(env);
+  if (l.ora < '03:00' || (await leggiConfig(env, 'ultimaCopia')) === l.data) return;
+  await tabelleRotazione(env);
+  const d = new Date(Date.UTC(+l.data.slice(0, 4), +l.data.slice(5, 7) - 1, +l.data.slice(8, 10) - 7)).toISOString().slice(0, 10);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM copie WHERE giorno = ? OR giorno < ?').bind(l.data, d),
+    env.DB.prepare('INSERT INTO copie (giorno, id, agg, ver, dati) SELECT ?, id, agg, ver, dati FROM record').bind(l.data),
+    env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimaCopia', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(l.data)
+  ]);
 }

@@ -1,0 +1,26 @@
+# Prove automatiche di Kenosis
+
+Si lanciano da sole su GitHub (Actions → «Prove») a ogni modifica dell'app, del servizio o delle prove.
+In locale:
+
+```bash
+pip install playwright && python -m playwright install chromium
+node --no-warnings tests/prova_servizio.mjs                    # il Worker su SQLite vero (Node 22)
+
+# il sito e il servizio in locale, in due terminali:
+python -m http.server 8770 --bind localhost                     # dalla cartella principale
+node --no-warnings tests/servizio_locale.mjs                    # Worker + D1 simulato su :8787
+
+python tests/prova_pagine.py 390 844                            # tutte le pagine, niente errori, niente fuori schermo
+python tests/prova_pagine.py 320 568 -320                       # schermo piccolo
+python tests/prova_flussi.py                                    # Aggiungi, pagato e annulla, elimina e annulla
+python tests/prova_accesso_chat_drive.py                        # Face ID virtuale, account, chat, posta di prova, Drive simulato
+python tests/prova_sicurezza.py                                 # protezione obbligatoria, codice, fatture nuove, cancellazione
+python tests/prova_due_telefoni.py                              # due telefoni, cambio del codice (servizio locale appena avviato)
+```
+
+- `CHROME=/percorso/di/chrome` usa un Chrome installato invece del Chromium di Playwright.
+- Le schermate finiscono in `tests/schermate/` (non salvate nel repository).
+- Le prove con il browser stampano cosa vedono e terminano con errore se la pagina segnala errori JavaScript;
+  la maggior parte dei controlli va ancora letta a occhio nell'uscita: trasformarli in asserzioni è un lavoro da fare.
+- `prova_due_telefoni.py` vuole il servizio locale appena avviato (crea lo spazio della comunità).

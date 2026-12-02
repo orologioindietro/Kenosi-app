@@ -5547,7 +5547,8 @@ async function applicaArrivo(d, id) {
     const m = mediana(prima);
     if (importo > m * 1.4 && importo - m > 10) auto.alta = Math.round(m * 100) / 100;
   }
-  const sicura = d.tipo === 'fattura' && d.attendibile && scad;
+  // Entra da sola solo la fattura di un fornitore già passato da qui (una fattura falsa resta «da controllare»).
+  const sicura = d.tipo === 'fattura' && d.attendibile && scad && S.voci.some(x => eAuto(x) && !x.proposta && !x.scartata && stessoFornitore(x.auto, auto));
   const note = [
     d.numero ? 'Fattura n. ' + d.numero + (d.data ? ' del ' + fmtLungo(d.data) : '') : null,
     d.rata ? 'Rata ' + d.rata : null,

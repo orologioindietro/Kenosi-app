@@ -425,6 +425,7 @@ nav.bottom a .num{position:absolute;top:2px;left:calc(50% + 6px);min-width:22px;
 .passo-det .come p{margin:0 0 8px}
 .passo-det .come .passi{margin:0 0 12px}
 a.passo{text-decoration:none;color:inherit}
+.elenco-semplice{margin:0;padding-left:20px;font-size:15px;line-height:1.5}
 .testo-pec{white-space:pre-wrap;font-size:17px;line-height:1.45;margin:0}
 /* ================= Kenosis 1.0: regole grafiche =================
    4 grandezze di testo (28 / 20 / 17 / 15), angoli 12 e 20, spazi su griglia da 4,
@@ -645,7 +646,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.2 (prova)';
+const VERSIONE = '1.3 (prova)';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
@@ -1883,6 +1884,11 @@ function fatteOggi() {
 }
 // In cima a Oggi al massimo un avviso, in una striscia sottile.
 function strisciaOggi() {
+  if (SY.scarto != null && Math.abs(SY.scarto) > 3 * 60 * 1000) {
+    const min = Math.round(Math.abs(SY.scarto) / 60000);
+    return '<div class="striscia rust">' + ic('clock', 22) + '<span><b>L\'orologio di questo telefono è ' + (SY.scarto > 0 ? 'avanti' : 'indietro') + ' di ' + plur(min, 'minuto', 'minuti') + '.</b> Mettilo giusto (Impostazioni del telefono → Data e ora → automatica): con l\'ora sbagliata le modifiche possono finire nell\'ordine sbagliato.</span></div>';
+  }
+  if (collegato() && SY.stato === 'password') return '<a class="striscia rust" href="#/codice-nuovo">' + ic('lock', 22) + '<span><b>Il codice della comunità è cambiato.</b> Tocca qui e scrivi quello nuovo: i dati di questo telefono restano.</span></a>';
   if (!collegato()) return '<a class="striscia rust" href="#/collega">' + ic('link', 22) + '<span><b>Questo telefono non è collegato agli altri.</b> Tocca qui per collegarlo.</span></a>';
   const c = classeStatoSync();
   if (c) return '<a class="striscia ' + (c === 'errore' ? 'rust' : 'amber') + '" href="#/collega">' + ic('info', 22) + '<span>' + esc(testoStatoSync()) + '</span></a>';
@@ -5327,8 +5333,7 @@ moduli['acc-pin-nuovo'] = async form => {
   const pin = String(fd.get('pin') || '');
   if (!/^\d{4,8}$/.test(pin)) { errore('err-pin', 'Da 4 a 8 cifre.'); return; }
   if (pin !== String(fd.get('pin2') || '')) { errore('err-pin2', 'I due PIN non sono uguali.'); return; }
-  const sale = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16)));
-  await salvaProtezione(ACC.chi, 'pin', { sale, hash: await hashPin(pin, sale) });
+  await salvaProtezione(ACC.chi, 'pin', await nuovoPin(pin));
   await entra(ACC.chi);
 };
 let tentativiAcc = 0;
@@ -5336,7 +5341,11 @@ moduli['acc-pin'] = async form => {
   const nome = form.dataset.nome;
   const p = (accesso().pin || {})[nome];
   const pin = String(new FormData(form).get('pin') || '');
-  if (p && (await hashPin(pin, p.sale)) === p.hash) { tentativiAcc = 0; await entra(nome); return; }
+  if (await pinGiusto(p, pin)) {
+    tentativiAcc = 0;
+    if (p.v !== 2) await salvaProtezione(nome, 'pin', await nuovoPin(pin));   // PIN vecchio: si rinforza adesso
+    await entra(nome); return;
+  }
   tentativiAcc++;
   errore('err-pin', tentativiAcc >= 5 ? 'PIN sbagliato più volte: aspetta qualche secondo.' : 'PIN sbagliato.');
   form.querySelector('input').value = '';
@@ -5374,6 +5383,13 @@ azioni['proteggi-ora'] = () => { Object.assign(ACC, { chi: utente(), passo: 'pro
 
 /* ========================================================== PIN */
 
+// PIN dell'accesso: calcolo lento (PBKDF2, 200.000 giri), così chi copia i dati del telefono non lo indovina in un attimo.
+async function hashPinForte(pin, sale) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+  return CIFRA.hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode('kenosis-pin|' + sale), iterations: 200000, hash: 'SHA-256' }, base, 256));
+}
+async function nuovoPin(pin) { const sale = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16))); return { v: 2, sale, hash: await hashPinForte(pin, sale) }; }
+async function pinGiusto(p, pin) { return !!p && (p.v === 2 ? await hashPinForte(pin, p.sale) : await hashPin(pin, p.sale)) === p.hash; }
 async function hashPin(pin, sale) {
   const dati = new TextEncoder().encode(sale + ':' + pin);
   const h = await crypto.subtle.digest('SHA-256', dati);
@@ -5516,7 +5532,8 @@ async function driveApi(q, opz = {}) {
 function spiegaErroreDrive(e) {
   const c = (e && e.codice) || '';
   if (c === 'accesso') return 'Lo script chiede di accedere: nel deployment, alla voce «Chi ha accesso», va scelto «Chiunque».';
-  if (c === 'chiave') return 'Lo script è già collegato con un\'altra chiave. Se è un collegamento vecchio, nello script usa «Proprietà del progetto» e cancella «chiave».';
+  if (c === 'chiave') return 'Lo script è già collegato con un\'altra chiave. Per ricollegarlo: nello script scegli la funzione «apriCollegamento» → «Esegui», poi tocca di nuovo «Collega il Drive» entro 30 minuti.';
+  if (c === 'chiuso') return 'Il collegamento è chiuso: nello script scegli la funzione «apriCollegamento», premi «Esegui» e poi, entro 30 minuti, tocca di nuovo «Collega il Drive».';
   if (c === 'risposta') return 'A questo indirizzo non risponde lo script di Kenosis: controlla di aver copiato l\'URL dell\'app web (finisce con /exec).';
   if (e && e.name === 'AbortError') return 'Il Drive non ha risposto in tempo: riprova.';
   return 'Non riesco a parlare con il Drive: ' + ((e && e.message) || 'errore');
@@ -5576,9 +5593,9 @@ function vDrive() {
     h += '<p class="hint" style="margin:0 0 16px">Le foto dei documenti, le bollette e i referti vanno nel Drive della cooperativa (100 TB), in cartelle ordinate: Pagamenti, Ospiti, Casa. Si collega una volta sola, dal computer.</p>' +
       '<div class="box"><h3>Come si collega</h3><ol class="passi">' +
       '<li><span>Sul computer apri <b>script.google.com</b> con l\'account <b>generale@kasakenosis.it</b> → «Nuovo progetto».</span></li>' +
-      '<li><span>Incolla il codice dello script (bottone qui sotto) e salva.</span></li>' +
+      '<li><span>Incolla il codice dello script (bottone qui sotto) e salva. In alto scegli la funzione <b>apriCollegamento</b> → <b>Esegui</b> e consenti i permessi.</span></li>' +
       '<li><span>«Esegui il deployment» → «Nuovo deployment» → tipo «App web». Esegui come: <b>Me</b>. Chi ha accesso: <b>Chiunque</b>. Autorizza.</span></li>' +
-      '<li><span>Copia l\'URL dell\'app web (finisce con <b>/exec</b>) e incollalo qui sotto.</span></li></ol>' +
+      '<li><span>Copia l\'URL dell\'app web (finisce con <b>/exec</b>) e incollalo qui sotto <b>entro 30 minuti</b>.</span></li></ol>' +
       '<div class="two"><button class="btn btn-sm" data-action="copia-script" data-file="Kenosis-drive.gs">' + ic('doc', 20) + ' Copia il codice</button>' +
       '<button class="btn btn-sm" data-action="manda-script" data-file="Kenosis-drive.gs">' + ic('share', 20) + ' Mandalo al computer</button></div></div>' +
       '<form data-form="drive-collega" novalidate>' + campo('url', 'Indirizzo dello script', '<input type="text" id="f-url" name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">') +
@@ -5646,6 +5663,160 @@ azioni['manda-script'] = async el => {
 };
 
 
+
+/* ================================================ cambiare il codice della comunità */
+// Telefono perso o rubato, persona che non lavora più qui, codice finito dove non doveva: si crea un codice
+// nuovo, tutti i dati sul servizio vengono ricifrati con la chiave nuova e i telefoni con il codice vecchio
+// non ricevono più niente. Quello che un telefono perso aveva già scaricato resta lì: da lontano non si cancella.
+const RUOTA = { fase: '', fatti: 0, tot: 0, errore: '', codice: '' };
+function vCambiaCodice() {
+  let h = testata('Cambia il codice', { indietro: true, sub: 'Per togliere l\'accesso a chi non deve più entrare' }) + '<main class="pad">';
+  if (RUOTA.fase === 'fatto') {
+    h += banner('green', '<b>Fatto: il codice è cambiato.</b> Questo telefono usa già quello nuovo.', 'check') +
+      '<div class="box"><h3>Il codice nuovo</h3><div class="codice">' + esc(RUOTA.codice) + '</div>' +
+      '<p class="hint" style="margin:8px 2px 0">Scrivilo sul foglio della cooperativa al posto di quello vecchio, e strappa il vecchio.</p></div>' +
+      '<div class="box" style="margin-top:16px"><h3>Adesso</h3><ol class="passi">' +
+      '<li><span>Sugli altri telefoni (e sul computer) compare «Il codice della comunità è cambiato»: si tocca e si scrive il codice nuovo. Va detto a voce o scritto a mano, non mandato.</span></li>' +
+      '<li><span>Al telefono perso, o a chi non deve più entrare, il codice nuovo non si dà.</span></li>' +
+      (confArrivi() ? '<li><span>Lettura della posta: in Impostazioni → Fatture automatiche premi «Scollega», poi «Prepara il collegamento» e incolla la chiave nuova nello script.</span></li>' : '') +
+      (driveConf() ? '<li><span>Drive: nello script esegui «apriCollegamento», poi qui in Collegamenti → Archivio sul Drive ricollegalo.</span></li>' : '') + '</ol></div>';
+    return h + '</main>' + barra('');
+  }
+  if (RUOTA.fase === 'in corso') {
+    return h + '<div class="box"><h3>Sto cambiando il codice…</h3><p data-ruota class="hint" style="margin:0">' + esc(RUOTA.tot ? 'Ricifro i dati: ' + RUOTA.fatti + ' di ' + RUOTA.tot : 'Scarico tutti i dati…') + '</p>' +
+      '<p class="hint">Non chiudere l\'app e resta con internet.</p></div></main>' + barra('');
+  }
+  if (!collegato()) return h + banner('amber', 'Questo telefono non è collegato agli altri: non c\'è un codice da cambiare.', 'info') + '</main>' + barra('');
+  if (RUOTA.errore) h += banner('rust', esc(RUOTA.errore), 'warn');
+  h += '<div class="box"><h3>Quando serve</h3><ul class="elenco-semplice"><li>Un telefono perso o rubato.</li><li>Una persona che non deve più entrare.</li><li>Il codice è finito in una chat, in una foto o in mani sbagliate.</li></ul></div>' +
+    '<div class="box" style="margin-top:16px"><h3>Cosa succede</h3><ol class="passi"><li><span>L\'app crea un codice nuovo e te lo fa scrivere sul foglio.</span></li>' +
+    '<li><span>Tutti i dati sul servizio vengono ricifrati con il codice nuovo: ci vuole qualche minuto.</span></li>' +
+    '<li><span>Gli altri telefoni smettono di aggiornarsi finché non scrivono il codice nuovo. Quello perso non lo avrà mai.</span></li>' +
+    '<li><span>Quello che un telefono perso aveva già scaricato resta su quel telefono: da lontano non si può cancellare.</span></li></ol></div>' +
+    '<div class="actions"><button class="btn btn-danger-pieno" data-action="cambia-codice">' + ic('lock', 22) + ' Cambia il codice della comunità</button></div>';
+  return h + '</main>' + barra('');
+}
+function mostraAvanzamentoRuota() {
+  const el = document.querySelector('[data-ruota]');
+  if (el) el.textContent = RUOTA.tot ? 'Ricifro i dati: ' + RUOTA.fatti + ' di ' + RUOTA.tot : 'Scarico tutti i dati…';
+}
+azioni['cambia-codice'] = async () => {
+  if (!collegato() || !navigator.onLine) { avvisa('Serve internet'); return; }
+  if (!(await verificaPersona('Cambiare il codice tocca i dati di tutta la comunità: serve il tuo PIN.'))) return;
+  const r = await chiedi({ titolo: 'Cambiare il codice della comunità?', icona: 'warn', tono: 'rust',
+    testo: '<p>Tutti dovranno scrivere il codice nuovo sui loro telefoni. Chi non lo riceve non entra più.</p>',
+    campo: { etichetta: 'Per confermare scrivi CAMBIA', ph: 'CAMBIA', controlla: t => t.trim().toUpperCase() === 'CAMBIA' ? '' : 'Scrivi CAMBIA, tutto attaccato.' },
+    scelte: [{ valore: true, testo: 'Continua', tipo: 'danger' }], annulla: 'No, lascia stare' });
+  if (!r) return;
+  const codice2 = nuovoCodice();
+  // il codice nuovo si scrive PRIMA: se qualcosa si interrompe, sul foglio c'è già
+  const ok = await chiedi({ titolo: 'Scrivi il codice nuovo sul foglio', icona: 'lock',
+    testo: '<div class="codice">' + esc(codice2) + '</div><p>Scrivilo adesso, a mano. Poi tocca «L\'ho scritto».</p>',
+    scelte: [{ valore: true, testo: 'L\'ho scritto: cambia', tipo: 'danger' }], annulla: 'Annulla' });
+  if (!ok) return;
+  await setKV('ruotaInCorso', { codice: codice2, quando: adesso() });
+  Object.assign(RUOTA, { fase: 'in corso', fatti: 0, tot: 0, errore: '', codice: '' });
+  vai('#/cambia-codice', true);
+  try {
+    await ruotaCodice(codice2);
+  } catch (e) {
+    Object.assign(RUOTA, { fase: '', errore: 'Il codice NON è cambiato: ' + (e.message || 'errore') + '. I dati sono a posto; si può riprovare.' });
+    await DB.del('kv', 'ruotaInCorso'); delete S.kv.ruotaInCorso;
+    render();
+    return;
+  }
+  await DB.del('kv', 'ruotaInCorso'); delete S.kv.ruotaInCorso;
+  Object.assign(RUOTA, { fase: 'fatto', codice: codice2 });
+  render();
+};
+async function ruotaCodice(codice2) {
+  for (let tentativo = 0; tentativo < 3; tentativo++) {
+    await sincronizza();
+    if (SY.inCoda) await sincronizza();
+    await contaCoda();
+    if (SY.inCoda) throw new Error('ci sono modifiche non ancora partite: serve una rete stabile');
+    const sale2 = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16)));
+    const nuove = await CIFRA.deriva(codice2, sale2);
+    // 1) tutto quello che c'è sul servizio
+    const tutti = [];
+    let da = 0;
+    for (let g = 0; g < 2000; g++) {
+      const r = await api('GET', '/api/cambi?da=' + da);
+      tutti.push(...r.record);
+      da = r.ultimo;
+      if (!r.altri) break;
+    }
+    if (tutti.some(x => typeof x.agg !== 'string')) throw new Error('il servizio non è ancora aggiornato');
+    const ver = tutti.reduce((m, x) => Math.max(m, x.ver || 0), 0);
+    // 2) ricifrato con la chiave nuova e messo da parte sul servizio
+    const lotto = CIFRA.hex(crypto.getRandomValues(new Uint8Array(8)));
+    RUOTA.tot = tutti.length; RUOTA.fatti = 0; mostraAvanzamentoRuota();
+    const pacchi = [];
+    for (const rec of tutti) {
+      let chiaro;
+      try { chiaro = await CIFRA.apriBytes(S.kv.syncChiave, rec.dati, rec.id); } catch (e) { throw new Error('un dato sul servizio non si apre con la chiave attuale'); }
+      pacchi.push({ id: rec.id, agg: rec.agg, dati: await CIFRA.bytes(nuove.chiave, chiaro, rec.id) });
+    }
+    for (let i = 0; i < pacchi.length; i += 100) {
+      await api('POST', '/api/ruota/prepara', { lotto, record: pacchi.slice(i, i + 100) }, { attesa: 60000 });
+      RUOTA.fatti = Math.min(pacchi.length, i + 100); mostraAvanzamentoRuota();
+    }
+    for (const d of S.documenti.filter(x => x.fileSu)) {
+      let testo;
+      try { testo = await api('GET', '/api/file/' + d.id, undefined, { rispostaTesto: true, attesa: 120000 }); } catch (e) { if (e.status === 404) continue; throw e; }
+      const chiaro = await CIFRA.apriBytes(S.kv.syncChiave, testo, 'file:' + d.id);
+      await api('PUT', '/api/ruota/file/' + lotto + '/' + d.id, await CIFRA.bytes(nuove.chiave, chiaro, 'file:' + d.id), { testo: true, attesa: 120000 });
+    }
+    // 3) lo scambio, tutto in un colpo: se nel frattempo è cambiato qualcosa si riparte
+    try {
+      await api('POST', '/api/ruota/conferma', { lotto, sale: sale2, token: nuove.token, verAttesa: ver, dispositivo: conn().dispositivo }, { attesa: 60000 });
+    } catch (e) {
+      if (e.status === 409 && tentativo < 2) continue;
+      throw new Error(e.status === 409 ? 'il servizio continua a ricevere modifiche: riprova tra poco' : 'il servizio non ha accettato il cambio');
+    }
+    await usaChiaviNuove(codice2, nuove.chiave, nuove.token);
+    return;
+  }
+}
+async function usaChiaviNuove(codice, chiave, token) {
+  await setKV('syncChiave', chiave);
+  await setKV('syncToken', token);
+  await setKV('syncCodice', codice);
+  await setKV('sync', Object.assign({}, conn(), { ultimo: 0 }));
+  await setKV('cursore11', 0);
+  await setKV('syncDisp', '');
+  SY.stato = '';
+  SY.errore = '';
+  try { await aggiornaDispositivo(true); } catch (e) { /* riprova da solo */ }
+  programmaSync(300);
+}
+// Sugli altri telefoni: il codice è cambiato, si scrive quello nuovo. I dati di questo telefono restano.
+function vCodiceNuovo() {
+  let h = testata('Il codice è cambiato', { indietro: true, sub: 'Scrivi il codice nuovo della comunità' }) + '<main class="pad">';
+  if (!collegato()) return h + '<a class="btn" href="#/collega">Collega il telefono</a></main>' + barra('');
+  h += '<p class="hint" style="margin:0 0 16px">Qualcuno ha cambiato il codice della comunità, oppure il codice di questo telefono non vale più. Chiedi il codice nuovo a voce a un collega o guardalo sul foglio della cooperativa. I dati di questo telefono non si perdono.</p>' +
+    '<form data-form="codice-nuovo" novalidate>' + campo('codice', 'Il codice nuovo', '<input type="text" id="f-codice" name="codice" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="es. ulivo-mare-pane-sole-47"' + (S.kv.ruotaInCorso ? ' value="' + esc(S.kv.ruotaInCorso.codice) + '"' : '') + '>') +
+    '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">' + ic('link', 22) + ' Usa il codice nuovo</button></div></form>';
+  return h + '</main>' + barra('');
+}
+moduli['codice-nuovo'] = async form => {
+  const grezzo = String(new FormData(form).get('codice') || '').trim();
+  const codice = normCodice(grezzo);
+  if (codice.replace(/-/g, '').length < 6) { errore('err-codice', 'Scrivi il codice nuovo.'); return; }
+  const b = form.querySelector('button[type=submit]');
+  b.disabled = true; b.textContent = 'Controllo…';
+  try {
+    const st = await api('GET', '/api/stato', undefined, { senzaToken: true, attesa: 15000 });
+    const k = await CIFRA.deriva(codice, st.sale);
+    try { await api('POST', '/api/verifica', {}, { token: k.token, attesa: 15000 }); }
+    catch (e) { errore('err-codice', e.status === 429 ? 'Troppi tentativi sbagliati da questa rete: riprova tra un quarto d\'ora.' : e.status === 401 ? 'Non è il codice giusto: controlla le parole e il numero.' : 'Il servizio non risponde: riprova.'); b.disabled = false; b.textContent = 'Usa il codice nuovo'; return; }
+    await usaChiaviNuove(codice, k.chiave, k.token);
+    if (S.kv.ruotaInCorso) { await DB.del('kv', 'ruotaInCorso'); delete S.kv.ruotaInCorso; }
+    avvisa('Fatto: il telefono usa il codice nuovo');
+    vai('#/oggi', true);
+  } catch (e) { errore('err-codice', 'Non riesco a parlare con il servizio: controlla internet.'); b.disabled = false; b.textContent = 'Usa il codice nuovo'; }
+};
+
 /* ================================================ Collegamenti: cosa è acceso e cosa manca */
 function statoCollegamenti() {
   const perm = 'Notification' in window ? Notification.permission : 'no';
@@ -5660,7 +5831,9 @@ function statoCollegamenti() {
       stato: !collegato() ? '—' : !AVV.caricato ? 'controllo…' : AVV.errore === 'vecchio' || !(AVV.versione >= 2) ? 'da aggiornare' : cron ? 'aggiornato, orologio acceso' : 'orologio spento', href: '' },
     { k: 'posta', titolo: 'Posta della cooperativa', ok: posta != null && posta < 3, stato: !confArrivi() ? 'da accendere' : posta == null ? 'lo script non si è fatto sentire' : 'controllata ' + tempoFa(ARR.contatto.quando), href: '' },
     { k: 'pec', titolo: 'PEC', ok: !!pecUltima, neutro: !pecUltima, stato: pecUltima ? 'ultima arrivata ' + fmt(giornoDi(pecUltima)) : 'nessuna ancora', href: '' },
-    { k: 'drive', titolo: 'Archivio sul Drive', ok: !!dc, stato: dc ? 'collegato' : 'da collegare', href: '#/drive' }
+    { k: 'drive', titolo: 'Archivio sul Drive', ok: !!dc, stato: dc ? 'collegato' : 'da collegare', href: '#/drive' },
+    { k: 'copie', titolo: 'Copie automatiche (7 giorni)', ok: !!AVV.copia && giorniTra(AVV.copia, oggi()) <= 1, attesa: !AVV.caricato, neutro: !AVV.copia,
+      stato: !collegato() ? '—' : !AVV.caricato ? 'controllo…' : AVV.copia ? 'ultima ' + fmt(AVV.copia) : 'la prima stanotte', href: '' }
   ];
 }
 const COME = {
@@ -5679,7 +5852,8 @@ const COME = {
     '<li><span><b>PEC Aruba</b> (indirizzi …@pec.it): entra in <b>webmail.pec.it</b> → Impostazioni → <b>Inoltro</b> → «Inoltra i messaggi in arrivo a» → cs.effata@gmail.com → tieni una copia → Salva.</span></li>' +
     '<li><span><b>Legalmail</b> (…@legalmail.it): entra nella webmail Legalmail → Impostazioni → <b>Filtri e inoltro</b> → inoltro verso cs.effata@gmail.com → Salva.</span></li>' +
     '<li><span>Lo fa ognuno per la sua casella (cooperativa, Rita, Michele). Poi qui comparirà «ultima arrivata».</span></li></ol>',
-  drive: '<p>Tocca la riga: ci sono i passi e il posto dove incollare l\'indirizzo dello script.</p>'
+  drive: '<p>Tocca la riga: ci sono i passi e il posto dove incollare l\'indirizzo dello script.</p>',
+  copie: '<p>Ogni notte, dopo le 3, il servizio fa da solo una copia di tutti i dati (cifrati come sono) e ne tiene 7 giorni. Se un errore rovina i dati si torna al giorno prima: è un\'operazione da fare con assistenza, non da qui.</p><p>In più, ogni tanto, salva la copia di sicurezza sul computer: Impostazioni → Altre impostazioni → Copia di sicurezza.</p>'
 };
 function vCollegamenti(q) {
   if (collegato() && !AVV.caricato) setTimeout(caricaStatoAvvisi, 0);
@@ -5698,7 +5872,8 @@ function vCollegamenti(q) {
       (x.k === 'posta' && !confArrivi() ? '<a class="btn btn-sm" href="#/impostazioni">Accendi la lettura della posta</a>' : '') + '</div></details>';
   }
   h += '</div>';
-  if (collegato()) h += '<div class="actions"><button class="btn btn-sm" data-action="mostra-codice">' + ic('lock', 20) + ' Mostra il codice della comunità</button></div><div id="codice-qui"></div>';
+  if (collegato()) h += '<div class="actions"><button class="btn btn-sm" data-action="mostra-codice">' + ic('lock', 20) + ' Mostra il codice della comunità</button></div><div id="codice-qui"></div>' +
+    '<a class="btn btn-sm" style="margin-top:8px" href="#/cambia-codice">Telefono perso o persona che lascia? Cambia il codice</a>';
   return h + '</main>' + barra('');
 }
 
@@ -5709,7 +5884,7 @@ async function caricaStatoAvvisi() {
   try {
     const c = conn();
     const r = await api('GET', '/api/avvisi-stato?id=' + encodeURIComponent(c.dispositivo), undefined, { attesa: 10000 });
-    Object.assign(AVV, { giro: r.giro || null, inviato: r.inviato || null, sub: !!r.sub, errore: '', versione: r.versione || 1 });
+    Object.assign(AVV, { giro: r.giro || null, inviato: r.inviato || null, sub: !!r.sub, errore: '', versione: r.versione || 1, copia: r.copia || null });
   } catch (e) { AVV.errore = e.status === 404 ? 'vecchio' : 'rete'; }
   if (['avvisi', 'collegamenti'].includes(rotta().parti[0] || '') && !bloccato && !formSporco) render();
 }
@@ -5824,6 +5999,8 @@ async function api(metodo, percorso, corpo, opz = {}) {
   let r;
   try { r = await fetch(base + percorso, { method: metodo, headers: h, body, signal: ctrl.signal, cache: 'no-store' }); }
   finally { clearTimeout(t); }
+  const dataServ = Date.parse(r.headers.get('Date') || '');
+  if (!isNaN(dataServ)) SY.scarto = Date.now() - dataServ;
   if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
   return opz.testo || opz.rispostaTesto ? r.text() : r.json();
 }
@@ -5904,6 +6081,8 @@ async function applicaRemoto(rec) {
     return false;
   }
   if (store === 'documenti' && loc && loc.blob) o.blob = loc.blob;
+  // la mia modifica non ancora partita perde contro una più recente di un collega: lo dico
+  if (loc && inCoda && !inCoda.x && o.da && o.da !== utente()) (SY.conflitti = SY.conflitti || []).push({ nome: o.nome || o.titolo || o.testo || '', da: o.da });
   await salva(store, o, { remoto: true });
   if (inCoda) await DB.del('coda', inCoda.id);
   return true;
@@ -5986,6 +6165,12 @@ async function sincronizzaOra() {
     await contaCoda();
     aggiornaStatoSync();
     if (cambiato) { dopoModifica(); ridisegnaSePossibile(); }
+    else if (SY.stato === 'password' && SY.statoPrima !== 'password') ridisegnaSePossibile();   // compare «il codice è cambiato»
+    SY.statoPrima = SY.stato;
+    if (SY.conflitti && SY.conflitti.length) {
+      const c = SY.conflitti; SY.conflitti = [];
+      avvisa(c.length === 1 ? c[0].da + ' ha cambiato «' + String(c[0].nome).slice(0, 40) + '» nello stesso momento: è rimasta la sua versione. Controlla.' : 'Nello stesso momento i colleghi hanno cambiato ' + c.length + ' cose che stavi cambiando tu: sono rimaste le loro versioni.');
+    }
     if (SY.ancora) { SY.ancora = false; programmaSync(300); }
   }
 }
@@ -6032,7 +6217,7 @@ function tempoFa(quando) {
 function testoStatoSync() {
   if (!collegato()) return 'Non collegato agli altri telefoni';
   const coda = SY.inCoda ? plur(SY.inCoda, 'modifica', 'modifiche') + ' da inviare' : '';
-  if (SY.stato === 'password') return 'Il codice non è più valido: ricollega il telefono';
+  if (SY.stato === 'password') return 'Il codice della comunità è cambiato: scrivi quello nuovo';
   if (!navigator.onLine || SY.stato === 'rete') return 'Senza internet' + (coda ? ': ' + coda + ' appena torna' : ': le novità arrivano quando torna');
   if (SY.stato === 'errore') return 'Aggiornamento non riuscito, riprovo' + (coda ? ' · ' + coda : '');
   if (coda) return SY.stato === 'in corso' ? 'Invio le modifiche…' : coda;
@@ -6239,7 +6424,20 @@ azioni['collega-url'] = async () => {
 };
 azioni['codice-nuovo'] = () => { COLLEGA.codice = nuovoCodice(); const el = document.getElementById('collega-corpo'); if (el) el.innerHTML = corpoCollega(); };
 
-// Il codice si mostra solo a chi conosce il PIN dell'app (se c'è): apre i dati di tutta la comunità.
+// Prima di un'operazione delicata la persona si fa riconoscere: Face ID / impronta, oppure il suo PIN.
+async function verificaPersona(perche) {
+  const chi = utente(), tipo = protezioneDi(chi);
+  if (!tipo) { avvisa('Prima proteggi l\'app (Impostazioni → Proteggi)'); return false; }
+  if (tipo === 'faceid') {
+    try { await FACEID.verifica(accesso().chiavi[chi]); return true; } catch (e) { avvisa('Non ti ho riconosciuto'); return false; }
+  }
+  const r = await chiedi({ titolo: 'Scrivi il tuo PIN', icona: 'lock', testo: '<p>' + esc(perche || 'Serve il tuo PIN.') + '</p>',
+    campo: { etichetta: 'PIN', tipo: 'pin', obbligatorio: true, errore: 'Scrivi il PIN.' }, scelte: [{ valore: true, testo: 'Continua', tipo: 'primary' }] });
+  if (!r) return false;
+  if (!(await pinGiusto(accesso().pin[chi], r.nota))) { avvisa('PIN sbagliato'); return false; }
+  return true;
+}
+// Il codice si mostra solo a chi si fa riconoscere: apre i dati di tutta la comunità.
 async function codiceConPin() {
   const codice = S.kv.syncCodice;
   if (!codice) {
@@ -6247,17 +6445,7 @@ async function codiceConPin() {
     return null;
   }
   // Il codice apre i dati di tutta la comunità: si mostra solo dopo che la persona si è fatta riconoscere.
-  const chi = utente(), tipo = protezioneDi(chi);
-  if (!tipo) { avvisa('Per vedere il codice proteggi prima l\'app (Impostazioni → Proteggi)'); return null; }
-  if (tipo === 'faceid') {
-    try { await FACEID.verifica(accesso().chiavi[chi]); } catch (e) { avvisa('Non ti ho riconosciuto: il codice resta nascosto'); return null; }
-  } else {
-    const r = await chiedi({ titolo: 'Scrivi il tuo PIN', icona: 'lock', testo: '<p>Il codice apre i dati di tutta la comunità: lo mostro solo dopo il PIN.</p>',
-      campo: { etichetta: 'PIN', tipo: 'pin', obbligatorio: true, errore: 'Scrivi il PIN.' }, scelte: [{ valore: true, testo: 'Mostra', tipo: 'primary' }] });
-    if (!r) return null;
-    const p = accesso().pin[chi];
-    if ((await hashPin(r.nota, p.sale)) !== p.hash) { avvisa('PIN sbagliato'); return null; }
-  }
+  if (!(await verificaPersona('Il codice apre i dati di tutta la comunità: lo mostro solo dopo il PIN.'))) return null;
   return codice;
 }
 azioni['mostra-codice'] = async () => {
@@ -6981,6 +7169,8 @@ function rotta() {
 const VISTE = {
   oggi: (p, q) => vOggi(q),
   messaggi: () => vMessaggi(),
+  'cambia-codice': () => vCambiaCodice(),
+  'codice-nuovo': () => vCodiceNuovo(),
   collegamenti: (p, q) => vCollegamenti(q),
   drive: () => vDrive(),
   mail: () => vMail(),

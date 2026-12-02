@@ -1,0 +1,48 @@
+# Prove automatiche: Worker su SQLite e app nel browser (Playwright), a ogni modifica.
+name: Prove
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'nuova/**'
+      - 'servizio/**'
+      - 'tests/**'
+      - 'index.html'
+      - 'sw.js'
+      - '.github/workflows/prove.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Playwright
+        run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Servizio (Worker su SQLite)
+        run: node --no-warnings tests/prova_servizio.mjs
+      - name: Sito e servizio locali
+        run: |
+          python -m http.server 8770 --bind localhost > /tmp/sito.log 2>&1 &
+          node --no-warnings tests/servizio_locale.mjs > /tmp/servizio.log 2>&1 &
+          sleep 3
+      - name: Due telefoni e cambio del codice
+        run: python tests/prova_due_telefoni.py
+      - name: Pagine (390 × 844)
+        run: python tests/prova_pagine.py 390 844
+      - name: Pagine (320 × 568)
+        run: python tests/prova_pagine.py 320 568 -320
+      - name: Flussi
+        run: python tests/prova_flussi.py
+      - name: Accesso, chat, posta, Drive
+        run: python tests/prova_accesso_chat_drive.py
+      - name: Sicurezza
+        run: python tests/prova_sicurezza.py

@@ -10,20 +10,25 @@
  * Quando un telefono vuole vedere un file, lo chiede a lui.
  *
  * Solo l'app che conosce la chiave può caricare o leggere: la chiave la sceglie
- * l'app la prima volta che si collega, e da lì in poi vale solo quella.
+ * l'app la prima volta che si collega, e da lì in poi vale solo quella. Il primo
+ * collegamento è possibile solo nei 30 minuti dopo «apriCollegamento», che si esegue
+ * dall'editor e quindi solo con l'account generale@: chi trovasse l'indirizzo prima
+ * non può prendersi lo script.
  * Lo script vede e tocca solo la cartella «App Kenosis».
  *
  * COME SI ATTIVA (una volta sola, dal computer, 5 minuti):
  *   1. Apri script.google.com con l'account generale@kasakenosis.it → «Nuovo progetto».
  *   2. Cancella quello che c'è e incolla tutto questo file. In alto, al posto di
  *      «Progetto senza titolo», scrivi «Kenosis Drive». Salva (icona del dischetto).
- *   3. In alto a destra: «Esegui il deployment» → «Nuovo deployment».
+ *   3. In alto, accanto a «Esegui», scegli la funzione «apriCollegamento» e premi «Esegui».
+ *      Google chiede i permessi: «Rivedi autorizzazioni» → generale@kasakenosis.it → «Avanzate» →
+ *      «Vai a Kenosis Drive (non sicuro)» → «Consenti». (È «non sicuro» solo perché lo script
+ *      l'avete scritto voi.) Da qui hai 30 minuti per collegare l'app (punto 5).
+ *   3b. In alto a destra: «Esegui il deployment» → «Nuovo deployment».
  *      Ingranaggio accanto a «Seleziona tipo» → «App web».
  *        - Esegui come: «Me (generale@kasakenosis.it)»
  *        - Chi ha accesso: «Chiunque»
- *      → «Esegui il deployment». Google chiede i permessi: «Autorizza accesso» →
- *      scegli generale@kasakenosis.it → «Avanzate» → «Vai a Kenosis Drive (non sicuro)» →
- *      «Consenti». (È «non sicuro» solo perché lo script l'avete scritto voi.)
+ *      → «Esegui il deployment».
  *   4. Copia l'«URL» dell'app web (finisce con /exec).
  *   5. Nell'app Kenosis: Impostazioni → Collegamenti → Archivio sul Drive →
  *      incolla l'indirizzo → «Collega». Fatto: gli altri telefoni si collegano da soli.
@@ -36,6 +41,16 @@
 const CARTELLA = 'App Kenosis';
 const MAX_MB = 45;
 
+// Da eseguire dall'editor (quindi solo con l'account): per 30 minuti l'app può collegarsi.
+// Se l'app era già collegata, la vecchia chiave smette di valere: ci si ricollega con una nuova.
+function apriCollegamento() {
+  const pr = PropertiesService.getScriptProperties();
+  pr.deleteProperty('chiave');
+  pr.setProperty('aperto', String(Date.now()));
+  radice_();
+  console.log('Aperto per 30 minuti: nell\'app tocca «Collega il Drive». Cartella: ' + CARTELLA);
+}
+
 function doGet() {
   return ContentService.createTextOutput('Kenosis Drive è acceso. Questo indirizzo va incollato nell\'app Kenosis.');
 }
@@ -47,6 +62,7 @@ function doPost(e) {
     let chiave = pr.getProperty('chiave');
     if (q.az === 'collega' && !chiave) {
       if (!/^[0-9a-f]{64}$/.test(q.k || '')) return esci_({ errore: 'chiave' });
+      if (Date.now() - Number(pr.getProperty('aperto') || 0) > 30 * 60 * 1000) return esci_({ errore: 'chiuso' });
       const lock = LockService.getScriptLock();
       lock.waitLock(10000);
       try {
