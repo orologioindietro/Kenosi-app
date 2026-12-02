@@ -1,4 +1,5 @@
 // Pubblica il servizio Kenosis su Cloudflare e accende l'orologio degli avvisi.
+// Parte da sola dopo ogni push su main che tocca il servizio (vedi .github/workflows/servizio.yml).
 // Gira da solo su GitHub (Actions) ogni volta che cambia servizio/kenosis-worker.js.
 // Serve un solo segreto nel repository: CLOUDFLARE_API_TOKEN (vedi servizio/LEGGIMI-avvisi.txt).
 // Non stampa mai dati della comunità: solo nomi tecnici e numeri.
