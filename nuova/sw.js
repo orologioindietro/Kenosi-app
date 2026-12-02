@@ -4,7 +4,7 @@
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-nuova-v2';
+const CACHE = 'kenosis-nuova-v3';
 const FILE = ['./', './index.html', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -115,6 +115,8 @@ async function apri(chiave, testo, id) {
   const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: new TextEncoder().encode(id) }, chiave, b.subarray(12));
   return JSON.parse(new TextDecoder().decode(p));
 }
+// Una richiesta che non risponde non deve bloccare l'avviso: dopo 8 secondi si lascia perdere.
+const conTempo = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 async function novitaDalServizio(db) {
   const sync = await leggi(db, 'sync');
   const token = await leggi(db, 'syncToken');
@@ -125,7 +127,7 @@ async function novitaDalServizio(db) {
   const visti = new Set((await leggi(db, 'msgMostrati')) || []);
   const nuovi = [];
   try {
-    const r = await fetch(sync.url + '/api/cambi?da=' + (sync.ultimo || 0), { headers: h, cache: 'no-store' });
+    const r = await fetch(sync.url + '/api/cambi?da=' + (sync.ultimo || 0), { headers: h, cache: 'no-store', signal: conTempo(8000) });
     if (r.ok) {
       for (const rec of (await r.json()).record || []) {
         try {
@@ -138,7 +140,10 @@ async function novitaDalServizio(db) {
   if (nuovi.length) {
     nuovi.sort((a, b) => (a.quando || '').localeCompare(b.quando || ''));
     const u = nuovi[nuovi.length - 1];
-    const corpo = nuovi.length === 1 ? u.testo : nuovi.slice(-4).map(m => m.da + ': ' + m.testo).join('\n');
+    // «avvisi discreti»: sullo schermo bloccato solo chi ha scritto, non cosa
+    const discreti = !!(await leggi(db, 'avvisiDiscreti'));
+    const corpo = discreti ? (nuovi.length === 1 ? 'Ti ha scritto un messaggio: apri l\'app per leggerlo.' : 'Hanno scritto ' + [...new Set(nuovi.map(m => m.da))].join(', ') + '.')
+      : nuovi.length === 1 ? u.testo : nuovi.slice(-4).map(m => m.da + ': ' + m.testo).join('\n');
     await self.registration.showNotification(nuovi.length === 1 ? u.da + ' · Kenosis' : 'Kenosis · ' + nuovi.length + ' messaggi nuovi', {
       body: String(corpo).slice(0, 400), icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-msg', renotify: true, data: { url: './#/messaggi' }
     });
@@ -147,7 +152,7 @@ async function novitaDalServizio(db) {
     return true;
   }
   try {
-    const r = await fetch(sync.url + '/api/arrivi-conta', { headers: h, cache: 'no-store' });
+    const r = await fetch(sync.url + '/api/arrivi-conta', { headers: h, cache: 'no-store', signal: conTempo(6000) });
     const n = r.ok ? (await r.json()).n || 0 : 0;
     if (n > 0) {
       await self.registration.showNotification('Kenosis · Dalla posta', {

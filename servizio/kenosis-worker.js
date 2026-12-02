@@ -118,8 +118,9 @@ async function gestisci(request, env, ctx) {
   // può solo depositare, non leggere niente.
   if (p === '/api/arrivi' && m === 'POST' && request.headers.get('X-Arrivi-Token')) {
     const token = request.headers.get('X-Arrivi-Token') || '';
+    if (await troppiTentativi(env, request)) return json({ errore: 'troppi tentativi: riprova tra un quarto d\'ora' }, 429);
     const atteso = await leggiConfig(env, 'arrivi');
-    if (!/^[0-9a-f]{64}$/.test(token) || !atteso || !uguali(await sha256Hex(token), atteso)) return json({ errore: 'chiave dello script non valida' }, 401);
+    if (!/^[0-9a-f]{64}$/.test(token) || !atteso || !uguali(await sha256Hex(token), atteso)) { await segnaTentativo(env, request); return json({ errore: 'chiave dello script non valida' }, 401); }
     const b = await request.json().catch(() => null);
     const lista = b && Array.isArray(b.arrivi) ? b.arrivi : null;
     if (!lista || lista.length > MAX_ARRIVI_PER_INVIO) return json({ errore: 'dati non validi' }, 400);
@@ -142,7 +143,8 @@ async function gestisci(request, env, ctx) {
 
   // ------------------------------------------------------ con autorizzazione
   if (!p.startsWith('/api/')) return json({ errore: 'non trovato' }, 404);
-  if (!(await autorizzato(request, env))) return json({ errore: 'password non valida' }, 401);
+  if (await troppiTentativi(env, request)) return json({ errore: 'troppi tentativi: riprova tra un quarto d\'ora' }, 429);
+  if (!(await autorizzato(request, env))) { await segnaTentativo(env, request); return json({ errore: 'password non valida' }, 401); }
 
   ctx.waitUntil(giroSeFermo(env));
 
@@ -424,4 +426,29 @@ async function giroSeFermo(env) {
   const g = await leggiConfig(env, 'ultimoGiro');
   if (g && Date.now() - Date.parse(g) < 3 * 60 * 1000) return;
   await promemoria(env);
+}
+
+// Contro chi prova a indovinare il codice: dopo 20 tentativi sbagliati in 15 minuti dallo stesso
+// indirizzo, quell'indirizzo aspetta 15 minuti. Si conta solo l'indirizzo, niente altro.
+const TENTATIVI_MAX = 20;
+const TENTATIVI_FINESTRA_MS = 15 * 60 * 1000;
+async function tabellaTentativi(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS tentativi (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, da INTEGER NOT NULL)').run();
+}
+const ipDi = request => (request.headers.get('CF-Connecting-IP') || 'sconosciuto').slice(0, 64);
+async function troppiTentativi(env, request) {
+  try {
+    await tabellaTentativi(env);
+    const r = await env.DB.prepare('SELECT n, da FROM tentativi WHERE ip = ?').bind(ipDi(request)).first();
+    return !!r && r.n >= TENTATIVI_MAX && Date.now() - r.da < TENTATIVI_FINESTRA_MS;
+  } catch (e) { return false; }
+}
+async function segnaTentativo(env, request) {
+  try {
+    const ora = Date.now();
+    await env.DB.prepare(`INSERT INTO tentativi (ip, n, da) VALUES (?1, 1, ?2)
+      ON CONFLICT(ip) DO UPDATE SET n = CASE WHEN ?2 - tentativi.da > ?3 THEN 1 ELSE tentativi.n + 1 END,
+                                    da = CASE WHEN ?2 - tentativi.da > ?3 THEN ?2 ELSE tentativi.da END`).bind(ipDi(request), ora, TENTATIVI_FINESTRA_MS).run();
+    await env.DB.prepare('DELETE FROM tentativi WHERE da < ?').bind(ora - 24 * 3600 * 1000).run();
+  } catch (e) { /* il conteggio non deve mai fermare il servizio */ }
 }

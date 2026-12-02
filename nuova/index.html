@@ -645,7 +645,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.1 (prova)';
+const VERSIONE = '1.2 (prova)';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
@@ -4914,7 +4914,8 @@ function vImpostazioni() {
   h += '<div class="box conto">' + avatar(utente()) + '<div class="row-main"><span class="row-title">' + esc(utente()) + '</span><span class="row-meta">' +
     (prot === 'faceid' ? 'Entri con ' + esc(nomeSblocco()) : prot === 'pin' ? 'Entri con il PIN' : 'Senza protezione') + '</span></div></div>' +
     '<div class="two" style="margin:8px 0 0">' + (prot ? '<button class="btn btn-sm" data-action="acc-cambia">Cambia persona</button>' : '<button class="btn btn-sm btn-primary" data-action="proteggi-ora">' + ic('lock', 20) + ' Proteggi</button>') +
-    '<button class="btn btn-sm" data-action="esci">Esci</button></div>';
+    '<button class="btn btn-sm" data-action="esci">Esci</button></div>' +
+    '<button class="link-btn" style="width:100%" data-action="cancella-da-qui">Computer condiviso? Togli Kenosis da qui</button>';
   const lc = statoCollegamenti();
   const okc = lc.filter(x => x.ok).length;
   h += '<a class="box" href="#/collegamenti" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;margin-top:16px"><span class="dicon ' + (okc < lc.length - 1 ? 'amber' : '') + '">' + ic('link', 24) + '</span>' +
@@ -4925,7 +4926,8 @@ function vImpostazioni() {
     (collegato() ? 'Arrivano agli orari della terapia, la mattina e la sera prima dei rifiuti.' : 'Senza sincronizzazione il riepilogo arriva quando decide il telefono; collegando il dispositivo arriva all\'orario giusto.') + '</p>' +
     (suIPhone() && !installata() ? '<p class="hint" style="margin:0 0 10px"><b>Su iPhone:</b> gli avvisi arrivano solo aprendo Kenosis dalla schermata Home (Condividi → «Aggiungi alla schermata Home»).</p>' : '') +
     '<div class="two"><button class="btn btn-sm" data-action="attiva-notifiche">Attiva</button><button class="btn btn-sm" data-action="prova-notifica">Prova</button></div>' +
-    '<a class="btn btn-sm" style="margin-top:8px" href="#/avvisi">' + ic('info', 20) + ' Non arrivano? Controlla qui</a></div>';
+    '<a class="btn btn-sm" style="margin-top:8px" href="#/avvisi">' + ic('info', 20) + ' Non arrivano? Controlla qui</a>' +
+    '<div class="chips" style="margin-top:12px"><label><input type="checkbox" name="discreti-set"' + (S.kv.avvisiDiscreti ? ' checked' : '') + '><span>Avvisi discreti: non mostrare il testo dei messaggi</span></label></div></div>';
   let altre = '';
   altre += '<div class="box"><h3>Copia di sicurezza</h3><p class="hint" style="margin:0 0 10px">Ultima copia: <b>' + esc(S.kv.ultimoBackup ? fmtLungo(S.kv.ultimoBackup) : 'mai') + '</b>. Salvala sul PC della comunità o in una cartella sicura: contiene dati sanitari, non mandarla in chat.</p>' +
     '<div class="actions" style="margin-top:0"><button class="btn btn-sm btn-primary" data-action="esporta">Salva una copia</button>' +
@@ -5201,18 +5203,18 @@ function vAccedi() {
   }
   if (p === 'proteggi') {
     const fid = ACC.fid;
-    if (fid === undefined) { FACEID.disponibile().then(x => { ACC.fid = x; if (!accessoFatto()) render(); }); return '<main class="accesso">' + testaAccesso('Un momento…') + '</main>'; }
+    if (fid === undefined) { FACEID.disponibile().then(x => { ACC.fid = x; if (ACC.passo === 'proteggi') render(); }); return '<main class="accesso">' + testaAccesso('Un momento…') + '</main>'; }
     if (fid) {
       return '<main class="accesso">' + testaAccesso('Proteggi Kenosis', 'Per aprire l\'app userai <b>' + esc(nomeSbloccoLungo()) + '</b>, come per sbloccare il telefono. Niente password da ricordare.') +
         err + '<div class="actions"><button class="btn btn-primary btn-grande" data-action="acc-crea">' + ic('lock', 22) + ' Usa ' + esc(nomeSblocco()) + '</button></div>' +
         '<p class="hint" style="text-align:center">Il telefono potrebbe chiederti di salvare una «passkey»: tocca <b>Continua</b>. È solo il modo per usare ' + esc(nomeSblocco()) + ' qui.</p>' +
         (ACC.puoiPin ? '<button class="btn" data-action="acc-usa-pin">Usa un PIN</button>' : '') +
-        '<button class="link-btn" data-action="acc-senza">Più tardi</button></main>';
+        (collegato() ? '<p class="hint" style="text-align:center">Su un telefono collegato agli altri la protezione è obbligatoria: apre i dati di tutta la comunità.</p>' : '<button class="link-btn" data-action="acc-senza">Più tardi</button>') + '</main>';
     }
     return '<main class="accesso">' + testaAccesso('Proteggi Kenosis', 'Questo telefono non permette di usare il volto o l\'impronta qui: scegli un PIN di 4 cifre.') +
       '<form data-form="acc-pin-nuovo" novalidate>' + campo('pin', 'PIN', '<input type="password" id="f-pin" name="pin" inputmode="numeric" autocomplete="off" maxlength="8">') +
       campo('pin2', 'Ripeti il PIN', '<input type="password" id="f-pin2" name="pin2" inputmode="numeric" autocomplete="off" maxlength="8">') + err +
-      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">Salva il PIN</button></div></form><button class="link-btn" data-action="acc-senza">Più tardi</button></main>';
+      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">Salva il PIN</button></div></form>' + (collegato() ? '' : '<button class="link-btn" data-action="acc-senza">Più tardi</button>') + '</main>';
   }
   // chi sei?
   const persone = UTENTI.map(n => '<button class="persona" data-action="acc-chi" data-nome="' + esc(n) + '">' + avatar(n) + '<b>' + esc(n) + '</b>' + (protezioneDi(n) ? ic('lock', 20) : '') + '</button>').join('');
@@ -5255,7 +5257,7 @@ azioni['acc-esempio'] = async () => {
   await caricaEsempio();
   await entra('Vincenzo');
 };
-azioni['acc-senza'] = () => entra(ACC.chi);
+azioni['acc-senza'] = () => { if (!collegato()) entra(ACC.chi); };
 azioni['acc-usa-pin'] = () => { ACC.fid = false; ACC.errore = ''; render(); };
 azioni['acc-crea'] = async el => {
   el.disabled = true;
@@ -5340,8 +5342,30 @@ moduli['acc-pin'] = async form => {
   form.querySelector('input').value = '';
   if (tentativiAcc >= 5) { form.querySelector('button').disabled = true; setTimeout(() => { tentativiAcc = 0; render(); }, 30000); }
 };
+// Computer o telefono condiviso: si cancella tutto da qui (dati, codice, accesso, cache). Lo spazio condiviso non perde niente.
+async function cancellaDaQui() {
+  if (collegato()) { try { await sincronizza(); if (SY.inCoda) await sincronizza(); } catch (e) { /* sotto si controlla */ } await contaCoda(); }
+  const n = collegato() ? SY.inCoda : 0;
+  if (n) { avvisa(plur(n, 'modifica non è ancora partita', 'modifiche non sono ancora partite') + ': aspetta di avere internet e riprova'); return; }
+  const r = await chiedi({ titolo: 'Togliere Kenosis da questo dispositivo?', icona: 'warn', tono: 'rust',
+    testo: '<p>Da usare su un computer o un telefono condiviso. Si cancellano <b>da qui</b> tutti i dati, il codice della comunità e l\'accesso. ' +
+      (collegato() ? 'Nello spazio condiviso e sugli altri telefoni non si perde niente.' : '<b>Questo dispositivo non è collegato agli altri: i suoi dati si perdono.</b>') +
+      '</p><p>Anche l\'app di sempre, su questo dispositivo, si svuota.</p>',
+    scelte: [{ valore: true, testo: 'Cancella da qui', tipo: 'danger' }], annulla: 'No, lascia stare' });
+  if (!r) return;
+  avvisa('Cancello…');
+  if (collegato()) { try { await scollegaDispositivo(); } catch (e) { /* si cancella lo stesso */ } }
+  for (const st of STORES) { try { await DB.clear(st); } catch (e) { /* avanti */ } }
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch (e) { /* nessuna cache */ }
+  try { for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister(); } catch (e) { /* nessun service worker */ }
+  location.replace(location.pathname);
+}
+azioni['cancella-da-qui'] = () => cancellaDaQui();
 azioni.esci = async () => {
-  if (!(await conferma('Esci da Kenosis?', 'Per rientrare sceglierai il tuo nome e userai ' + nomeSblocco() + '.', 'Esci'))) return;
+  const v = await chiedi({ titolo: 'Esci da Kenosis?', icona: 'lock', testo: '<p>Per rientrare sceglierai il tuo nome e userai ' + esc(nomeSblocco()) + '.</p><p class="hint">Su un computer condiviso, meglio togliere tutto da qui.</p>',
+    scelte: [{ valore: 'esci', testo: 'Esci', tipo: 'primary' }, { valore: 'cancella', testo: 'Esci e cancella da questo dispositivo', tipo: 'danger' }], annulla: 'No, resto' });
+  if (!v) return;
+  if (v === 'cancella') { await cancellaDaQui(); return; }
   await setKV('accesso', Object.assign({}, accesso(), { chi: null }));
   Object.assign(ACC, { passo: 'chi', chi: '', errore: '' });
   render();
@@ -6187,11 +6211,11 @@ function vCollegato(q) {
   const c = conn();
   let h = testata('Collega i telefoni', { indietro: true, sub: 'Questo telefono è collegato' }) +
     '<a class="sync-pill ' + classeStatoSync() + '" href="#/collega" data-stato-sync>' + esc(testoStatoSync()) + '</a><main class="pad">';
-  if (q && q.get('fatto')) h += banner('green', '<b>Fatto: questo telefono è collegato.</b> Ora collega anche gli altri: manda loro il codice qui sotto.', 'check');
+  if (q && q.get('fatto')) h += banner('green', '<b>Fatto: questo telefono è collegato.</b> Ora collega anche gli altri: scrivi il codice sui loro telefoni.', 'check');
   h += '<div class="box"><h3>Collegare un altro telefono</h3><ol class="passi">' +
     '<li><span>Sull\'altro telefono apri Kenosis.</span></li><li><span>Tocca <b>Collega i telefoni</b> (lo trovi in cima a Oggi).</span></li><li><span>Scrivi il codice della comunità.</span></li></ol>' +
-    '<div id="codice-qui"></div><div class="two" style="margin-top:10px"><button class="btn btn-sm" type="button" data-action="mostra-codice">Mostra il codice</button>' +
-    '<button class="btn btn-sm" type="button" data-action="manda-codice">' + ic('share', 20) + ' Mandalo</button></div></div>';
+    '<div id="codice-qui"></div><button class="btn btn-sm" style="margin-top:10px" type="button" data-action="mostra-codice">' + ic('lock', 20) + ' Mostra il codice</button>' +
+    '<p class="hint" style="margin:8px 2px 0">Il codice si detta a voce o si scrive a mano sull\'altro telefono: non mandarlo per WhatsApp, email o SMS.</p></div>';
   h += '<div class="box"><h3>Aggiornamenti</h3><p class="hint" style="margin:0 0 10px">Mentre usi l\'app, le novità degli altri arrivano da sole in pochi secondi. Quando la riapri, si aggiorna subito.' +
     (SY.errore ? '<br>Ultimo problema: ' + esc(SY.errore) : '') + '</p><button class="btn btn-sm" data-action="sync-ora">' + ic('clock', 20) + ' Aggiorna adesso</button></div>';
   h += '<form class="box" data-form="sync-avvisi" novalidate><h3>Avvisi su questo telefono</h3>' +
@@ -6222,11 +6246,17 @@ async function codiceConPin() {
     await chiedi({ titolo: 'Codice non salvato qui', icona: 'info', testo: '<p>Questo telefono è stato collegato con una versione precedente e il codice non è rimasto salvato. Lo trovi sul foglio conservato in comunità, o su un altro telefono collegato.</p>', scelte: [], annulla: 'Ho capito' });
     return null;
   }
-  if (S.kv.pin) {
-    const r = await chiedi({ titolo: 'Scrivi il PIN dell\'app', icona: 'lock', testo: '<p>Il codice apre i dati di tutta la comunità: lo mostro solo a chi conosce il PIN.</p>',
+  // Il codice apre i dati di tutta la comunità: si mostra solo dopo che la persona si è fatta riconoscere.
+  const chi = utente(), tipo = protezioneDi(chi);
+  if (!tipo) { avvisa('Per vedere il codice proteggi prima l\'app (Impostazioni → Proteggi)'); return null; }
+  if (tipo === 'faceid') {
+    try { await FACEID.verifica(accesso().chiavi[chi]); } catch (e) { avvisa('Non ti ho riconosciuto: il codice resta nascosto'); return null; }
+  } else {
+    const r = await chiedi({ titolo: 'Scrivi il tuo PIN', icona: 'lock', testo: '<p>Il codice apre i dati di tutta la comunità: lo mostro solo dopo il PIN.</p>',
       campo: { etichetta: 'PIN', tipo: 'pin', obbligatorio: true, errore: 'Scrivi il PIN.' }, scelte: [{ valore: true, testo: 'Mostra', tipo: 'primary' }] });
     if (!r) return null;
-    if ((await hashPin(r.nota, S.kv.pin.sale)) !== S.kv.pin.hash) { avvisa('PIN sbagliato'); return null; }
+    const p = accesso().pin[chi];
+    if ((await hashPin(r.nota, p.sale)) !== p.hash) { avvisa('PIN sbagliato'); return null; }
   }
   return codice;
 }
@@ -6234,9 +6264,11 @@ azioni['mostra-codice'] = async () => {
   const codice = await codiceConPin();
   if (!codice) return;
   const el = document.getElementById('codice-qui');
-  if (el) el.innerHTML = '<div class="codice">' + esc(codice) + '</div><p class="hint" style="margin:6px 2px 0">Scrivilo sull\'altro telefono. Non metterlo in posti pubblici: apre i dati di tutta la comunità.</p>';
+  if (el) el.innerHTML = '<div class="codice">' + esc(codice) + '</div><p class="hint" style="margin:6px 2px 0">Scrivilo sull\'altro telefono. Non mandarlo e non metterlo in posti pubblici: apre i dati di tutta la comunità. Sparisce tra un minuto.</p>';
+  setTimeout(() => { const x = document.getElementById('codice-qui'); if (x) x.innerHTML = ''; }, 60000);
 };
-azioni['manda-codice'] = async () => {
+azioni['manda-codice'] = async () => { avvisa('Il codice non si manda: si scrive a mano sull\'altro telefono'); };
+azioni['manda-codice-vecchio'] = async () => {
   const codice = await codiceConPin();
   if (!codice) return;
   const t = 'Codice per collegare Kenosis: ' + codice + '\nApri l\'app, tocca «Collega i telefoni» e scrivi il codice. Non inoltrarlo ad altri.';
@@ -6260,7 +6292,7 @@ async function collegaDispositivo(url, codice, crea, grezzo) {
   } else {
     let ok = false;
     try { await api('POST', '/api/verifica', {}, { url, token }); ok = true; }
-    catch (e) { if (e.status !== 401) return { errore: 'Il servizio non risponde. Riprova tra poco.' }; }
+    catch (e) { if (e.status !== 401) return { errore: e.status === 429 ? 'Troppi tentativi sbagliati da questa rete: riprova tra un quarto d\'ora.' : 'Il servizio non risponde. Riprova tra poco.' }; }
     // spazi creati con la 0.5, quando la password si scriveva così com'era
     if (!ok && grezzo && grezzo !== codice) {
       const alt = await CIFRA.deriva(grezzo, sale);
@@ -6582,7 +6614,9 @@ async function applicaArrivo(d, id) {
     const m = mediana(prima);
     if (importo > m * 1.4 && importo - m > 10) auto.alta = Math.round(m * 100) / 100;
   }
-  const sicura = d.tipo === 'fattura' && d.attendibile && scad;
+  // Entra da sola solo la fattura di un fornitore già passato da qui: una fattura falsa
+  // da un mittente sconosciuto resta «da controllare».
+  const sicura = d.tipo === 'fattura' && d.attendibile && scad && S.voci.some(x => eAuto(x) && !x.proposta && !x.scartata && stessoFornitore(x.auto, auto));
   const note = [
     d.numero ? 'Fattura n. ' + d.numero + (d.data ? ' del ' + fmtLungo(d.data) : '') : null,
     d.rata ? 'Rata ' + d.rata : null,
@@ -6762,6 +6796,7 @@ function vArrivo(id) {
   }
   if (fatto) return h + (v.scartata ? '' : '<a class="btn" href="#/voce/' + v.id + '">Apri il pagamento</a>') + '</main>' + barra('');
   if (a.tipo === 'notifica' && v.importo == null) h += banner('amber', 'Su Tieni il Conto è arrivata una fattura. Guarda lì quanto è e quando scade, e scrivilo qui sotto.', 'info');
+  else if (a.tipo === 'fattura' && a.attendibile) h += banner('amber', '<b>È la prima fattura di questo fornitore.</b> Prima di aggiungerla controlla che sia vera, per esempio sul cassetto fiscale o su Tieni il Conto. Le prossime entreranno da sole.', 'warn');
   else h += banner('amber', 'L\'ho letto dall\'email: controlla che importo e scadenza siano giusti.', 'info');
   const pag = CAT_PAG.includes(v.pag) ? v.pag : 'Fornitore';
   const generico = PAG_GENERICI.includes(pag);
@@ -7013,6 +7048,11 @@ function render() {
   aggiornaPilaTitoli(parti[0] || 'oggi');
   if (!accessoFatto()) html = vAccedi();
   else if (bloccato) html = vSblocca();
+  else if (collegato() && !protezioneDi(accesso().chi)) {
+    // chi era entrato senza protezione su un dispositivo collegato la deve attivare adesso
+    if (ACC.passo !== 'proteggi' || ACC.chi !== accesso().chi) Object.assign(ACC, { chi: accesso().chi, passo: 'proteggi', errore: '' });
+    html = vAccedi();
+  }
   else {
     const f = VISTE[parti[0]] || VISTE.oggi;
     try { html = f(parti, q); } catch (e) { console.error(e); html = nonTrovato(); }
@@ -7174,6 +7214,7 @@ document.addEventListener('change', async e => {
   if (t.name === 'pag') mostra('box-altro-pag', t.value === 'Altro');
   if (t.name === 'ric') mostra('ric-altro', t.value === 'altro');
   if (t.name === 'avviso') mostra('box-avviso', t.value === 'altro');
+  if (t.name === 'discreti-set') { setKV('avvisiDiscreti', t.checked); avvisa(t.checked ? 'Gli avvisi dei messaggi diranno solo chi ha scritto' : 'Gli avvisi mostreranno il testo dei messaggi'); }
   if (t.name === 'pagato') mostra('box-importo', t.checked);
   if (t.name === 'giorni_tipo') { mostra('box-giorni', t.value === 'alcuni'); mostra('box-orari', t.value !== 'bisogno'); mostra('box-bisogno', t.value === 'bisogno'); }
   if (t.name === 'tipo_visita') mostra('box-altro-visita', t.value === 'Altro');
