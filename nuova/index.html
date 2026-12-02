@@ -5702,6 +5702,14 @@ function mostraAvanzamentoRuota() {
 }
 azioni['cambia-codice'] = async () => {
   if (!collegato() || !navigator.onLine) { avvisa('Serve internet'); return; }
+  // il servizio deve saper cambiare il codice, altrimenti ci si ferma prima di far scrivere un codice inutile
+  let st = null;
+  try { st = await api('GET', '/api/stato', undefined, { senzaToken: true, attesa: 15000 }); } catch (e) { }
+  if (!st) { avvisa('Il servizio non risponde: riprova tra poco'); return; }
+  if ((st.versione || 0) < 3) {
+    Object.assign(RUOTA, { errore: 'Il servizio online non è ancora aggiornato per cambiare il codice. Non è cambiato niente: riprova quando sarà aggiornato.' });
+    render(); return;
+  }
   if (!(await verificaPersona('Cambiare il codice tocca i dati di tutta la comunità: serve il tuo PIN.'))) return;
   const r = await chiedi({ titolo: 'Cambiare il codice della comunità?', icona: 'warn', tono: 'rust',
     testo: '<p>Tutti dovranno scrivere il codice nuovo sui loro telefoni. Chi non lo riceve non entra più.</p>',

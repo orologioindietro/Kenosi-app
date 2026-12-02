@@ -51,6 +51,14 @@ with sync_playwright() as p:
     # A cambia il codice
     A.evaluate("location.hash = '#/cambia-codice'"); A.wait_for_timeout(400)
     A.screenshot(path=out + 'r1-cambia.png', full_page=True)
+    # servizio vecchio: ci si ferma subito, senza far scrivere un codice sul foglio
+    A.route('**/api/stato', lambda r: r.fulfill(status=200, content_type='application/json', body='{"pronto":true,"versione":2}'))
+    A.click('button[data-action=cambia-codice]'); A.wait_for_timeout(1000)
+    vecchio = A.locator('.banner').first.inner_text() if A.locator('.banner').count() else ''
+    print('servizio vecchio:', vecchio[:70], '| finestre:', A.locator('.finestra').count())
+    assert 'non è ancora aggiornato' in vecchio and A.locator('.finestra').count() == 0
+    A.unroute('**/api/stato')
+    A.evaluate("RUOTA.errore = ''")
     A.click('button[data-action=cambia-codice]'); A.wait_for_timeout(1500)   # Face ID virtuale
     print('dopo il tocco:', A.locator('#toast').inner_text()[:80] if A.locator('#toast').count() else '-', '| finestra:', A.locator('.finestra').count(), '| protezione:', A.evaluate("protezioneDi(utente())"), A.evaluate('collegato()'), A.evaluate('navigator.onLine'))
     A.fill('.finestra input, .finestra textarea', 'CAMBIA'); A.click('.finestra .btn-danger-pieno'); A.wait_for_timeout(500)
