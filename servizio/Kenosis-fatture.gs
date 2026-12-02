@@ -6,7 +6,10 @@
  *   - le fatture elettroniche (file .xml, .xml.p7m o .zip, anche girate da Tieni il Conto)
  *   - gli avvisi di Tieni il Conto / Zucchetti ("è arrivata una fattura")
  *   - le bollette e gli avvisi di pagamento scritti nell'email (PagoPA, F24, premi…)
- * e li manda all'app Kenosis, dove diventano scadenze da pagare.
+ *   - le fatture della lavanderia (coopsocialelibera@gmail.com), anche solo in PDF
+ *   - le PEC inoltrate qui dalle caselle PEC (della cooperativa, di Rita, di Michele):
+ *     legge il messaggio originale e riconosce solleciti, diffide e avvisi di pagamento
+ * e li manda all'app Kenosis, dove diventano scadenze da pagare o avvisi da leggere.
  *
  * Tutto parte già CIFRATO: il servizio online non può leggere niente.
  * Lo script non può leggere i dati dell'app (ospiti, terapie): può solo depositare.
@@ -17,6 +20,8 @@
  *   3. Nell'app Kenosis: Impostazioni → Fatture automatiche → "Prepara il collegamento"
  *      → "Copia la chiave". Incollala qui sotto al posto di INCOLLA-QUI-LA-CHIAVE
  *      (tra i due apici ' '). Non è il codice della comunità: è un'altra cosa.
+ *      AGGIORNARE: nell'app c'è «Copia lo script aggiornato»: ha già la chiave dentro.
+ *      Si seleziona tutto il codice vecchio, si incolla il nuovo, si salva e si esegue "avvia".
  *   4. In alto scegli la funzione "avvia" e premi "Esegui". Google chiede i permessi:
  *      "Avanzate" → "Vai a … (non sicuro)" → "Consenti". (È "non sicuro" solo perché
  *      lo script l'avete scritto voi e non è passato dal controllo di Google.)
@@ -32,6 +37,11 @@ const CHIAVE = 'INCOLLA-QUI-LA-CHIAVE';
 
 const PRIMA_VOLTA_GIORNI = 400;   // alla prima accensione guarda le email degli ultimi 400 giorni
 const OGNI_MINUTI = 10;
+const VERSIONE_ = '2';
+// Alla prima accensione di questa versione: rilegge le fatture della lavanderia e le PEC degli ultimi 120 giorni.
+const RECUPERO_ = '{from:coopsocialelibera@gmail.com subject:"posta certificata" filename:postacert.eml}';
+const RECUPERO_GIORNI = 120;
+const LAVANDERIA_ = /coopsocialelibera@gmail\.com/i;
 
 /* ================================================================ comandi */
 
@@ -65,6 +75,21 @@ function controllaPosta() {
     const giaVisti = new Set(visti);
     const pacco = [];
     let messaggi = 0, trovate = 0;
+
+    // Una volta sola: le fatture della lavanderia e le PEC già arrivate (le vecchie versioni non le leggevano).
+    if (pr.getProperty('versione') !== VERSIONE_) {
+      const limite = Date.now() - RECUPERO_GIORNI * 864e5;
+      for (const t of GmailApp.search(RECUPERO_ + ' newer_than:' + RECUPERO_GIORNI + 'd -in:spam -in:trash -in:sent', 0, 300)) {
+        for (const msg of t.getMessages()) {
+          if (Date.now() - inizio > 3 * 60 * 1000 || msg.getDate().getTime() < limite) continue;
+          const trovati = leggiMessaggio_(msg);
+          trovate += trovati.length;
+          for (const x of trovati) pacco.push({ id: idArrivo_(ch, x.impronta), dati: cifra_(ch, x.dati) });
+          if (pacco.length >= 40) manda_(ch, pacco.splice(0, pacco.length), '');
+        }
+      }
+      pr.setProperty('versione', VERSIONE_);
+    }
 
     while (true) {
       const A = ultimo;
@@ -102,7 +127,7 @@ function controllaPosta() {
 
 /* ================================================================ Gmail */
 
-const FILTRO_ = '{has:attachment fattura fatture bolletta bollette "avviso di pagamento" pagopa f24 scadenza "da pagare" premio zucchetti "tieni il conto"}';
+const FILTRO_ = '{has:attachment fattura fatture bolletta bollette "avviso di pagamento" pagopa f24 scadenza "da pagare" premio zucchetti "tieni il conto" from:coopsocialelibera@gmail.com subject:"posta certificata"}';
 
 // Le email tra A e B (in millisecondi), dalla più vecchia. null = troppe, serve una finestra più piccola.
 function cercaMessaggi_(A, B) {
@@ -123,6 +148,8 @@ function leggiMessaggio_(msg) {
     mittente: String(msg.getFrom() || '').slice(0, 120),
     ricevuto: msg.getDate().toISOString()
   };
+  if (ePec_(base, msg)) return leggiPec_(msg, base);
+  const lav = LAVANDERIA_.test(base.mittente);
   const out = [];
   let pdf = null;
   for (const a of msg.getAttachments({ includeInlineImages: false })) {
@@ -137,11 +164,19 @@ function leggiMessaggio_(msg) {
       }
     } catch (e) { console.warn('Allegato non letto: ' + nome + ' — ' + e); }
   }
-  if (out.length) return out;
+  if (out.length) {
+    if (lav) out.forEach(o => { o.dati.pag = 'Lavanderia'; });
+    return out;
+  }
 
   // Niente fattura elettronica: guardo il testo dell'email (e il PDF, se si può).
   let testo = String(msg.getPlainBody() || '').slice(0, 20000);
   const notifica = eNotificaZucchetti_(base.mittente, base.oggetto, testo);
+  if (lav) {
+    if (!pdf && !/fattur|importo|pagament|totale/i.test(base.oggetto + ' ' + testo.slice(0, 3000))) return [];   // per esempio «passiamo domani per i sacchi»
+    if (pdf) { const t = testoPdf_(pdf); if (t) testo += '\n' + t.slice(0, 20000); }
+    return [{ impronta: 'l|' + msg.getId(), dati: leggiLavanderia_(testo, base) }];
+  }
   if (!notifica && !PAROLE_PAGAMENTO_.test(base.oggetto + ' ' + testo.slice(0, 3000))) return [];
   if (pdf) {
     const t = testoPdf_(pdf);
@@ -470,4 +505,141 @@ function leggiAvviso_(testo, base, notifica) {
     pagopa: /pago\s?pa/i.test(tutto), f24: /\bf24\b/i.test(tutto),
     descrizione: base.oggetto
   });
+}
+
+
+/* ---------------------------------------------- la lavanderia (coopsocialelibera@gmail.com) */
+
+// Una fattura della lavanderia entra sempre: se l'importo non si legge, l'app chiede di scriverlo.
+function leggiLavanderia_(testo, base) {
+  const t = String(testo).replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ');
+  const tutto = base.oggetto + '\n' + t;
+  const importo = leggiImporto_(tutto);
+  const n = tutto.match(/fattura\s*(?:n\.?|nr\.?|numero|n°)\s*[:.]?\s*([A-Za-z0-9][A-Za-z0-9\/_.\-]{0,20})/i);
+  const data = leggiData_(tutto, ['data fattura', 'data documento', 'fattura del', 'del']) || base.ricevuto.slice(0, 10);
+  let scadenza = leggiData_(tutto, ['data di scadenza', 'scadenza', 'scade il', 'da pagare entro', 'pagare entro', 'entro il', 'termine di pagamento']);
+  const stimata = !scadenza;
+  if (!scadenza) scadenza = piuGiorni_(data, 30);
+  let fornitore = nomeMittente_(base.mittente);
+  if (!fornitore || /^gmail$/i.test(fornitore)) fornitore = 'Cooperativa Sociale Libera';
+  return Object.assign({}, base, {
+    v: 1, tipo: importo != null ? 'fattura' : 'avviso', attendibile: importo != null, fonte: 'email', pag: 'Lavanderia',
+    fornitore, piva: '', numero: n ? n[1].replace(/[.]+$/, '') : '', data, scadenza, stimata, importo,
+    domiciliata: false, pagopa: /pago\s?pa/i.test(tutto), f24: false, descrizione: base.oggetto
+  });
+}
+
+/* ---------------------------------------------- le PEC inoltrate */
+
+const RICEVUTA_PEC_ = /^(accettazione|non accettazione|presa in carico|avvenuta consegna|consegna|errore di consegna|preavviso di errore di consegna|rilevazione virus|mancata consegna)\s*:/i;
+
+function ePec_(base, msg) {
+  if (/^(posta certificata|anomalia messaggio)\s*:/i.test(base.oggetto) || RICEVUTA_PEC_.test(base.oggetto)) return true;
+  if (/posta-certificata@|per conto di\s*:/i.test(base.mittente)) return true;
+  return msg.getAttachments({ includeInlineImages: false }).some(a => /^(postacert\.eml|daticert\.xml)$/i.test(String(a.getName() || '')));
+}
+
+function leggiPec_(msg, base) {
+  if (RICEVUTA_PEC_.test(base.oggetto)) return [];   // le ricevute delle PEC mandate da noi non servono
+  const allegati = msg.getAttachments({ includeInlineImages: false });
+  let casella = '';
+  const dc = allegati.find(a => /^daticert\.xml$/i.test(String(a.getName() || '')));
+  if (dc) {
+    const x = dc.getDataAsString('UTF-8');
+    const m = x.match(/<destinatari[^>]*tipo="certificato"[^>]*>([^<]+)</i) || x.match(/<destinatari[^>]*>([^<]+)</i);
+    if (m) casella = m[1].trim();
+  }
+  if (!casella) casella = (String(msg.getTo() || '').match(/[\w.+-]+@[\w.-]+/) || [''])[0];
+  const pc = allegati.find(a => /^postacert\.eml$/i.test(String(a.getName() || '')) || /message\/rfc822/i.test(String(a.getContentType() || '')));
+  let orig = null;
+  if (pc) { try { orig = leggiEml_(pc.getBytes()); } catch (e) { console.warn('PEC non letta: ' + e); } }
+  const busta = String(msg.getPlainBody() || '');
+  const oggetto = orig && orig.oggetto ? orig.oggetto : base.oggetto.replace(/^(posta certificata|anomalia messaggio)\s*:\s*/i, '');
+  const mittente = orig && orig.da ? orig.da : ((busta.match(/inviato da\s*"?([^"\n\s]+@[^"\s\n]+)"?/i) || [])[1] || base.mittente);
+  const testo = orig && orig.testo ? orig.testo : busta;
+  let pdfTesto = '';
+  const nomi = orig ? orig.allegati.map(a => a.nome) : [];
+  if (orig) {
+    for (const a of orig.allegati) {
+      if (!/\.pdf$/i.test(a.nome) || a.dati.length > 8e6 || pdfTesto.length > 20000) continue;
+      pdfTesto += '\n' + testoPdf_(Utilities.newBlob(a.dati, 'application/pdf', a.nome));
+    }
+  }
+  const tutto = oggetto + '\n' + testo + '\n' + pdfTesto;
+  const categoria = /sollecit|messa in mora|diffida|ingiunzion|decreto ingiuntivo|precetto|ultimo avviso|preavviso di (?:distacco|sospensione|risoluzione)|recupero credit|insolut|morosit|pignorament/i.test(tutto) ? 'sollecito'
+    : /avviso di pagamento|cartella|pago\s?pa|\bf24\b|importo dovuto|da pagare|fattur|bollett|\brata\b/i.test(tutto) ? 'pagamento' : 'comunicazione';
+  const importo = categoria === 'comunicazione' ? null : leggiImporto_(tutto);
+  const scadenza = categoria === 'comunicazione' ? null : leggiData_(tutto, ['data di scadenza', 'scadenza', 'scade il', 'entro e non oltre il', 'da pagare entro', 'pagare entro', 'entro il', 'termine di']);
+  const sintesi = String(testo).replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n[ \t]*\n[\s\n]*/g, '\n\n').trim().slice(0, 1500);
+  return [{ impronta: 'p|' + msg.getId(), dati: Object.assign({}, base, {
+    v: 1, tipo: 'pec', fonte: 'pec', attendibile: false, casella: casella.slice(0, 120), mittente: String(mittente).slice(0, 120),
+    oggetto: String(oggetto).slice(0, 200), categoria, importo, scadenza, sintesi, allegati: nomi.slice(0, 8), fornitore: nomeMittente_(mittente)
+  }) }];
+}
+
+// Un messaggio email completo (il postacert.eml dentro la PEC): mittente, oggetto, testo, allegati.
+function leggiEml_(bytes) {
+  const radice = parteMime_(latin1_(u8_(bytes)));
+  const out = { da: intestazione_(radice.h.from || ''), oggetto: intestazione_(radice.h.subject || ''), testo: '', allegati: [] };
+  let html = '';
+  (function giro(p, prof) {
+    if (prof > 6) return;
+    const ctRaw = p.h['content-type'] || 'text/plain';
+    const ct = ctRaw.toLowerCase();
+    if (/^multipart\//.test(ct)) {
+      const b = (ctRaw.match(/boundary="?([^";]+)"?/i) || [])[1];
+      if (b) dividiMime_(p.corpo, b).forEach(x => giro(parteMime_(x), prof + 1));
+      return;
+    }
+    const nome = intestazione_((((p.h['content-disposition'] || '') + ';' + ctRaw).match(/(?:file)?name\*?="?([^";]+)"?/i) || [])[1] || '');
+    const dati = corpoMime_(p.corpo, (p.h['content-transfer-encoding'] || '').toLowerCase());
+    if (nome || /attachment/i.test(p.h['content-disposition'] || '')) { out.allegati.push({ nome: nome || 'allegato', dati: s8_(dati) }); return; }
+    const cs = (ct.match(/charset="?([^";]+)"?/) || [])[1] || 'utf-8';
+    let t = '';
+    try { t = Utilities.newBlob(s8_(dati)).getDataAsString(cs); } catch (e) { t = latin1_(dati); }
+    if (/^text\/plain/.test(ct) && !out.testo) out.testo = t;
+    else if (/^text\/html/.test(ct) && !html) html = t;
+  })(radice, 0);
+  if (!out.testo && html) {
+    out.testo = ent_(html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' '));
+  }
+  return out;
+}
+function parteMime_(raw) {
+  const m = raw.match(/\r?\n\r?\n/);
+  const i = m ? m.index : -1;
+  const testa = i < 0 ? raw : raw.slice(0, i);
+  const corpo = i < 0 ? '' : raw.slice(i + m[0].length);
+  const h = {};
+  testa.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/).forEach(r => {
+    const k = r.indexOf(':');
+    if (k > 0) { const n = r.slice(0, k).trim().toLowerCase(); if (!(n in h)) h[n] = r.slice(k + 1).trim(); }
+  });
+  return { h, corpo };
+}
+function dividiMime_(corpo, b) {
+  const pezzi = corpo.split('--' + b);
+  return pezzi.slice(1).filter(x => !/^--/.test(x)).map(x => x.replace(/^\r?\n/, ''));
+}
+function corpoMime_(s, enc) {
+  if (enc === 'base64') return u8_(Utilities.base64Decode(s.replace(/[^A-Za-z0-9+/=]/g, '')));
+  if (enc === 'quoted-printable') {
+    const q = s.replace(/=\r?\n/g, '');
+    const out = [];
+    for (let i = 0; i < q.length; i++) {
+      if (q[i] === '=' && /^[0-9A-F]{2}$/i.test(q.substr(i + 1, 2))) { out.push(parseInt(q.substr(i + 1, 2), 16)); i += 2; }
+      else out.push(q.charCodeAt(i) & 255);
+    }
+    return out;
+  }
+  return Array.from(s, c => c.charCodeAt(0) & 255);
+}
+// «=?UTF-8?B?...?=» e «=?iso-8859-1?Q?...?=» delle intestazioni, in testo normale.
+function intestazione_(v) {
+  return String(v).replace(/\?=\s+=\?/g, '?==?').replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi, (t, cs, e, x) => {
+    try {
+      const b = e.toLowerCase() === 'b' ? Utilities.base64Decode(x) : s8_(corpoMime_(x.replace(/_/g, ' '), 'quoted-printable'));
+      return Utilities.newBlob(b).getDataAsString(cs);
+    } catch (err) { return x; }
+  }).replace(/\s+/g, ' ').trim();
 }

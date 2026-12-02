@@ -26,6 +26,7 @@ const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
 const NOVITA_OGNI_MS = 30 * 60 * 1000;
+const VERSIONE_SERVIZIO = 2;
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -48,7 +49,7 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(promemoria(env));
+    ctx.waitUntil(promemoria(env, true));
   }
 };
 
@@ -95,7 +96,7 @@ async function gestisci(request, env, ctx) {
   // ---------------------------------------------------- senza autorizzazione
   if (p === '/api/stato' && m === 'GET') {
     const sale = await leggiConfig(env, 'sale');
-    return json({ pronto: !!sale, sale });
+    return json({ pronto: !!sale, sale, versione: VERSIONE_SERVIZIO });
   }
 
   if (p === '/api/crea' && m === 'POST') {
@@ -135,6 +136,7 @@ async function gestisci(request, env, ctx) {
     // Anche un invio vuoto conta: dice all'app che lo script sta controllando la posta.
     await env.DB.prepare("INSERT INTO config (k, v) VALUES ('arriviContatto', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
       .bind(JSON.stringify({ quando: new Date(ora).toISOString(), info: String((b && b.info) || '').slice(0, 200) })).run();
+    if (nuovi) ctx.waitUntil(campanello(env, null));
     return json({ ok: true, nuovi });
   }
 
@@ -142,7 +144,24 @@ async function gestisci(request, env, ctx) {
   if (!p.startsWith('/api/')) return json({ errore: 'non trovato' }, 404);
   if (!(await autorizzato(request, env))) return json({ errore: 'password non valida' }, 401);
 
+  ctx.waitUntil(giroSeFermo(env));
+
   if (p === '/api/verifica' && m === 'POST') return json({ ok: true });
+
+  // Un messaggio nuovo nella chat: il campanello suona subito sugli altri telefoni.
+  if (p === '/api/campanello' && m === 'POST') {
+    const b = await request.json().catch(() => null);
+    const da = b && ID_OK.test(b.dispositivo || '') ? b.dispositivo : null;
+    ctx.waitUntil(campanello(env, da));
+    return json({ ok: true });
+  }
+
+  // Quante cose della posta aspettano di essere prese (solo il numero: il contenuto è cifrato).
+  if (p === '/api/arrivi-conta' && m === 'GET') {
+    await tabellaArrivi(env);
+    const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM arrivi WHERE preso = 0').first();
+    return json({ n: r ? r.n : 0 });
+  }
 
   if (p === '/api/cambi' && m === 'GET') {
     const da = Math.max(0, parseInt(url.searchParams.get('da') || '0', 10) || 0);
@@ -199,7 +218,7 @@ async function gestisci(request, env, ctx) {
   if (p === '/api/avvisi-stato' && m === 'GET') {
     const id = url.searchParams.get('id') || '';
     const d = ID_OK.test(id) ? await env.DB.prepare('SELECT sub, inviato, agg FROM dispositivo WHERE id = ?').bind(id).first() : null;
-    return json({ giro: await leggiConfig(env, 'ultimoGiro'), sub: !!(d && d.sub), inviato: d ? d.inviato : null, agg: d ? d.agg : null, contatto: !!env.CONTATTO });
+    return json({ giro: await leggiConfig(env, 'ultimoCron'), giroApp: await leggiConfig(env, 'ultimoGiro'), versione: VERSIONE_SERVIZIO, sub: !!(d && d.sub), inviato: d ? d.inviato : null, agg: d ? d.agg : null, contatto: !!env.CONTATTO });
   }
 
   // Un avviso di prova mandato adesso al telefono: fa la stessa strada degli avvisi veri.
@@ -299,7 +318,7 @@ async function chiaviVapid(env) {
 async function inviaPush(env, sub, v) {
   const aud = new URL(sub.endpoint).origin;
   const header = b64urlTesto(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
-  const corpo = b64urlTesto(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.CONTATTO || 'mailto:kenosis@example.org' }));
+  const corpo = b64urlTesto(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 3600 - 60, sub: env.CONTATTO || 'mailto:cs.effata@gmail.com' }));
   const chiave = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const firma = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chiave, new TextEncoder().encode(header + '.' + corpo)));
   const res = await fetch(sub.endpoint, {
@@ -326,9 +345,11 @@ function tabellaChiusi(env) {
 // "2026-11-25T08:30" -> minuti (ora locale trattata come se fosse UTC: serve solo a confrontare)
 const minuti = t => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)) / 60000;
 
-async function promemoria(env) {
+async function promemoria(env, daOrologio) {
   // il segno che l'orologio (Cron Trigger) funziona: l'app lo mostra nella pagina «Avvisi»
-  await env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoGiro', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(new Date().toISOString()).run();
+  const ora = new Date().toISOString();
+  await env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoGiro', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(ora).run();
+  if (daOrologio) await env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoCron', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(ora).run();
   await tabellaChiusi(env);
   await env.DB.prepare('DELETE FROM chiusi WHERE quando < ?').bind(Date.now() - 3 * 86400000).run();
   const { results } = await env.DB.prepare('SELECT id, sub, giorni, inviato FROM dispositivo').all();
@@ -371,4 +392,27 @@ async function avvisaNovita(env, mittente) {
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
     else await env.DB.prepare('UPDATE dispositivo SET ultimaNovita = ? WHERE id = ?').bind(Date.now(), d.id).run();
   }
+}
+
+// Il campanello per una novità che non ha un orario (messaggio, posta): suona su tutti i telefoni
+// tranne quello di chi l'ha mandata. Al massimo uno ogni 15 secondi per telefono.
+async function campanello(env, mittente) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS campanelli (id TEXT PRIMARY KEY, t INTEGER NOT NULL)').run();
+  const { results } = await env.DB.prepare('SELECT d.id, d.sub, c.t FROM dispositivo d LEFT JOIN campanelli c ON c.id = d.id WHERE d.sub IS NOT NULL').all();
+  const ora = Date.now();
+  const lista = results.filter(d => d.id !== mittente && !(d.t && ora - d.t < 15000));
+  if (!lista.length) return;
+  const v = await chiaviVapid(env);
+  for (const d of lista) {
+    const stato = await inviaPush(env, JSON.parse(d.sub), v).catch(() => 0);
+    if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
+    else await env.DB.prepare('INSERT INTO campanelli (id, t) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t').bind(d.id, ora).run();
+  }
+}
+
+// Se l'orologio di Cloudflare non è acceso, gli avvisi partono almeno mentre qualcuno usa l'app.
+async function giroSeFermo(env) {
+  const g = await leggiConfig(env, 'ultimoGiro');
+  if (g && Date.now() - Date.parse(g) < 3 * 60 * 1000) return;
+  await promemoria(env);
 }

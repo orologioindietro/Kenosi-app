@@ -1,0 +1,27 @@
+# Pubblica il servizio Kenosis su Cloudflare quando cambia il suo codice.
+# Serve il segreto CLOUDFLARE_API_TOKEN (Settings → Secrets and variables → Actions).
+# Senza segreto non fa niente. Si può anche lanciare a mano: Actions → «Servizio Cloudflare» → Run workflow.
+name: Servizio Cloudflare
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'servizio/kenosis-worker.js'
+      - 'servizio/pubblica.mjs'
+      - '.github/workflows/servizio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Pubblica il servizio e accendi l'orologio degli avvisi
+        run: node servizio/pubblica.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

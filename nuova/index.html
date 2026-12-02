@@ -383,6 +383,49 @@ input.codice-in{font:700 21px/1.3 ui-monospace,"SF Mono",Menlo,Consolas,monospac
 .due-grandi small{font-size:14px;color:var(--ink2)}
 .due-grandi .dicon{width:46px;height:46px}
 
+
+/* ================= Kenosis 1.1: accesso, messaggi, collegamenti ================= */
+.accesso{min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:calc(24px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto}
+.acc-testa{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;margin-bottom:8px}
+.acc-testa h1{font-size:28px;font-weight:700;margin:0}
+.acc-testa p{font-size:17px;color:var(--ink2);margin:0;line-height:1.4}
+.persone{display:grid;gap:8px}
+.persona{display:flex;align-items:center;gap:16px;min-height:80px;padding:12px 16px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:20px;color:var(--ink);cursor:pointer;text-align:left}
+.persona b{flex:1;font-weight:700}
+.persona svg{color:var(--ink2)}
+.avatar.grande{width:96px;height:96px;font-size:40px}
+.link-btn{background:none;border:0;color:var(--green);font-size:17px;font-weight:600;min-height:48px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.accesso .actions{margin-top:8px}
+details.aiuto{margin-top:16px;text-align:center}
+details.aiuto summary{font-size:15px;color:var(--ink2);min-height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.box.conto{display:flex;align-items:center;gap:12px}
+.pad-x{padding:0 16px}
+.chat{display:flex;flex-direction:column;gap:4px;padding:0 16px calc(170px + env(safe-area-inset-bottom))}
+.chat .vuoto-lista,.chat .banner{margin:8px 0}
+.chat-giorno{align-self:center;margin:16px 0 8px;font-size:15px;font-weight:600;color:var(--ink2);background:var(--neutro);border-radius:999px;padding:4px 12px}
+.chat-giorno::first-letter{text-transform:uppercase}
+.msg{max-width:84%;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.msg .chi{font-size:15px;font-weight:700;color:var(--ink2);margin:8px 8px 0}
+.msg .fum{background:var(--card);border:1px solid var(--line);border-radius:20px 20px 20px 6px;padding:12px 16px;font-size:17px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg .ora{font-size:15px;color:var(--ink2);margin:0 8px}
+.msg.mio{align-self:flex-end;align-items:flex-end}
+.msg.mio .fum{background:var(--green);border-color:var(--green);color:#fff;border-radius:20px 20px 6px 20px}
+.letto{align-self:flex-end;display:flex;align-items:center;gap:4px;font-size:15px;color:var(--ok);font-weight:600;margin:2px 8px 8px}
+.scrivi{position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:8px;align-items:flex-end;padding:8px 12px;background:var(--ground);border-top:1px solid var(--line);max-width:760px;margin:0 auto}
+.scrivi textarea{flex:1;min-height:48px;max-height:140px;resize:none;border-radius:24px;padding:12px 16px;font-size:17px;line-height:1.3}
+.scrivi button{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;border-radius:999px;background:var(--green);color:#fff;border:0;font-size:17px;font-weight:700;cursor:pointer;flex:none}
+nav.bottom a{position:relative}
+nav.bottom a .num{position:absolute;top:2px;left:calc(50% + 6px);min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--rust);color:#fff;font-size:13px;font-weight:700;line-height:22px;text-align:center}
+.passo-det{border-bottom:1px solid var(--line2)}
+.passo-det:last-child{border-bottom:0}
+.passo-det summary{list-style:none;cursor:pointer;border-bottom:0}
+.passo-det summary::-webkit-details-marker{display:none}
+.passo-det .come{padding:0 16px 16px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.passi li{overflow-wrap:anywhere}
+.passo-det .come p{margin:0 0 8px}
+.passo-det .come .passi{margin:0 0 12px}
+a.passo{text-decoration:none;color:inherit}
+.testo-pec{white-space:pre-wrap;font-size:17px;line-height:1.45;margin:0}
 /* ================= Kenosis 1.0: regole grafiche =================
    4 grandezze di testo (28 / 20 / 17 / 15), angoli 12 e 20, spazi su griglia da 4,
    pochi colori con un solo significato: legno = apri/salva, verde = fatto, rosso = scaduto, ambra = in scadenza. */
@@ -602,8 +645,16 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.0 (prova)';
+const VERSIONE = '1.1 (prova)';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
+const UTENTI_BASE = UTENTI.slice();
+// Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
+function aggiornaPersone() {
+  const extra = (S.persone || []).filter(p => p.tipo === 'persona' && !p.tolta && p.nome && !UTENTI_BASE.includes(p.nome)).map(p => p.nome).sort((a, b) => a.localeCompare(b, 'it'));
+  UTENTI.splice(0, UTENTI.length, ...UTENTI_BASE, ...extra);
+}
+const elencoNomi = l => l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
+const idNome = n => semplifica(n).replace(/[^a-z0-9]/g, '').slice(0, 30);
 const RESPONSABILI = ['Rita', 'Michele', 'Entrambi'];
 const CATEGORIE = ['Pagamenti', 'Servizi della casa', 'Salute ospiti', 'Personale', 'Autorizzazioni e certificati', 'Ospiti', 'Altro'];
 // categorie della versione precedente, ancora valide nei dati già inseriti
@@ -730,6 +781,8 @@ const ICONS = {
   link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
   share: '<path d="M12 3.5v11"/><path d="M8 7.5l4-4 4 4"/><path d="M5.5 12v7a1.5 1.5 0 001.5 1.5h10a1.5 1.5 0 001.5-1.5v-7"/>',
   ricevuta: '<path d="M6.5 3.5h11v17l-2.75-1.8L12 20.5l-2.75-1.8L6.5 20.5z"/><path d="M9.5 8h5M9.5 11.5h5M9.5 15h3"/>',
+  cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95 6 6 0 0 0-11.6 1.2A3.4 3.4 0 0 0 7 18.5z"/>',
+  send: '<path d="M4 12l16-7-6 16-3-7-7-2z"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/>',
   lavatrice: '<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><circle cx="12" cy="13" r="4.2"/><path d="M8 6.8h.01M10.8 6.8h.01"/>'
 };
@@ -843,9 +896,13 @@ function chiaveRic(ric) {
 
 /* ================================================== archivio locale */
 
-const STORES_CONDIVISI = ['voci', 'eventi', 'ospiti', 'documenti', 'farmaci', 'servizi', 'somministrazioni', 'visite', 'parametri', 'lista'];
+// Le raccolte nuove della 1.1 (messaggi, persone, impostazioni comuni) stanno in un archivio a parte,
+// «kenosis-1»: così l'app di sempre, che apre «kenosis» alla versione 3, sullo stesso telefono continua a funzionare.
+const STORES_NUOVI = ['messaggi', 'persone', 'comuni'];
+const STORES_CONDIVISI = ['voci', 'eventi', 'ospiti', 'documenti', 'farmaci', 'servizi', 'somministrazioni', 'visite', 'parametri', 'lista'].concat(STORES_NUOVI);
 const STORES = STORES_CONDIVISI.concat(['kv', 'coda']);
-let idb = null;
+let idb = null, idb2 = null;
+const dbDi = s => STORES_NUOVI.includes(s) ? idb2 : idb;
 const memoria = {};
 STORES.forEach(s => { memoria[s] = new Map(); });
 
@@ -856,7 +913,7 @@ function apriDB() {
       const r = indexedDB.open('kenosis', 3);
       r.onupgradeneeded = () => {
         const d = r.result;
-        STORES.forEach(s => { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' }); });
+        STORES.filter(s => !STORES_NUOVI.includes(s)).forEach(s => { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' }); });
       };
       r.onsuccess = () => {
         idb = r.result;
@@ -868,9 +925,20 @@ function apriDB() {
     } catch (e) { resolve(false); }
   });
 }
+function apriDB2() {
+  return new Promise(resolve => {
+    try {
+      const r = indexedDB.open('kenosis-1', 1);
+      r.onupgradeneeded = () => { STORES_NUOVI.forEach(s => { if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' }); }); };
+      r.onsuccess = () => { idb2 = r.result; idb2.onversionchange = () => { idb2.close(); location.reload(); }; resolve(true); };
+      r.onerror = () => resolve(false);
+      r.onblocked = () => setTimeout(() => resolve(false), 8000);
+    } catch (e) { resolve(false); }
+  });
+}
 function transazione(store, modo, fn) {
   return new Promise((resolve, reject) => {
-    const t = idb.transaction(store, modo);
+    const t = dbDi(store).transaction(store, modo);
     const req = fn(t.objectStore(store));
     let out;
     if (req) req.onsuccess = () => { out = req.result; };
@@ -880,11 +948,11 @@ function transazione(store, modo, fn) {
   });
 }
 const DB = {
-  all(s) { return idb ? transazione(s, 'readonly', os => os.getAll()) : Promise.resolve([...memoria[s].values()]); },
-  get(s, id) { return idb ? transazione(s, 'readonly', os => os.get(id)) : Promise.resolve(memoria[s].get(id)); },
-  put(s, o) { if (!idb) { memoria[s].set(o.id, o); return Promise.resolve(); } return transazione(s, 'readwrite', os => os.put(o)); },
-  del(s, id) { if (!idb) { memoria[s].delete(id); return Promise.resolve(); } return transazione(s, 'readwrite', os => os.delete(id)); },
-  clear(s) { if (!idb) { memoria[s].clear(); return Promise.resolve(); } return transazione(s, 'readwrite', os => os.clear()); }
+  all(s) { return dbDi(s) ? transazione(s, 'readonly', os => os.getAll()) : Promise.resolve([...memoria[s].values()]); },
+  get(s, id) { return dbDi(s) ? transazione(s, 'readonly', os => os.get(id)) : Promise.resolve(memoria[s].get(id)); },
+  put(s, o) { if (!dbDi(s)) { memoria[s].set(o.id, o); return Promise.resolve(); } return transazione(s, 'readwrite', os => os.put(o)); },
+  del(s, id) { if (!dbDi(s)) { memoria[s].delete(id); return Promise.resolve(); } return transazione(s, 'readwrite', os => os.delete(id)); },
+  clear(s) { if (!dbDi(s)) { memoria[s].clear(); return Promise.resolve(); } return transazione(s, 'readwrite', os => os.clear()); }
 };
 
 const S = { kv: {} };
@@ -898,6 +966,7 @@ async function carica() {
   delete CACHE.scorte;
   S.kv = {};
   (await DB.all('kv')).forEach(x => { S.kv[x.id] = x.v; });
+  aggiornaPersone();
   await semina();
 }
 // I servizi di partenza si mettono una volta sola per telefono, senza inviarli.
@@ -928,6 +997,7 @@ async function salva(store, obj, opz = {}) {
   if (store === 'farmaci' || store === 'somministrazioni' || store === 'ospiti') delete CACHE.scorte;
   const i = S[store].findIndex(x => x.id === obj.id);
   if (i >= 0) S[store][i] = obj; else S[store].push(obj);
+  if (store === 'persone') aggiornaPersone();
   if (!opz.remoto) await mettiInCoda(store, obj.id, false);
 }
 async function togli(store, id, opz = {}) {
@@ -1309,16 +1379,18 @@ function sezione(titolo, n, cls = '', destra = '') {
 }
 // Cinque sezioni. «Aggiungi» sta in alto a destra in ogni sezione, con il suo nome.
 const ROTTE_SCADENZE = ['scadenze', 'voce', 'nuova-voce', 'segna', 'avviso-pagamento', 'pagamenti', 'arrivo', 'mail', 'fornitori'];
-const ROTTE_DIARIO = ['fatto', 'diario', 'note', 'nota', 'gia-fatto', 'archivio', 'doc', 'nuovo-doc'];
+const ROTTE_MESSAGGI = ['messaggi', 'fatto', 'diario', 'note', 'nota', 'gia-fatto'];
 function barra(attiva) {
   const r = rotta().parti[0] || 'oggi';
   if (ROTTE_SCADENZE.includes(r)) attiva = 'scadenze';
-  else if (ROTTE_DIARIO.includes(r) && attiva !== 'ospiti' && attiva !== 'casa') attiva = 'diario';
-  attiva = { fatto: 'diario', note: 'diario', aggiungi: '' }[attiva] ?? attiva;
-  const voci = [['oggi', 'Oggi', 'home', '#/oggi'], ['scadenze', 'Scadenze', 'cal', '#/scadenze'], ['diario', 'Diario', 'book', '#/fatto'], ['ospiti', 'Ospiti', 'users', '#/ospiti'], ['casa', 'Casa', 'casa', '#/casa']];
+  else if (ROTTE_MESSAGGI.includes(r) && attiva !== 'ospiti' && attiva !== 'casa') attiva = 'messaggi';
+  attiva = { fatto: 'messaggi', diario: 'messaggi', note: 'messaggi', aggiungi: '' }[attiva] ?? attiva;
+  const n = nonLetti().length;
+  const voci = [['oggi', 'Oggi', 'home', '#/oggi'], ['scadenze', 'Scadenze', 'cal', '#/scadenze'], ['messaggi', 'Messaggi', 'chat', '#/messaggi'], ['ospiti', 'Ospiti', 'users', '#/ospiti'], ['casa', 'Casa', 'casa', '#/casa']];
   return '<nav class="bottom" aria-label="Sezioni principali"><div class="in">' + voci.map(v => {
     const on = v[0] === attiva;
-    return '<a href="' + v[3] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + ic(v[2], 26) + '<span>' + v[1] + '</span></a>';
+    const num = v[0] === 'messaggi' && n ? '<span class="num" aria-label="' + plur(n, 'messaggio nuovo', 'messaggi nuovi') + '">' + (n > 9 ? '9+' : n) + '</span>' : '';
+    return '<a href="' + v[3] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + ic(v[2], 26) + num + '<span>' + v[1] + '</span></a>';
   }).join('') + '</div></nav>';
 }
 const suIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1838,7 +1910,10 @@ function vOggi(q) {
   const { adesso, dopo } = coseDiOggi();
   const chiarire = dosiDaChiarire();
   const consegne = consegneDaLeggere();
-  const listaAdesso = consegne.map(cardConsegna)
+  const nl = nonLetti();
+  const rigaMsg = nl.length ? [cosaOggi({ icona: 'chat', titolo: nl.length === 1 ? nl[0].da + ' ti ha scritto' : plur(nl.length, 'messaggio nuovo', 'messaggi nuovi'),
+    meta: nl[nl.length - 1].testo.length > 80 ? nl[nl.length - 1].testo.slice(0, 78) + '…' : nl[nl.length - 1].testo, href: '#/messaggi', azione: { href: '#/messaggi', testo: 'Apri', tipo: 'p' } })] : [];
+  const listaAdesso = rigaMsg.concat(consegne.map(cardConsegna))
     .concat(chiarire.map(s => cosaOggi({ icona: 'pill', titolo: 'Medicine di ' + fmtGiorno(s.data).toLowerCase() + ' alle ' + fmtOra(s.ora), stato: plur(s.mancano, 'senza esito', 'senza esito'), statoCls: 'rust',
       meta: nomiMancanti(s) + ' · chiedi al collega', href: giroHref(s), azione: { href: giroHref(s), testo: 'Apri', tipo: 'p' }, cls: 'rust' })))
     .concat(adesso.map(cosaOggi));
@@ -2194,6 +2269,35 @@ azioni['elimina-voce-lista'] = async el => {
   const v = voce(el.dataset.id);
   if (v) await eliminaConAnnulla([['voci', v]], 'Eliminata: ' + v.nome, () => render());
 };
+
+// La dimostrazione: due arrivi finti, che restano su questo telefono (non partono verso gli altri).
+const ID_PROVA = ['fa' + 'e5'.repeat(15), 'fa' + 'e6'.repeat(15)];
+azioni['prova-arrivi'] = async () => {
+  await setKV('provaIds', ID_PROVA);
+  for (const id of ID_PROVA) if (voce(id)) await togli('voci', id);
+  const t = oggi();
+  await applicaArrivo({ v: 1, tipo: 'fattura', attendibile: true, fonte: 'email', pag: 'Lavanderia', fornitore: 'Cooperativa Sociale Libera', mittente: 'Coop. Sociale Libera <coopsocialelibera@gmail.com>',
+    oggetto: 'Fattura n. 47/2026 — servizio lavanderia', numero: '47/2026', data: piuGiorni(t, -1), scadenza: piuGiorni(t, 20), stimata: false, importo: 186.4,
+    descrizione: 'Lavaggio e stiratura biancheria — novembre (esempio)', ricevuto: adesso() }, ID_PROVA[0]);
+  await applicaArrivo({ v: 1, tipo: 'pec', fonte: 'pec', casella: 'effata@legalmail.it', categoria: 'sollecito', mittente: 'Ufficio Tributi <tributi@pec.comune-esempio.it>',
+    fornitore: 'Ufficio Tributi', oggetto: 'Sollecito di pagamento TARI 2026 — seconda rata', importo: 312, scadenza: piuGiorni(t, 15),
+    sintesi: 'Gentile contribuente,\nnon risulta pervenuto il pagamento della seconda rata TARI 2026, di € 312,00.\nSi invita a provvedere entro 15 giorni, per evitare l\'avvio della riscossione coattiva.\n\n(Questa è una PEC di esempio.)',
+    allegati: ['Sollecito_TARI_2026.pdf'], ricevuto: adesso() }, ID_PROVA[1]);
+  dopoModifica();
+  render();
+  if ('Notification' in window && Notification.permission === 'granted') mostraNotifica('Kenosis · Dalla posta', 'Fattura della lavanderia: 186,40 €\nPEC per la cooperativa: sollecito TARI');
+  avvisa('Ecco come arrivano: sono qui sotto, in Oggi e in Lavanderia');
+};
+azioni['prova-togli'] = async () => {
+  for (const id of S.kv.provaIds || []) {
+    for (const e of S.eventi.filter(x => x.voceId === id)) await togli('eventi', e.id);
+    if (voce(id)) await togli('voci', id);
+  }
+  dopoModifica();
+  render();
+  avvisa('Esempi tolti');
+};
+
 // Tutto quello che arriva dalla posta della cooperativa, in una pagina.
 function vMail() {
   if (collegato() && confArrivi() && !ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
@@ -2205,8 +2309,12 @@ function vMail() {
   h += sezione('Messe tra le scadenze, da sola', nuove.length || null) + (nuove.length ? nuove.map(v => rigaVoce(v)).join('') : '<p class="vuoto-lista">Niente negli ultimi 14 giorni.</p>');
   h += '<div class="group" style="margin-top:24px"><a class="gi" href="#/fornitori">' + ic('doc', 24) + '<span class="row-main"><span class="row-title">Chi ci manda le fatture</span></span>' + ic('chev', 20) + '</a>' +
     '<a class="gi" href="#/impostazioni">' + ic('gear', 24) + '<span class="row-main"><span class="row-title">Lettura della posta</span><span class="row-meta">' + esc(statoScript()) + '</span></span>' + ic('chev', 20) + '</a></div>';
-  h += '<div class="box" style="margin-top:16px"><h3>Come funziona</h3><ol class="passi"><li>Le bollette e le fatture arrivano come sempre nella posta della cooperativa, anche quelle di Tieni il Conto. Nella posta non si cancella e non si sposta niente.</li>' +
-    '<li>Le fatture elettroniche sono sicure: entrano da sole tra le Scadenze.</li><li>Gli avvisi scritti nel testo dell\'email li controllate qui, con «Aggiungi» o «Non serve».</li></ol></div>';
+  const prova = (S.kv.provaIds || []).some(id => voce(id));
+  h += '<div class="box" style="margin-top:16px"><h3>Vuoi vedere come arrivano?</h3><p class="hint" style="margin:0 0 8px">Creo due arrivi finti, solo su questo telefono: una fattura della lavanderia e una PEC con un sollecito. Gli altri non li vedono.</p>' +
+    (prova ? '<button class="btn btn-sm" data-action="prova-togli">Togli gli esempi</button>' : '<button class="btn btn-sm btn-primary" data-action="prova-arrivi">' + ic('mail', 20) + ' Fammi vedere</button>') + '</div>';
+  h += '<div class="box" style="margin-top:16px"><h3>Come funziona</h3><ol class="passi"><li><span>Le bollette e le fatture arrivano come sempre nella posta della cooperativa, anche quelle di Tieni il Conto. Nella posta non si cancella e non si sposta niente.</span></li>' +
+    '<li><span>Le fatture elettroniche sono sicure: entrano da sole tra le Scadenze. Anche quelle della lavanderia (coopsocialelibera@gmail.com), che finiscono pure in Casa → Lavanderia.</span></li>' +
+    '<li><span>Le PEC inoltrate alla posta della cooperativa si leggono qui: l\'app riconosce i solleciti e li mette in rosso in Oggi.</span></li><li><span>Gli avvisi scritti nel testo dell\'email li controllate qui, con «Aggiungi» o «Non serve».</span></li></ol></div>';
   return h + '</main>' + barra('scadenze');
 }
 function calendario(eventi) {
@@ -4605,6 +4713,7 @@ function vStorico(q) {
   const troppi = items.length > 1500;
   items = items.slice(0, 1500);
   let h = testata(o ? 'Diario di ' + o.nome : sv ? 'Fatto: ' + sv.nome : 'Diario', { sub: 'Cosa è stato fatto e scritto, giorno per giorno', indietro: !!(o || sv), aggiungi: sv ? null : '#/nota' + (filtroOspite ? '?ospite=' + filtroOspite : '') }) + '<main class="pad">';
+  if (!o && !sv) h += segmMessaggi('diario');
   h += ricercaBox('Cerca: lenzuola, luce, un nome…');
   if (!sv) h += '<div class="seg">' + FILTRI_FATTO.map(([k, l]) => '<a class="' + (k === f ? 'on' : '') + '" href="' + base + (k ? 'f=' + k : '') + '">' + l + '</a>').join('') + '</div>';
   let giorno = '', n = 0;
@@ -4715,8 +4824,8 @@ function vDoc(id) {
       : '<a class="btn btn-primary" href="' + u + '" target="_blank" rel="noopener" download="' + esc(d.nome) + '.pdf">' + ic('doc', 21) + ' Apri il documento</a>';
   } else if (d.fileGrande) {
     anteprima = banner('amber', 'Il file è troppo grande per passare dallo spazio condiviso: si trova solo sul dispositivo di ' + esc(d.da || 'chi l\'ha caricato') + '.');
-  } else if (d.fileSu && collegato()) {
-    anteprima = '<p class="empty" data-scarica="' + d.id + '">Scarico il file…</p>';
+  } else if ((d.drive && driveConf()) || (d.fileSu && collegato())) {
+    anteprima = '<p class="empty" data-scarica="' + d.id + '">Scarico il file' + (d.drive ? ' dal Drive' : '') + '…</p>';
     scaricaFile(d.id);
   } else if (d.haFile) {
     anteprima = banner('amber', 'Il file non è ancora arrivato: ' + esc(d.da || 'chi l\'ha caricato') + ' deve aprire l\'app con la rete attiva.');
@@ -4726,7 +4835,8 @@ function vDoc(id) {
     '<div class="kv"><span class="k">Ospite</span><span class="v">' + (o ? '<a href="#/ospite/' + o.id + '">' + esc(o.nome) + '</a>' : (d.daSmistare ? 'da smistare' : '—')) + '</span></div>' +
     (v ? '<div class="kv"><span class="k">Collegato a</span><span class="v"><a href="#/voce/' + v.id + '">' + esc(v.nome) + '</a></span></div>' : '') +
     (vis ? '<div class="kv"><span class="k">Visita</span><span class="v"><a href="#/visita/' + vis.id + '">' + esc((vis.tipo || 'Visita') + ' · ' + fmt(vis.data)) + '</a></span></div>' : '') +
-    '<div class="kv"><span class="k">Caricato</span><span class="v">' + esc(fmt(giornoDi(d.creato)) + (d.da ? ' da ' + d.da : '')) + '</span></div></div>' +
+    '<div class="kv"><span class="k">Caricato</span><span class="v">' + esc(fmt(giornoDi(d.creato)) + (d.da ? ' da ' + d.da : '')) + '</span></div>' +
+    (d.drive ? '<div class="kv"><span class="k">Archivio</span><span class="v"><a href="' + esc(d.drive.url) + '" target="_blank" rel="noopener">Sul Drive ' + ic('check', 16, 2.6) + '</a></span></div>' : '') + '</div>' +
     '<form class="box" data-form="doc-modifica" data-id="' + d.id + '" novalidate style="margin-top:8px"><h3>Sistema il documento</h3>' +
     campo('nome', 'Nome', testo('nome', 'nome', d.nome, 'maxlength="80"')) +
     '<div class="field"><label for="f-tipo">Tipo</label>' + selezione('tipo', TIPI_DOC, d.tipo) + '</div>' +
@@ -4800,10 +4910,16 @@ function statoNotifiche() {
 function vImpostazioni() {
   const pinOk = !!(window.crypto && crypto.subtle);
   let h = testata('Impostazioni', { indietro: true }) + '<main class="pad">';
-  h += '<div class="box"><h3>Chi usa questo telefono</h3><p class="hint" style="margin:0 0 10px">Serve a segnare chi ha fatto cosa.</p>' + chipsRadio('utente-set', UTENTI, utente()) + '</div>';
+  const prot = protezioneDi(utente());
+  h += '<div class="box conto">' + avatar(utente()) + '<div class="row-main"><span class="row-title">' + esc(utente()) + '</span><span class="row-meta">' +
+    (prot === 'faceid' ? 'Entri con ' + esc(nomeSblocco()) : prot === 'pin' ? 'Entri con il PIN' : 'Senza protezione') + '</span></div></div>' +
+    '<div class="two" style="margin:8px 0 0">' + (prot ? '<button class="btn btn-sm" data-action="acc-cambia">Cambia persona</button>' : '<button class="btn btn-sm btn-primary" data-action="proteggi-ora">' + ic('lock', 20) + ' Proteggi</button>') +
+    '<button class="btn btn-sm" data-action="esci">Esci</button></div>';
+  const lc = statoCollegamenti();
+  const okc = lc.filter(x => x.ok).length;
+  h += '<a class="box" href="#/collegamenti" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;margin-top:16px"><span class="dicon ' + (okc < lc.length - 1 ? 'amber' : '') + '">' + ic('link', 24) + '</span>' +
+    '<span class="row-main"><span class="row-title">Collegamenti</span><span class="row-meta">Telefoni, avvisi, posta, PEC, Drive: ' + okc + ' su ' + lc.length + ' a posto</span></span>' + ic('chev', 20) + '</a>';
   h += '<div class="box"><h3>Lettura</h3><div class="chips"><label><input type="checkbox" name="grande-set"' + (S.kv.grande ? ' checked' : '') + '><span>Testo più grande</span></label></div></div>';
-  h += '<a class="box" href="#/collega" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit"><span class="dicon ' + (collegato() ? '' : 'rust') + '">' + ic('link', 24) + '</span>' +
-    '<span class="row-main"><span class="row-title">Collega i telefoni</span><span class="row-meta" data-stato-sync>' + esc(testoStatoSync()) + '</span></span>' + ic('chev', 20) + '</a>';
   h += boxArrivi();
   h += '<div class="box"><h3>Notifiche</h3><p class="hint" style="margin:0 0 10px">Su questo dispositivo: <b>' + esc(statoNotifiche()) + '</b>. ' +
     (collegato() ? 'Arrivano agli orari della terapia, la mattina e la sera prima dei rifiuti.' : 'Senza sincronizzazione il riepilogo arriva quando decide il telefono; collegando il dispositivo arriva all\'orario giusto.') + '</p>' +
@@ -4811,14 +4927,6 @@ function vImpostazioni() {
     '<div class="two"><button class="btn btn-sm" data-action="attiva-notifiche">Attiva</button><button class="btn btn-sm" data-action="prova-notifica">Prova</button></div>' +
     '<a class="btn btn-sm" style="margin-top:8px" href="#/avvisi">' + ic('info', 20) + ' Non arrivano? Controlla qui</a></div>';
   let altre = '';
-  altre += '<div class="box"><h3>PIN dell\'app</h3>';
-  if (!pinOk) altre += '<p class="hint" style="margin:0">Il PIN funziona solo quando l\'app è aperta dal suo indirizzo sicuro (https).</p>';
-  else if (S.kv.pin) altre += '<p class="hint" style="margin:0 0 10px">Il PIN è attivo: l\'app lo chiede all\'apertura e dopo 5 minuti in background.</p><button class="btn btn-sm" data-action="togli-pin">Togli il PIN</button>';
-  else altre += '<p class="hint" style="margin:0 0 6px">Impedisce a chi prende il telefono di aprire l\'app. La protezione principale resta il blocco schermo del telefono.</p>' +
-    '<form data-form="imposta-pin" novalidate>' + campo('nuovopin', 'Nuovo PIN (da 4 a 8 cifre)', '<input type="password" id="f-nuovopin" name="pin" inputmode="numeric" autocomplete="off">') +
-    campo('nuovopin2', 'Ripeti il PIN', '<input type="password" id="f-nuovopin2" name="pin2" inputmode="numeric" autocomplete="off">', 'Scrivilo anche su un foglio da tenere in cooperativa: se si dimentica non si recupera.') +
-    '<div class="actions" style="margin-top:10px"><button class="btn btn-sm btn-primary" type="submit">Attiva il PIN</button></div></form>';
-  altre += '</div>';
   altre += '<div class="box"><h3>Copia di sicurezza</h3><p class="hint" style="margin:0 0 10px">Ultima copia: <b>' + esc(S.kv.ultimoBackup ? fmtLungo(S.kv.ultimoBackup) : 'mai') + '</b>. Salvala sul PC della comunità o in una cartella sicura: contiene dati sanitari, non mandarla in chat.</p>' +
     '<div class="actions" style="margin-top:0"><button class="btn btn-sm btn-primary" data-action="esporta">Salva una copia</button>' +
     '<label class="btn btn-sm" style="position:relative;overflow:hidden">Ripristina da una copia<input type="file" name="importa" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div></div>';
@@ -5014,6 +5122,232 @@ async function importaCopia(file) {
   avvisa('Copia ripristinata');
   vai('#/oggi', true);
 }
+
+/* ================================================ accesso: chi sei, e Face ID */
+
+const ACC = { passo: '', chi: '', errore: '', inCorso: false };
+const accesso = () => S.kv.accesso || {};
+const accessoFatto = () => !!accesso().chi && accesso().chi === utente();
+const protezioneDi = nome => (accesso().chiavi || {})[nome] ? 'faceid' : (accesso().pin || {})[nome] ? 'pin' : '';
+const protetto = () => accessoFatto() && !!protezioneDi(accesso().chi);
+const nomeSblocco = () => suIPhone() ? 'Face ID' : /android/i.test(navigator.userAgent) ? 'l\'impronta' : 'il blocco del telefono';
+const nomeSbloccoLungo = () => suIPhone() ? 'Face ID (o il codice dell\'iPhone)' : /android/i.test(navigator.userAgent) ? 'l\'impronta (o il PIN del telefono)' : 'il blocco del telefono (impronta, volto o PIN)';
+const b64u = bytes => inB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// Face ID / impronta: il telefono conferma che sei tu. Niente password da ricordare.
+const FACEID = {
+  async disponibile() {
+    try { return !!(window.PublicKeyCredential && window.isSecureContext && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; }
+  },
+  async crea(nome) {
+    const c = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: 'Kenosis', id: location.hostname },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: nome + ' · Kenosis', displayName: nome },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+      timeout: 90000, attestation: 'none'
+    } });
+    return b64u(new Uint8Array(c.rawId));
+  },
+  async verifica(id) {
+    await navigator.credentials.get({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, userVerification: 'required', timeout: 90000,
+      allowCredentials: [{ type: 'public-key', id: daB64url(id), transports: ['internal', 'hybrid'] }]
+    } });
+    return true;
+  }
+};
+
+async function entra(nome) {
+  await setKV('accesso', Object.assign({}, accesso(), { chi: nome, quando: adesso() }));
+  if (utente() !== nome) await setKV('utente', nome);
+  bloccato = false;
+  Object.assign(ACC, { passo: '', chi: '', errore: '', inCorso: false });
+  vai('#/oggi', true);
+  if (collegato()) { sincronizza(); aggiornaDispositivo().catch(() => {}); }
+}
+async function salvaProtezione(nome, tipo, valore) {
+  const a = Object.assign({}, accesso());
+  a.chiavi = Object.assign({}, a.chiavi); a.pin = Object.assign({}, a.pin);
+  delete a.chiavi[nome]; delete a.pin[nome];
+  if (tipo === 'faceid') a.chiavi[nome] = valore;
+  if (tipo === 'pin') a.pin[nome] = valore;
+  await setKV('accesso', a);
+}
+
+function avatar(nome, grande) {
+  return '<span class="avatar' + (grande ? ' grande' : '') + '" aria-hidden="true">' + esc(String(nome || '?').charAt(0).toUpperCase()) + '</span>';
+}
+function testaAccesso(titolo, sotto) {
+  return '<header class="acc-testa">' + effieSvg(64) + '<h1>' + esc(titolo) + '</h1>' + (sotto ? '<p>' + sotto + '</p>' : '') + '</header>';
+}
+function vAccedi() {
+  const p = ACC.passo || 'chi';
+  const err = ACC.errore ? '<p class="err" role="alert">' + esc(ACC.errore) + '</p>' : '';
+  if (p === 'verifica') return vSblocca(ACC.chi, true);
+  if (p === 'nuovo') {
+    return '<main class="accesso">' + testaAccesso('Nuovo account', 'Chi userà Kenosis su questo telefono?') +
+      '<form data-form="acc-nuovo" novalidate>' + campo('nome', 'Come ti chiami?', testo('nome', 'nome', '', 'maxlength="30" autocomplete="given-name" autocapitalize="words"')) +
+      '<span class="hint">Il nome compare a tutti: in «chi l\'ha fatto», nei messaggi, nelle cose da fare.</span>' +
+      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">Aggiungi</button><button class="btn" type="button" data-action="acc-passo" data-p="chi">Indietro</button></div></form></main>';
+  }
+  if (p === 'collega') {
+    return '<main class="accesso">' + testaAccesso('Ciao, ' + ACC.chi, 'Colleghiamo questo telefono agli altri: così vedi le stesse cose di ' + esc(elencoNomi(UTENTI.filter(n => n !== ACC.chi))) + '.') +
+      '<form data-form="acc-collega" novalidate>' + campo('codice', 'Il codice della comunità', '<input type="text" id="f-codice" name="codice" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="es. ulivo-mare-pane-sole-47">',
+        'Lo trovi su un telefono già collegato: Impostazioni → Collegamenti → «Mostra il codice».') + err +
+      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">' + ic('link', 22) + ' Collega</button>' +
+      '<button class="btn" type="button" data-action="acc-passo" data-p="proteggi">Non ce l\'ho adesso: lo faccio dopo</button></div></form></main>';
+  }
+  if (p === 'proteggi') {
+    const fid = ACC.fid;
+    if (fid === undefined) { FACEID.disponibile().then(x => { ACC.fid = x; if (!accessoFatto()) render(); }); return '<main class="accesso">' + testaAccesso('Un momento…') + '</main>'; }
+    if (fid) {
+      return '<main class="accesso">' + testaAccesso('Proteggi Kenosis', 'Per aprire l\'app userai <b>' + esc(nomeSbloccoLungo()) + '</b>, come per sbloccare il telefono. Niente password da ricordare.') +
+        err + '<div class="actions"><button class="btn btn-primary btn-grande" data-action="acc-crea">' + ic('lock', 22) + ' Usa ' + esc(nomeSblocco()) + '</button></div>' +
+        '<p class="hint" style="text-align:center">Il telefono potrebbe chiederti di salvare una «passkey»: tocca <b>Continua</b>. È solo il modo per usare ' + esc(nomeSblocco()) + ' qui.</p>' +
+        (ACC.puoiPin ? '<button class="btn" data-action="acc-usa-pin">Usa un PIN</button>' : '') +
+        '<button class="link-btn" data-action="acc-senza">Più tardi</button></main>';
+    }
+    return '<main class="accesso">' + testaAccesso('Proteggi Kenosis', 'Questo telefono non permette di usare il volto o l\'impronta qui: scegli un PIN di 4 cifre.') +
+      '<form data-form="acc-pin-nuovo" novalidate>' + campo('pin', 'PIN', '<input type="password" id="f-pin" name="pin" inputmode="numeric" autocomplete="off" maxlength="8">') +
+      campo('pin2', 'Ripeti il PIN', '<input type="password" id="f-pin2" name="pin2" inputmode="numeric" autocomplete="off" maxlength="8">') + err +
+      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">Salva il PIN</button></div></form><button class="link-btn" data-action="acc-senza">Più tardi</button></main>';
+  }
+  // chi sei?
+  const persone = UTENTI.map(n => '<button class="persona" data-action="acc-chi" data-nome="' + esc(n) + '">' + avatar(n) + '<b>' + esc(n) + '</b>' + (protezioneDi(n) ? ic('lock', 20) : '') + '</button>').join('');
+  const vuoto = !STORES_CONDIVISI.some(st => (S[st] || []).some(x => x.agg !== ANTICO && st !== 'servizi'));
+  return '<main class="accesso">' + testaAccesso('Kenosis', 'Chi sei?') + '<div class="persone">' + persone + '</div>' +
+    '<button class="btn" data-action="acc-passo" data-p="nuovo">' + ic('plus', 22) + ' Aggiungi account</button>' +
+    (vuoto && !collegato() ? '<button class="link-btn" data-action="acc-esempio">Solo per provare: entra con dati di esempio</button>' : '') + '</main>';
+}
+function vSblocca(nome, scelta) {
+  nome = nome || accesso().chi;
+  const tipo = protezioneDi(nome);
+  const err = ACC.errore ? '<p class="err" role="alert">' + esc(ACC.errore) + '</p>' : '';
+  let h = '<main class="accesso"><header class="acc-testa">' + avatar(nome, true) + '<h1>Ciao, ' + esc(nome) + '</h1></header>';
+  if (tipo === 'pin') {
+    h += '<form data-form="acc-pin" data-nome="' + esc(nome) + '" novalidate>' + campo('pin', 'Il tuo PIN', '<input type="password" id="f-pin" name="pin" inputmode="numeric" autocomplete="off" maxlength="8" autofocus>') + err +
+      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">Entra</button></div></form>';
+  } else {
+    h += err + '<div class="actions"><button class="btn btn-primary btn-grande" data-action="acc-sblocca" data-nome="' + esc(nome) + '">' + ic('lock', 22) + ' Entra con ' + esc(nomeSblocco()) + '</button></div>';
+  }
+  h += '<button class="link-btn" data-action="acc-cambia">' + (scelta ? 'Indietro' : 'Non sei ' + esc(nome) + '? Cambia persona') + '</button>';
+  h += '<details class="aiuto"><summary>Non riesco a entrare</summary><p class="hint">Se ' + esc(nomeSblocco()) + ' non funziona più (telefono cambiato, impostazioni cancellate), si può rifare: ' +
+    'i dati non si perdono. Serve però il codice della comunità, che si chiede a Vincenzo.</p><button class="btn btn-sm" data-action="acc-rifai" data-nome="' + esc(nome) + '">Rifai l\'accesso su questo telefono</button></details>';
+  return h + '</main>';
+}
+azioni['acc-passo'] = el => { ACC.passo = el.dataset.p; ACC.errore = ''; render(); };
+azioni['acc-chi'] = el => {
+  const n = el.dataset.nome;
+  Object.assign(ACC, { chi: n, errore: '' });
+  ACC.passo = protezioneDi(n) ? 'verifica' : !collegato() ? 'collega' : 'proteggi';
+  render();
+};
+azioni['acc-cambia'] = async () => {
+  Object.assign(ACC, { passo: 'chi', chi: '', errore: '' });
+  if (accesso().chi) await setKV('accesso', Object.assign({}, accesso(), { chi: null }));
+  bloccato = false;
+  render();
+};
+azioni['acc-esempio'] = async () => {
+  await setKV('utente', 'Vincenzo');
+  await caricaEsempio();
+  await entra('Vincenzo');
+};
+azioni['acc-senza'] = () => entra(ACC.chi);
+azioni['acc-usa-pin'] = () => { ACC.fid = false; ACC.errore = ''; render(); };
+azioni['acc-crea'] = async el => {
+  el.disabled = true;
+  try {
+    const id = await FACEID.crea(ACC.chi);
+    await salvaProtezione(ACC.chi, 'faceid', id);
+    await entra(ACC.chi);
+    avvisa('Fatto: da ora entri con ' + nomeSblocco());
+  } catch (e) {
+    ACC.errore = e && e.name === 'NotAllowedError' ? 'Non è andata: hai annullato, o è passato troppo tempo. Riprova, oppure usa un PIN.' : 'Non riesco a usare ' + nomeSblocco() + ' qui (' + (e && e.name || 'errore') + '): usa un PIN.';
+    ACC.puoiPin = true;
+    render();
+  }
+};
+azioni['acc-sblocca'] = async el => {
+  const nome = el.dataset.nome;
+  const id = (accesso().chiavi || {})[nome];
+  if (!id) return;
+  el.disabled = true;
+  try {
+    await FACEID.verifica(id);
+    await entra(nome);
+  } catch (e) {
+    ACC.errore = e && e.name === 'NotAllowedError' ? 'Non sono riuscito a riconoscerti: riprova.' : 'Qualcosa non va con ' + nomeSblocco() + '. Riprova, oppure apri «Non riesco a entrare».';
+    render();
+  }
+};
+azioni['acc-rifai'] = async el => {
+  const nome = el.dataset.nome;
+  if (collegato()) {
+    const r = await chiedi({ titolo: 'Il codice della comunità', icona: 'lock', testo: '<p>Per rifare l\'accesso di ' + esc(nome) + ' scrivi il codice della comunità.</p>',
+      campo: { etichetta: 'Codice', obbligatorio: true, errore: 'Scrivi il codice.' }, scelte: [{ valore: true, testo: 'Continua', tipo: 'primary' }] });
+    if (!r) return;
+    if (normCodice(r.nota) !== normCodice(S.kv.syncCodice || '')) { avvisa('Codice sbagliato'); return; }
+  }
+  await salvaProtezione(nome, '', null);
+  Object.assign(ACC, { chi: nome, passo: 'proteggi', errore: '' });
+  if (accesso().chi) await setKV('accesso', Object.assign({}, accesso(), { chi: null }));
+  bloccato = false;
+  render();
+};
+moduli['acc-nuovo'] = async form => {
+  const nome = String(new FormData(form).get('nome') || '').trim().replace(/\s+/g, ' ');
+  if (nome.length < 2) { errore('err-nome', 'Scrivi il nome.'); return; }
+  if (UTENTI.some(n => semplifica(n) === semplifica(nome))) { errore('err-nome', 'C\'è già qualcuno con questo nome.'); return; }
+  await salva('persone', { id: 'pers' + uid(), tipo: 'persona', nome: nome.charAt(0).toUpperCase() + nome.slice(1), creato: adesso() });
+  Object.assign(ACC, { chi: UTENTI.find(n => semplifica(n) === semplifica(nome)), errore: '' });
+  ACC.passo = !collegato() ? 'collega' : 'proteggi';
+  render();
+};
+moduli['acc-collega'] = async form => {
+  const grezzo = String(new FormData(form).get('codice') || '').trim();
+  const codice = normCodice(grezzo);
+  if (codice.replace(/-/g, '').length < 6) { errore('err-codice', 'Scrivi il codice della comunità.'); return; }
+  const b = form.querySelector('button[type=submit]');
+  b.disabled = true; b.textContent = 'Collego…';
+  const r = await collegaDispositivo(urlServizio(), codice, false, grezzo).catch(() => ({ errore: 'Qualcosa non è andato: riprova.' }));
+  if (!r || !r.ok) { ACC.errore = (r && r.errore) || 'Non collegato.'; render(); return; }
+  avvisa('Telefono collegato');
+  await sincronizza().catch(() => {});
+  ACC.errore = '';
+  ACC.passo = protezioneDi(ACC.chi) ? 'verifica' : 'proteggi';
+  render();
+};
+moduli['acc-pin-nuovo'] = async form => {
+  const fd = new FormData(form);
+  const pin = String(fd.get('pin') || '');
+  if (!/^\d{4,8}$/.test(pin)) { errore('err-pin', 'Da 4 a 8 cifre.'); return; }
+  if (pin !== String(fd.get('pin2') || '')) { errore('err-pin2', 'I due PIN non sono uguali.'); return; }
+  const sale = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16)));
+  await salvaProtezione(ACC.chi, 'pin', { sale, hash: await hashPin(pin, sale) });
+  await entra(ACC.chi);
+};
+let tentativiAcc = 0;
+moduli['acc-pin'] = async form => {
+  const nome = form.dataset.nome;
+  const p = (accesso().pin || {})[nome];
+  const pin = String(new FormData(form).get('pin') || '');
+  if (p && (await hashPin(pin, p.sale)) === p.hash) { tentativiAcc = 0; await entra(nome); return; }
+  tentativiAcc++;
+  errore('err-pin', tentativiAcc >= 5 ? 'PIN sbagliato più volte: aspetta qualche secondo.' : 'PIN sbagliato.');
+  form.querySelector('input').value = '';
+  if (tentativiAcc >= 5) { form.querySelector('button').disabled = true; setTimeout(() => { tentativiAcc = 0; render(); }, 30000); }
+};
+azioni.esci = async () => {
+  if (!(await conferma('Esci da Kenosis?', 'Per rientrare sceglierai il tuo nome e userai ' + nomeSblocco() + '.', 'Esci'))) return;
+  await setKV('accesso', Object.assign({}, accesso(), { chi: null }));
+  Object.assign(ACC, { passo: 'chi', chi: '', errore: '' });
+  render();
+};
+azioni['proteggi-ora'] = () => { Object.assign(ACC, { chi: utente(), passo: 'proteggi', errore: '' }); setKV('accesso', Object.assign({}, accesso(), { chi: null })).then(render); };
+
 /* ========================================================== PIN */
 
 async function hashPin(pin, sale) {
@@ -5025,7 +5359,7 @@ let nascostoDa = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { nascostoDa = Date.now(); return; }
   // Non si ridisegna al ritorno: chi torna dalla fotocamera perderebbe la foto appena scelta.
-  if (S.kv.pin && nascostoDa && Date.now() - nascostoDa > 5 * 60 * 1000) { bloccato = true; chiudiFinestre(); render(); }
+  if (protetto() && nascostoDa && Date.now() - nascostoDa > 10 * 60 * 1000) { bloccato = true; ACC.errore = ''; chiudiFinestre(); render(); }
 });
 
 /* ========================================================== avvisi */
@@ -5058,16 +5392,302 @@ function dopoModifica() {
   }, 600);
 }
 
+
+/* ================================================ Messaggi: la chat tra colleghi */
+
+const messaggiChat = () => S.messaggi.filter(m => m.tipo === 'msg' && !m.tolto && m.testo).sort((a, b) => (a.quando || '').localeCompare(b.quando || ''));
+const lettoDa = nome => ((S.messaggi.find(m => m.tipo === 'letto' && m.nome === nome) || {}).fino) || '';
+function nonLetti() {
+  const io = utente(), f = lettoDa(io);
+  return messaggiChat().filter(m => m.da !== io && m.quando > f);
+}
+const oraLoc = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+let segnandoLetti = false;
+async function segnaLetti() {
+  if (segnandoLetti || document.hidden) return;
+  const l = messaggiChat();
+  if (!l.length) return;
+  const ultimo = l[l.length - 1].quando;
+  if (lettoDa(utente()) >= ultimo) return;
+  segnandoLetti = true;
+  try { await salva('messaggi', { id: 'letto' + idNome(utente()), tipo: 'letto', nome: utente(), fino: ultimo }); } finally { segnandoLetti = false; }
+  if ((rotta().parti[0] || '') === 'messaggi') { const b = document.querySelector('nav.bottom .num'); if (b) b.remove(); }
+}
+function segmMessaggi(on) {
+  const n = nonLetti().length;
+  return '<nav class="segm" aria-label="Messaggi e diario"><a href="#/messaggi"' + (on === 'chat' ? ' class="on" aria-current="page"' : '') + '>Messaggi' + (n && on !== 'chat' ? ' (' + n + ')' : '') + '</a>' +
+    '<a href="#/fatto"' + (on === 'diario' ? ' class="on" aria-current="page"' : '') + '>Diario</a></nav>';
+}
+function vMessaggi() {
+  const io = utente();
+  const l = messaggiChat();
+  const altri = UTENTI.filter(n => n !== io);
+  let h = testata('Messaggi', { sub: 'Tra ' + elencoNomi(UTENTI) }) + '<div class="pad-x">' + segmMessaggi('chat') + '</div><main class="chat" id="chat">';
+  if (!collegato()) h += banner('amber', 'Questo telefono non è collegato agli altri: i messaggi restano qui. <a href="#/collega">Collegalo</a>.', 'info');
+  if (!l.length) h += '<p class="vuoto-lista">Ancora nessun messaggio. Scrivi qui sotto: lo leggono ' + esc(elencoNomi(altri)) + '.</p>';
+  let giorno = '', prima = '';
+  for (const m of l) {
+    const g = giornoDi(m.quando);
+    if (g !== giorno) { h += '<div class="chat-giorno">' + esc(fmtGiorno(g)) + '</div>'; giorno = g; prima = ''; }
+    const mio = m.da === io;
+    h += '<div class="msg' + (mio ? ' mio' : '') + '">' + (!mio && m.da !== prima ? '<span class="chi">' + esc(m.da) + '</span>' : '') +
+      '<div class="fum">' + esc(m.testo) + '</div><span class="ora">' + esc(oraLoc(m.quando)) + '</span></div>';
+    prima = m.da;
+  }
+  const ultimoMio = l.slice().reverse().find(m => m.da === io);
+  if (ultimoMio) {
+    const chi = altri.filter(n => lettoDa(n) >= ultimoMio.quando);
+    if (chi.length) h += '<div class="letto">' + ic('check', 18, 2.6) + ' Letto da ' + esc(elencoNomi(chi)) + '</div>';
+  }
+  h += '</main><form class="scrivi" data-form="messaggio" novalidate><textarea name="testo" rows="1" maxlength="2000" placeholder="Scrivi un messaggio" aria-label="Scrivi un messaggio"></textarea>' +
+    '<button type="submit" aria-label="Invia">' + ic('send', 22, 2.2) + '<span>Invia</span></button></form>';
+  return h + barra('messaggi');
+}
+moduli.messaggio = async form => {
+  const t = String(new FormData(form).get('testo') || '').trim();
+  if (!t) return;
+  const m = { id: uid(), tipo: 'msg', da: utente(), testo: t.slice(0, 2000), quando: new Date().toISOString(), creato: adesso() };
+  await salva('messaggi', m);
+  await salva('messaggi', { id: 'letto' + idNome(utente()), tipo: 'letto', nome: utente(), fino: m.quando });
+  formSporco = false;
+  render();
+  suonaCampanello();
+};
+// Il messaggio parte, poi il servizio fa suonare gli altri telefoni.
+async function suonaCampanello() {
+  if (!collegato()) return;
+  try {
+    await new Promise(ok => setTimeout(ok, 300));
+    await sincronizza();
+    if (SY.inCoda) await sincronizza();
+    await api('POST', '/api/campanello', { dispositivo: conn().dispositivo }, { attesa: 10000 });
+  } catch (e) { /* servizio non ancora aggiornato: il messaggio arriva lo stesso, senza suono */ }
+}
+function dopoChat() {
+  const fine = () => window.scrollTo(0, document.documentElement.scrollHeight);
+  fine();
+  requestAnimationFrame(fine);
+  setTimeout(segnaLetti, 600);
+}
+
+
+/* ================================================ l'archivio sul Drive (generale@kasakenosis.it) */
+
+const driveConf = () => { const c = (S.comuni || []).find(x => x.id === 'cfgdrive'); return c && c.url && c.k && !c.tolto ? c : null; };
+const DR = { stato: null, errore: '', inCorso: false, sposta: null };
+async function driveApi(q, opz = {}) {
+  const c = opz.url ? { url: opz.url, k: opz.k } : driveConf();
+  if (!c) throw new Error('Drive non collegato');
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), opz.attesa || 60000);
+  try {
+    const r = await fetch(c.url, { method: 'POST', body: JSON.stringify(Object.assign({ k: c.k }, q)), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctrl.signal, redirect: 'follow' });
+    const txt = await r.text();
+    let j;
+    try { j = JSON.parse(txt); } catch (e) { const er = new Error(/accounts\.google|signin|accedi/i.test(txt) ? 'accesso' : 'risposta'); er.codice = er.message; throw er; }
+    if (j.errore) { const er = new Error(j.errore); er.codice = j.errore; throw er; }
+    return j;
+  } finally { clearTimeout(t); }
+}
+function spiegaErroreDrive(e) {
+  const c = (e && e.codice) || '';
+  if (c === 'accesso') return 'Lo script chiede di accedere: nel deployment, alla voce «Chi ha accesso», va scelto «Chiunque».';
+  if (c === 'chiave') return 'Lo script è già collegato con un\'altra chiave. Se è un collegamento vecchio, nello script usa «Proprietà del progetto» e cancella «chiave».';
+  if (c === 'risposta') return 'A questo indirizzo non risponde lo script di Kenosis: controlla di aver copiato l\'URL dell\'app web (finisce con /exec).';
+  if (e && e.name === 'AbortError') return 'Il Drive non ha risposto in tempo: riprova.';
+  return 'Non riesco a parlare con il Drive: ' + ((e && e.message) || 'errore');
+}
+const ESTENSIONI = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/heic': '.heic', 'image/heif': '.heif' };
+const pulisciNome = n => String(n || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Senza nome';
+function cartellaDrive(d) {
+  const anno = String(d.data || giornoDi(d.creato) || oggi()).slice(0, 4);
+  const o = ospite(d.ospiteId);
+  if (o) return 'Ospiti/' + pulisciNome(o.nome);
+  const v = d.voceId ? voce(d.voceId) : null;
+  if (v && ePagamento(v)) return 'Pagamenti/' + anno + '/' + pulisciNome(v.pag || 'Altro');
+  return 'Casa/' + anno;
+}
+const nomeFileDrive = d => (d.data || giornoDi(d.creato) || oggi()) + ' ' + pulisciNome(d.nome || 'Documento') + (ESTENSIONI[d.mime] || '');
+async function caricaSulDrive(d) {
+  const r = await driveApi({ az: 'carica', nome: nomeFileDrive(d), mime: d.mime || 'application/octet-stream', cartella: cartellaDrive(d),
+    descrizione: 'Kenosis · ' + (d.tipo || 'documento') + (d.da ? ' · caricato da ' + d.da : ''), dati: inB64(new Uint8Array(await d.blob.arrayBuffer())) }, { attesa: 240000 });
+  const eraSu = d.fileSu;
+  Object.assign(d, { drive: { id: r.id, url: r.url }, fileSu: false, fileGrande: false });
+  await salva('documenti', d);
+  if (eraSu) api('DELETE', '/api/file/' + d.id).catch(() => {});   // spazio liberato sul servizio
+}
+// I documenti già salvati sul servizio: si scaricano qui e si spostano sul Drive.
+async function spostaSulDrive() {
+  if (DR.sposta || !driveConf()) return;
+  const lista = S.documenti.filter(d => !d.drive && (d.blob || d.fileSu));
+  DR.sposta = { fatti: 0, tot: lista.length, errori: 0 };
+  render();
+  for (const d of lista) {
+    try {
+      if (!d.blob && d.fileSu) {
+        const testo = await api('GET', '/api/file/' + d.id, undefined, { rispostaTesto: true, attesa: 120000 });
+        d.blob = new Blob([await CIFRA.apriBytes(S.kv.syncChiave, testo, 'file:' + d.id)], { type: d.mime || 'application/octet-stream' });
+      }
+      await caricaSulDrive(d);
+      DR.sposta.fatti++;
+    } catch (e) { DR.sposta.errori++; }
+    if ((rotta().parti[0] || '') === 'drive' && !formSporco) render();
+  }
+  const fine = DR.sposta;
+  DR.sposta = null;
+  avvisa(fine.errori ? 'Spostati ' + fine.fatti + ' documenti, ' + fine.errori + ' non riusciti: riprova più tardi' : 'Fatto: ' + plur(fine.fatti, 'documento spostato', 'documenti spostati') + ' sul Drive');
+  render();
+}
+async function statoDrive() {
+  DR.inCorso = true;
+  try { DR.stato = await driveApi({ az: 'stato' }, { attesa: 30000 }); DR.errore = ''; } catch (e) { DR.stato = null; DR.errore = spiegaErroreDrive(e); }
+  DR.inCorso = false;
+  if (['drive', 'collegamenti'].includes(rotta().parti[0] || '') && !formSporco) render();
+}
+const gb = n => n >= 1e12 ? (n / 1e12).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' TB' : n >= 1e9 ? (n / 1e9).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB';
+function vDrive() {
+  const c = driveConf();
+  let h = testata('Archivio sul Drive', { indietro: true, sub: 'generale@kasakenosis.it · cartella «App Kenosis»' }) + '<main class="pad">';
+  if (!c) {
+    h += '<p class="hint" style="margin:0 0 16px">Le foto dei documenti, le bollette e i referti vanno nel Drive della cooperativa (100 TB), in cartelle ordinate: Pagamenti, Ospiti, Casa. Si collega una volta sola, dal computer.</p>' +
+      '<div class="box"><h3>Come si collega</h3><ol class="passi">' +
+      '<li><span>Sul computer apri <b>script.google.com</b> con l\'account <b>generale@kasakenosis.it</b> → «Nuovo progetto».</span></li>' +
+      '<li><span>Incolla il codice dello script (bottone qui sotto) e salva.</span></li>' +
+      '<li><span>«Esegui il deployment» → «Nuovo deployment» → tipo «App web». Esegui come: <b>Me</b>. Chi ha accesso: <b>Chiunque</b>. Autorizza.</span></li>' +
+      '<li><span>Copia l\'URL dell\'app web (finisce con <b>/exec</b>) e incollalo qui sotto.</span></li></ol>' +
+      '<div class="two"><button class="btn btn-sm" data-action="copia-script" data-file="Kenosis-drive.gs">' + ic('doc', 20) + ' Copia il codice</button>' +
+      '<button class="btn btn-sm" data-action="manda-script" data-file="Kenosis-drive.gs">' + ic('share', 20) + ' Mandalo al computer</button></div></div>' +
+      '<form data-form="drive-collega" novalidate>' + campo('url', 'Indirizzo dello script', '<input type="text" id="f-url" name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">') +
+      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">' + ic('link', 22) + ' Collega il Drive</button></div></form>';
+    return h + '</main>' + barra('casa');
+  }
+  if (!DR.stato && !DR.inCorso && !DR.errore) setTimeout(statoDrive, 0);
+  const sulDrive = S.documenti.filter(d => d.drive).length;
+  const daSpostare = S.documenti.filter(d => !d.drive && (d.blob || d.fileSu)).length;
+  if (DR.errore) h += banner('rust', esc(DR.errore), 'warn');
+  else if (DR.stato) h += banner('green', '<b>Collegato.</b> ' + (DR.stato.limite ? 'Spazio usato: ' + esc(gb(DR.stato.usato)) + ' di ' + esc(gb(DR.stato.limite)) + '.' : ''), 'check');
+  else h += '<p class="empty">Controllo il Drive…</p>';
+  h += '<div class="card"><div class="kv"><span class="k">Sul Drive</span><span class="v">' + plur(sulDrive, 'documento', 'documenti') + '</span></div>' +
+    '<div class="kv"><span class="k">Da spostare</span><span class="v">' + (DR.sposta ? DR.sposta.fatti + ' di ' + DR.sposta.tot + '…' : plur(daSpostare, 'documento', 'documenti')) + '</span></div></div>';
+  if (daSpostare && !DR.sposta) h += '<button class="btn btn-primary" style="margin-top:16px" data-action="drive-sposta">' + ic('cloud', 22) + ' Sposta adesso sul Drive</button><p class="hint">I documenti nuovi vanno sul Drive da soli. Quelli di prima si spostano con questo bottone: lo spazio sul servizio si libera.</p>';
+  if (DR.stato && DR.stato.cartella) h += '<a class="btn" style="margin-top:8px" href="' + esc(DR.stato.cartella) + '" target="_blank" rel="noopener">' + ic('folder', 22) + ' Apri la cartella nel Drive</a><p class="hint">Si apre se sul telefono o sul computer sei entrato con generale@kasakenosis.it.</p>';
+  h += altreOpzioni('<p class="hint" style="margin:0 0 8px">Indirizzo dello script: ' + esc(c.url.replace(/^https:\/\//, '').slice(0, 60)) + '…</p><button class="btn btn-sm btn-danger" data-action="drive-scollega">Scollega il Drive</button>', 'Altre opzioni');
+  return h + '</main>' + barra('casa');
+}
+moduli['drive-collega'] = async form => {
+  let url = String(new FormData(form).get('url') || '').trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { errore('err-url', 'Deve essere l\'URL dell\'app web: comincia con https://script.google.com/macros/s/ e finisce con /exec'); return; }
+  const k = CIFRA.hex(crypto.getRandomValues(new Uint8Array(32)));
+  const b = form.querySelector('button[type=submit]');
+  b.disabled = true; b.textContent = 'Collego…';
+  try {
+    DR.stato = await driveApi({ az: 'collega' }, { url, k, attesa: 45000 });
+  } catch (e) { errore('err-url', spiegaErroreDrive(e)); b.disabled = false; b.textContent = 'Collega il Drive'; return; }
+  await salva('comuni', { id: 'cfgdrive', url, k, collegato: adesso() });
+  DR.errore = '';
+  avvisa('Drive collegato: i documenti nuovi vanno lì');
+  render();
+  if (S.documenti.some(d => !d.drive && (d.blob || d.fileSu))) programmaSync(500);
+};
+azioni['drive-sposta'] = () => spostaSulDrive();
+azioni['drive-scollega'] = async () => {
+  if (!(await conferma('Scollegare il Drive?', 'I documenti già sul Drive restano lì. I telefoni non ci caricheranno più niente.', 'Scollega', { pericolo: true }))) return;
+  const c = driveConf();
+  if (c) await salva('comuni', Object.assign({}, c, { tolto: true }));
+  DR.stato = null;
+  render();
+};
+// Il codice degli script (Drive, posta) si copia dall'app: quello della posta con la chiave già dentro.
+async function testoScript(file) {
+  const r = await fetch('../servizio/' + file, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  let t = await r.text();
+  if (file === 'Kenosis-fatture.gs' && confArrivi()) t = t.replace("const CHIAVE = 'INCOLLA-QUI-LA-CHIAVE';", "const CHIAVE = '" + codiceArrivi(confArrivi()) + "';");
+  return t;
+}
+azioni['copia-script'] = async el => {
+  try {
+    await navigator.clipboard.writeText(await testoScript(el.dataset.file));
+    avvisa('Codice copiato: incollalo nello script');
+  } catch (e) { avvisa('Non riesco a copiarlo da qui: usa «Mandalo al computer»'); }
+};
+azioni['manda-script'] = async el => {
+  try {
+    const t = await testoScript(el.dataset.file);
+    const f = new File([t], el.dataset.file.replace(/\.gs$/, '.txt'), { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: el.dataset.file }); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+  } catch (e) { if (!e || e.name !== 'AbortError') avvisa('Non riesco a mandarlo: aprilo dal computer su GitHub, cartella servizio'); }
+};
+
+
+/* ================================================ Collegamenti: cosa è acceso e cosa manca */
+function statoCollegamenti() {
+  const perm = 'Notification' in window ? Notification.permission : 'no';
+  const cron = !!AVV.giro && Date.now() - Date.parse(AVV.giro) < 15 * 60 * 1000;
+  const posta = ARR.contatto && ARR.contatto.quando ? (Date.now() - Date.parse(ARR.contatto.quando)) / 36e5 : null;
+  const pecUltima = S.voci.filter(v => eAuto(v) && v.auto.tipo === 'pec').map(v => v.auto.ricevuto).sort().pop();
+  const dc = driveConf();
+  return [
+    { k: 'telefono', titolo: 'Questo telefono', ok: collegato(), stato: collegato() ? 'collegato agli altri' : 'non collegato', href: '#/collega' },
+    { k: 'avvisi', titolo: 'Avvisi su questo telefono', ok: perm === 'granted' && (installata() || !suIPhone()), stato: perm === 'granted' ? (installata() || !suIPhone() ? 'permesso dato' : 'apri l\'app dalla Home') : 'da attivare', href: '#/avvisi' },
+    { k: 'servizio', titolo: 'Servizio degli avvisi (Cloudflare)', ok: AVV.versione >= 2 && cron, attesa: !AVV.caricato,
+      stato: !collegato() ? '—' : !AVV.caricato ? 'controllo…' : AVV.errore === 'vecchio' || !(AVV.versione >= 2) ? 'da aggiornare' : cron ? 'aggiornato, orologio acceso' : 'orologio spento', href: '' },
+    { k: 'posta', titolo: 'Posta della cooperativa', ok: posta != null && posta < 3, stato: !confArrivi() ? 'da accendere' : posta == null ? 'lo script non si è fatto sentire' : 'controllata ' + tempoFa(ARR.contatto.quando), href: '' },
+    { k: 'pec', titolo: 'PEC', ok: !!pecUltima, neutro: !pecUltima, stato: pecUltima ? 'ultima arrivata ' + fmt(giornoDi(pecUltima)) : 'nessuna ancora', href: '' },
+    { k: 'drive', titolo: 'Archivio sul Drive', ok: !!dc, stato: dc ? 'collegato' : 'da collegare', href: '#/drive' }
+  ];
+}
+const COME = {
+  telefono: '<p>Tocca la riga: ti chiede il codice della comunità.</p>',
+  avvisi: '<p>Tocca la riga per il controllo passo per passo. Su iPhone l\'app va aperta dall\'icona sulla schermata Home.</p>',
+  servizio: '<p>Si fa una volta sola, dal computer. Poi il servizio si aggiorna da solo e l\'orologio degli avvisi resta acceso.</p><ol class="passi">' +
+    '<li><span>Su <b>dash.cloudflare.com</b>: in alto a destra l\'omino → <b>Profilo</b> → <b>Token API</b> → <b>Crea token</b> → modello <b>«Modifica Cloudflare Workers»</b> → «Usa modello».</span></li>' +
+    '<li><span>Nei permessi aggiungi una riga: <b>Account · D1 · Modifica</b>. Poi «Continua al riepilogo» → «Crea token» → <b>copia il token</b>.</span></li>' +
+    '<li><span>Su <b>github.com/orologioindietro/Kenosi-app</b> → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>. Nome: <b>CLOUDFLARE_API_TOKEN</b>. Incolla il token → «Add secret».</span></li>' +
+    '<li><span>Sempre su GitHub: <b>Actions</b> → «Servizio Cloudflare» → <b>Run workflow</b>. Dopo un minuto qui diventa verde.</span></li></ol>',
+  posta: '<p>Lo script sulla Gmail della cooperativa va aggiornato una volta, per leggere anche la lavanderia e le PEC.</p><ol class="passi">' +
+    '<li><span>Sul computer apri <b>script.google.com</b> con <b>cs.effata@gmail.com</b> e apri lo script di Kenosis.</span></li>' +
+    '<li><span>Seleziona tutto il codice (Ctrl+A), cancellalo e incolla quello nuovo (bottone qui sotto: ha già la chiave dentro). Salva.</span></li>' +
+    '<li><span>In alto scegli <b>avvia</b> → <b>Esegui</b>. La prima volta rilegge le fatture della lavanderia e le PEC degli ultimi mesi.</span></li></ol>',
+  pec: '<p>Le PEC non si leggono da sole: ogni casella PEC va <b>inoltrata</b> alla posta della cooperativa (cs.effata@gmail.com), una volta sola. La PEC vera resta nella sua casella.</p><ol class="passi">' +
+    '<li><span><b>PEC Aruba</b> (indirizzi …@pec.it): entra in <b>webmail.pec.it</b> → Impostazioni → <b>Inoltro</b> → «Inoltra i messaggi in arrivo a» → cs.effata@gmail.com → tieni una copia → Salva.</span></li>' +
+    '<li><span><b>Legalmail</b> (…@legalmail.it): entra nella webmail Legalmail → Impostazioni → <b>Filtri e inoltro</b> → inoltro verso cs.effata@gmail.com → Salva.</span></li>' +
+    '<li><span>Lo fa ognuno per la sua casella (cooperativa, Rita, Michele). Poi qui comparirà «ultima arrivata».</span></li></ol>',
+  drive: '<p>Tocca la riga: ci sono i passi e il posto dove incollare l\'indirizzo dello script.</p>'
+};
+function vCollegamenti(q) {
+  if (collegato() && !AVV.caricato) setTimeout(caricaStatoAvvisi, 0);
+  if (collegato() && confArrivi() && !ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
+  const l = statoCollegamenti();
+  const ok = l.filter(x => x.ok).length;
+  const aperto = q && q.get('c');
+  let h = testata('Collegamenti', { indietro: true, sub: ok + ' su ' + l.length + ' a posto' }) + '<main class="pad"><div class="group">';
+  for (const x of l) {
+    const cls = x.ok ? 'ok' : x.neutro || x.attesa || x.stato === '—' ? 'neutro' : 'no';
+    const icona = x.ok ? 'check' : cls === 'neutro' ? 'minus' : 'x';
+    const riga = '<span class="' + cls + '">' + ic(icona, 24, 2.6) + '</span><span class="row-main"><span class="row-title">' + esc(x.titolo) + '</span></span><span class="stato' + (cls === 'no' ? ' no' : '') + '">' + esc(x.stato) + '</span>';
+    if (x.href) h += '<a class="passo" href="' + x.href + '">' + riga + ic('chev', 20) + '</a>';
+    else h += '<details class="passo-det"' + (aperto === x.k || (cls === 'no' && aperto == null && x.k === 'servizio') ? ' open' : '') + '><summary class="passo">' + riga + '</summary><div class="come">' + COME[x.k] +
+      (x.k === 'posta' && confArrivi() ? '<div class="two"><button class="btn btn-sm" data-action="copia-script" data-file="Kenosis-fatture.gs">' + ic('doc', 20) + ' Copia lo script</button><button class="btn btn-sm" data-action="manda-script" data-file="Kenosis-fatture.gs">' + ic('share', 20) + ' Mandalo al computer</button></div>' : '') +
+      (x.k === 'posta' && !confArrivi() ? '<a class="btn btn-sm" href="#/impostazioni">Accendi la lettura della posta</a>' : '') + '</div></details>';
+  }
+  h += '</div>';
+  if (collegato()) h += '<div class="actions"><button class="btn btn-sm" data-action="mostra-codice">' + ic('lock', 20) + ' Mostra il codice della comunità</button></div><div id="codice-qui"></div>';
+  return h + '</main>' + barra('');
+}
+
 /* ================================================ perché gli avvisi non arrivano */
-const AVV = { caricato: false, giro: null, inviato: null, sub: null, errore: '' };
+const AVV = { caricato: false, giro: null, inviato: null, sub: null, errore: '', versione: 0 };
 async function caricaStatoAvvisi() {
   AVV.caricato = true;
   try {
     const c = conn();
     const r = await api('GET', '/api/avvisi-stato?id=' + encodeURIComponent(c.dispositivo), undefined, { attesa: 10000 });
-    Object.assign(AVV, { giro: r.giro || null, inviato: r.inviato || null, sub: !!r.sub, errore: '' });
+    Object.assign(AVV, { giro: r.giro || null, inviato: r.inviato || null, sub: !!r.sub, errore: '', versione: r.versione || 1 });
   } catch (e) { AVV.errore = e.status === 404 ? 'vecchio' : 'rete'; }
-  if ((rotta().parti[0] || '') === 'avvisi' && !bloccato) render();
+  if (['avvisi', 'collegamenti'].includes(rotta().parti[0] || '') && !bloccato && !formSporco) render();
 }
 function vAvvisi() {
   if (collegato() && !AVV.caricato) setTimeout(caricaStatoAvvisi, 0);
@@ -5085,8 +5705,8 @@ function vAvvisi() {
   if (perm !== 'granted') msg = ['rust', '<b>Il telefono non ha dato il permesso.</b> Tocca «Attiva gli avvisi» qui sotto e scegli «Consenti».' + (perm === 'denied' ? ' Se è bloccato, va riattivato dalle impostazioni del telefono, alla voce Notifiche.' : '')];
   else if (!home) msg = ['rust', '<b>Su iPhone gli avvisi arrivano solo se Kenosis è aperta dalla schermata Home.</b> In Safari tocca Condividi, poi «Aggiungi alla schermata Home», e da lì apri l\'app.'];
   else if (!collegato()) msg = ['rust', '<b>Il telefono non è collegato agli altri:</b> senza collegamento gli avvisi non possono partire all\'ora giusta.'];
-  else if (AVV.errore === 'vecchio') msg = ['rust', '<b>Il servizio su Cloudflare va aggiornato.</b> Lo fa Vincenzo dal computer, una volta sola: le istruzioni sono nel file servizio/LEGGIMI-avvisi.txt.'];
-  else if (AVV.caricato && !giroOk && !AVV.errore) msg = ['rust', '<b>Il servizio non si sveglia da solo.</b> Su Cloudflare va acceso l\'orologio (Cron Trigger «* * * * *»): lo fa Vincenzo dal computer, una volta sola.'];
+  else if (AVV.errore === 'vecchio' || (AVV.caricato && !AVV.errore && !(AVV.versione >= 2))) msg = ['rust', '<b>Il servizio su Cloudflare va aggiornato.</b> Lo fa Vincenzo dal computer, una volta sola: <a href="#/collegamenti?c=servizio">ecco come</a>.'];
+  else if (AVV.caricato && !giroOk && !AVV.errore) msg = ['rust', '<b>Il servizio non si sveglia da solo:</b> va acceso l\'orologio degli avvisi. Lo fa Vincenzo dal computer, una volta sola: <a href="#/collegamenti?c=servizio">ecco come</a>.'];
   else if (AVV.caricato && giroOk) msg = ['green', '<b>Tutto a posto.</b> Prova qui sotto: l\'avviso deve arrivare entro un minuto, anche con l\'app chiusa.'];
   let h = testata('Avvisi', { indietro: true, sub: 'Perché arrivano, o perché no' }) + '<main class="pad">';
   if (msg) h += banner(msg[0], msg[1], msg[0] === 'green' ? 'check' : 'warn');
@@ -5188,6 +5808,10 @@ async function contaCoda() { SY.inCoda = collegato() ? (await DB.all('coda')).le
 
 async function mettiInCoda(store, id, cancellato) {
   if (!STORES_CONDIVISI.includes(store) || !collegato()) return;
+  const prova = S.kv.provaIds || [];
+  if (prova.includes(id)) return;
+  const o = !cancellato && S[store] ? S[store].find(x => x.id === id) : null;
+  if (o && o.voceId && prova.includes(o.voceId)) return;
   // Per una cancellazione conta il momento in cui è stata fatta, non quello in cui parte.
   await DB.put('coda', { id: store + ':' + id, s: store, rid: id, x: !!cancellato, t: adesso(), n: uid() });
   await contaCoda();
@@ -5208,7 +5832,7 @@ function programmaSync(ms) {
 
 function perInvio(store, o) {
   const c = Object.assign({}, o);
-  if (store === 'documenti') { c.haFile = !!(o.blob || o.fileSu); delete c.blob; }
+  if (store === 'documenti') { c.haFile = !!(o.blob || o.fileSu || o.drive); delete c.blob; }
   return c;
 }
 
@@ -5216,8 +5840,14 @@ function perInvio(store, o) {
 // non blocca più il resto, e le medicine segnate arrivano comunque agli altri telefoni.
 async function caricaFileMancanti() {
   let falliti = 0;
+  const dc = driveConf();
   for (const d of S.documenti.slice()) {
-    if (!d.blob || d.fileSu || d.fileGrande) continue;
+    if (!d.blob || d.drive) continue;
+    if (dc) {
+      try { await caricaSulDrive(d); } catch (e) { falliti++; }
+      continue;
+    }
+    if (d.fileSu || d.fileGrande) continue;
     if (d.blob.size > MAX_FILE_SYNC) { d.fileGrande = true; await salva('documenti', d); continue; }
     try {
       const testo = await CIFRA.bytes(S.kv.syncChiave, new Uint8Array(await d.blob.arrayBuffer()), 'file:' + d.id);
@@ -5302,16 +5932,19 @@ async function sincronizzaOra() {
       }
     }
     const c = conn();
-    let da = c.ultimo || 0;
+    // Sullo stesso telefono anche l'app di sempre fa avanzare il segno di lettura, ma salta messaggi e
+    // persone (non li conosce): si riparte da dove questa versione si era fermata l'ultima volta.
+    let da = Math.min(c.ultimo || 0, S.kv.cursore11 == null ? 0 : S.kv.cursore11);
     for (let giro = 0; giro < 100; giro++) {
       const r = await api('GET', '/api/cambi?da=' + da);
       for (const rec of r.record) if (await applicaRemoto(rec)) cambiato = true;
       da = r.ultimo;
       if (!r.altri) break;
     }
-    c.ultimo = da;
+    c.ultimo = Math.max(da, c.ultimo || 0);
     c.ultimaSync = adesso();
     await setKV('sync', c);
+    await setKV('cursore11', c.ultimo);
     SY.stato = 'ok';
     SY.errore = '';
     SY.ultimoOk = Date.now();
@@ -5449,8 +6082,12 @@ function scaricaFile(id) {
     try {
       const d = documento(id);
       if (!d || d.blob) return;
-      const testo = await api('GET', '/api/file/' + id, undefined, { rispostaTesto: true, attesa: 120000 });
-      const bytes = await CIFRA.apriBytes(S.kv.syncChiave, testo, 'file:' + id);
+      let bytes;
+      if (d.drive && driveConf()) bytes = daB64((await driveApi({ az: 'leggi', id: d.drive.id }, { attesa: 120000 })).dati);
+      else {
+        const testo = await api('GET', '/api/file/' + id, undefined, { rispostaTesto: true, attesa: 120000 });
+        bytes = await CIFRA.apriBytes(S.kv.syncChiave, testo, 'file:' + id);
+      }
       d.blob = new Blob([bytes], { type: d.mime || 'application/octet-stream' });
       await salva('documenti', d, { remoto: true });
       if (location.hash === '#/doc/' + id) render();
@@ -5858,6 +6495,7 @@ function nomeBreve(f) {
 // Il tipo di pagamento, indovinato dal fornitore e dalle righe della fattura.
 const PAG_GENERICI = ['Fornitore', 'Altro'];
 function tipoPagamento(d) {
+  if (d.pag && CAT_PAG.includes(d.pag) && !PAG_GENERICI.includes(d.pag)) return d.pag;   // lo script lo sa già (per esempio: la lavanderia)
   const t = semplifica([d.fornitore, d.descrizione, d.oggetto].join(' '));
   if (d.f24 || /\bf24\b/.test(t)) return 'F24';
   if (/\btari\b|rifiut|igiene urbana/.test(t)) return 'Rifiuti (TARI)';
@@ -5890,6 +6528,7 @@ function mediana(l) {
 
 async function applicaArrivo(d, id) {
   if (!d || d.v !== 1 || !ID_OK_ARRIVO.test(id) || voce(id)) return false;
+  if (d.tipo === 'pec') return applicaPec(d, id);
   const auto = {
     tipo: d.tipo, fonte: d.fonte, attendibile: !!d.attendibile, fornitore: String(d.fornitore || '').slice(0, 120), piva: d.piva || '',
     numero: d.numero || '', data: d.data || '', rata: d.rata || null, stimata: !!d.stimata, pagopa: !!d.pagopa, f24: !!d.f24,
@@ -6006,6 +6645,14 @@ azioni['arrivo-mancante-visto'] = async el => {
 function coseArrivi() {
   const cose = [];
   for (const p of proposte()) {
+    if (p.auto.tipo === 'pec') {
+      const pc = p.auto.pec || {};
+      const sol = pc.categoria === 'sollecito';
+      cose.push({ titolo: 'PEC: ' + (p.auto.oggetto || nomeBreve(p.auto.fornitore)), stato: (sol ? 'Sollecito · ' : '') + 'per ' + perChiPec(pc.casella), statoCls: sol ? 'rust' : 'amber',
+        meta: [nomeBreve(p.auto.fornitore), p.importo != null ? euro(p.importo) : null].filter(Boolean).join(' · '),
+        href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: 'Apri', tipo: 'p' }, icona: 'mail', cls: sol ? 'rust' : 'amber' });
+      continue;
+    }
     const nota = p.auto.tipo === 'nota';
     cose.push({
       titolo: (nota ? 'Nota di credito: ' : p.auto.tipo === 'notifica' && p.importo == null ? 'È arrivata una fattura: ' : 'Da controllare: ') + nomeBreve(p.auto.fornitore),
@@ -6038,10 +6685,63 @@ function etichetteAuto(v) {
   return t;
 }
 
+
+/* ---------------------------------------------------------- le PEC */
+// Per chi è la PEC: dal nome nella casella (rita.… → Rita), altrimenti della cooperativa.
+function perChiPec(c) {
+  const s = semplifica(c || '');
+  return UTENTI.find(n => s.includes(semplifica(n))) || 'la cooperativa';
+}
+const CAT_PEC = { sollecito: 'Sollecito', pagamento: 'Pagamento', comunicazione: 'Comunicazione' };
+async function applicaPec(d, id) {
+  // la prima volta lo script rilegge la posta vecchia: le PEC di più di un mese fa non servono qui
+  if (d.ricevuto && Date.now() - Date.parse(d.ricevuto) > 30 * 864e5) return false;
+  const importo = typeof d.importo === 'number' && isFinite(d.importo) ? Math.round(d.importo * 100) / 100 : null;
+  const scad = dataValida(d.scadenza) ? d.scadenza : null;
+  const categoria = CAT_PEC[d.categoria] ? d.categoria : 'comunicazione';
+  const auto = {
+    tipo: 'pec', fonte: 'pec', attendibile: false, fornitore: String(d.fornitore || nomeBreve(d.mittente) || 'PEC').slice(0, 120), piva: '', numero: '', data: String(d.ricevuto || '').slice(0, 10),
+    mittente: String(d.mittente || '').slice(0, 120), oggetto: String(d.oggetto || '').slice(0, 200), ricevuto: d.ricevuto || adesso(), descrizione: String(d.oggetto || '').slice(0, 220),
+    pec: { casella: String(d.casella || '').slice(0, 120), categoria, sintesi: String(d.sintesi || '').slice(0, 1500), allegati: (Array.isArray(d.allegati) ? d.allegati : []).slice(0, 8).map(x => String(x).slice(0, 100)) }
+  };
+  const pag = importo != null ? tipoPagamento(Object.assign({}, d, { pag: null })) : 'Altro';
+  await salva('voci', {
+    id, nome: 'PEC — ' + (auto.oggetto || nomeBreve(auto.fornitore)).slice(0, 90), ancora: null, pag, categoria: 'Pagamenti', servizio: (servizioDiTipo('pagamenti') || {}).id || null,
+    ospiteId: null, prossima: scad || oggi(), ric: null, responsabile: 'Entrambi', domiciliato: false, avviso: 3, chiusura: 'pagato', importo, note: null,
+    creato: adesso(), da: 'Arrivo automatico', auto, attiva: false, proposta: true
+  });
+  return true;
+}
+function vArrivoPec(v) {
+  const a = v.auto, p = a.pec || {};
+  const sollecito = p.categoria === 'sollecito';
+  const fatto = !v.proposta;
+  let h = testata(sollecito ? 'Sollecito arrivato via PEC' : 'È arrivata una PEC', { indietro: true, sub: 'Per ' + perChiPec(p.casella) + (p.casella ? ' · ' + p.casella : '') }) + '<main class="pad">';
+  if (fatto) h += banner(v.scartata ? '' : 'green', v.scartata ? 'Segnata come letta.' : 'Messa tra i pagamenti.', v.scartata ? 'check' : 'check');
+  else if (sollecito) h += banner('rust', '<b>È un sollecito.</b> Controlla subito se è già stato pagato: se sì, conserva la ricevuta.', 'warn');
+  h += '<div class="card"><div class="kv"><span class="k">Da chi</span><span class="v">' + esc(a.mittente || a.fornitore || '—') + '</span></div>' +
+    '<div class="kv"><span class="k">Oggetto</span><span class="v" style="font-weight:500">' + esc(a.oggetto || '—') + '</span></div>' +
+    '<div class="kv"><span class="k">Arrivata</span><span class="v">' + esc(fmtLungo(giornoDi(a.ricevuto))) + ' alle ' + esc(oraLoc(a.ricevuto)) + '</span></div>' +
+    (v.importo != null ? '<div class="kv"><span class="k">Importo</span><span class="v">' + esc(euro(v.importo)) + '</span></div>' : '') +
+    (p.allegati && p.allegati.length ? '<div class="kv"><span class="k">Allegati</span><span class="v" style="font-weight:500">' + p.allegati.map(esc).join('<br>') + '</span></div>' : '') + '</div>';
+  if (p.sintesi) h += '<div class="box" style="margin-top:16px"><h3>Cosa dice</h3><p class="testo-pec">' + esc(p.sintesi) + '</p></div>';
+  h += '<p class="hint">La PEC vera, con gli allegati, resta nella casella ' + esc(p.casella || 'PEC') + ': per rispondere o scaricare gli allegati si usa la sua webmail.</p>';
+  if (fatto) return h + (v.scartata ? '' : '<a class="btn" href="#/voce/' + v.id + '">Apri il pagamento</a>') + '</main>' + barra('');
+  if (v.importo != null || p.categoria !== 'comunicazione') {
+    h += '<form class="box" data-form="arrivo" data-id="' + v.id + '" novalidate style="margin-top:8px"><h3>È da pagare?</h3>' +
+      campo('importo', 'Quanto?', testo('importo', 'importo', v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 312,00"')) +
+      campoData('scadenza', 'scadenza', 'Entro quando?', v.prossima) + '<input type="hidden" name="pag" value="' + esc(CAT_PAG.includes(v.pag) ? v.pag : 'Altro') + '">' +
+      '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('check', 21, 2.6) + ' Mettila tra i pagamenti</button></div></form>';
+  }
+  h += '<div class="actions"><button class="btn' + (v.importo == null && p.categoria === 'comunicazione' ? ' btn-primary' : '') + '" data-action="arrivo-scarta" data-id="' + v.id + '">' + ic('check', 21, 2.6) + ' Letta, non serve altro</button></div>';
+  return h + '</main>' + barra('');
+}
+
 /* ---------------------------------------------------------- un arrivo da controllare */
 function vArrivo(id) {
   const v = voce(id);
   if (!v || !v.auto) return nonTrovato();
+  if (v.auto.tipo === 'pec') return vArrivoPec(v);
   const a = v.auto;
   const nota = a.tipo === 'nota';
   const fatto = !v.proposta;
@@ -6088,7 +6788,7 @@ moduli.arrivo = async form => {
   const pag = String(fd.get('pag') || 'Fornitore');
   const breve = nomeBreve(v.auto.fornitore);
   Object.assign(v, {
-    pag, nome: nomeArrivo(pag, breve), importo, prossima: scad,
+    pag, nome: v.auto.tipo === 'pec' ? nomeArrivo(pag, breve) + ' (PEC)' : nomeArrivo(pag, breve), importo, prossima: scad,
     domiciliato: fd.get('domiciliato') === 'on', attiva: true, proposta: false
   });
   await salva('voci', v);
@@ -6104,7 +6804,7 @@ azioni['arrivo-scarta'] = async el => {
   await salva('voci', v);
   dopoModifica();
   vai('#/oggi', true);
-  avvisa(v.auto.tipo === 'nota' ? 'Visto' : 'Messo da parte', async () => { await salva('voci', prima); dopoModifica(); render(); });
+  avvisa(v.auto.tipo === 'nota' ? 'Visto' : v.auto.tipo === 'pec' ? 'Segnata come letta' : 'Messo da parte', async () => { await salva('voci', prima); dopoModifica(); render(); });
 };
 
 /* ---------------------------------------------------------- chi ci manda le fatture */
@@ -6245,6 +6945,9 @@ function rotta() {
 }
 const VISTE = {
   oggi: (p, q) => vOggi(q),
+  messaggi: () => vMessaggi(),
+  collegamenti: (p, q) => vCollegamenti(q),
+  drive: () => vDrive(),
   mail: () => vMail(),
   avvisi: () => vAvvisi(),
   impostazioni: () => vImpostazioni(),
@@ -6308,14 +7011,15 @@ function render() {
   let html;
   const { parti, q } = rotta();
   aggiornaPilaTitoli(parti[0] || 'oggi');
-  if (bloccato) html = vBlocco();
-  else if (!utente()) html = vBenvenuto();
+  if (!accessoFatto()) html = vAccedi();
+  else if (bloccato) html = vSblocca();
   else {
     const f = VISTE[parti[0]] || VISTE.oggi;
     try { html = f(parti, q); } catch (e) { console.error(e); html = nonTrovato(); }
   }
   app.innerHTML = html;
-  if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Impostazioni' }[parti[0] || 'oggi'] || titoloPagina;
+  if ((parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat();
+  if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Impostazioni' }[parti[0] || 'oggi'] || titoloPagina;
   if (fileInSospeso) {
     if (!app.querySelector('input[type=file]') && parti[0] !== 'aggiungi') fileInSospeso = null;
     else {
@@ -6332,7 +7036,7 @@ const SY_CERCA = {};
 // Le pagine aperte, per scrivere sul pulsante «Indietro» dove si torna.
 let pilaTit = [];
 let sostituisciPila = false;
-const RADICI = ['oggi', 'scadenze', 'fatto', 'diario', 'ospiti', 'casa', 'servizi'];
+const RADICI = ['oggi', 'scadenze', 'messaggi', 'fatto', 'diario', 'ospiti', 'casa', 'servizi'];
 function aggiornaPilaTitoli(r) {
   const h = location.hash || '#/oggi';
   const n = pilaTit.length;
@@ -6458,6 +7162,7 @@ document.addEventListener('submit', async e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.closest('form[data-form]') && t.id !== 'cerca') formSporco = true;
+  if (t.name === 'testo' && t.closest('.scrivi')) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
   if (t.id === 'cerca') { SY_CERCA[location.hash.split('?')[0]] = t.value; filtraRicerca(t.value); return; }
   const err = t.closest('.field') && t.closest('.field').querySelector('.err');
   if (err) err.textContent = '';
@@ -6646,10 +7351,11 @@ async function caricaEsempio() {
 
 (async function avvio() {
   persistente = await apriDB();
+  if (persistente) await apriDB2();
   // Si chiede al telefono di non cancellare mai l'archivio dell'app quando la memoria si riempie.
   try { if (persistente && navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) { /* non supportato */ }
   await carica();
-  bloccato = !!S.kv.pin;
+  bloccato = protetto();
   render();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     try { await navigator.serviceWorker.register('sw.js'); if (window.Notification && Notification.permission === 'granted') registraAvvisiBackground(); } catch (e) { /* anteprima senza service worker */ }

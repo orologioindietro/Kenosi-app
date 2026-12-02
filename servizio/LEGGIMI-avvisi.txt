@@ -1,73 +1,52 @@
-KENOSIS — PERCHÉ GLI AVVISI NON ARRIVANO, E COME SI SISTEMA
-==========================================================
+KENOSIS — GLI AVVISI (NOTIFICHE) E IL SERVIZIO SU CLOUDFLARE
+=============================================================
 
-Gli avvisi (medicine, scadenze, rifiuti, riepilogo del mattino) partono dal
-servizio su Cloudflare. Il servizio però non si sveglia da solo: serve un
-"orologio" (Cron Trigger) che lo faccia girare ogni minuto. Se manca, gli
-avvisi non arrivano né su Android né su iPhone.
+Gli avvisi (medicine, scadenze, rifiuti, messaggi della chat, posta nuova)
+partono dal servizio su Cloudflare. Perché arrivino servono due cose:
+  1. il servizio aggiornato (il codice di servizio/kenosis-worker.js);
+  2. l'«orologio» (Cron Trigger) che lo sveglia ogni minuto.
+Senza orologio gli avvisi partono solo mentre qualcuno ha l'app aperta.
 
-Si fa una volta sola, dal computer. Ci vogliono 5 minuti.
-
-
-1) AGGIORNARE IL SERVIZIO
--------------------------
-   - Apri https://dash.cloudflare.com e entra.
-   - Workers & Pages → kenosis-sync (o il nome che gli hai dato).
-   - In alto a destra: "Edit code" (Modifica codice).
-   - Seleziona tutto il codice e cancellalo.
-   - Incolla tutto il contenuto del file servizio/kenosis-worker.js
-     (quello nuovo, di questa cartella).
-   - "Deploy" (Distribuisci).
-
-   Non si perde niente: i dati stanno nel database, non nel codice.
-   La versione vecchia dell'app continua a funzionare come prima.
+Nell'app: Impostazioni → Collegamenti → «Servizio degli avvisi» dice se è a posto.
 
 
-2) ACCENDERE L'OROLOGIO (Cron Trigger)
---------------------------------------
-   - Sempre in kenosis-sync: Settings (Impostazioni) → Triggers.
-   - "Cron Triggers" → "Add" (Aggiungi).
-   - Scrivi:   * * * * *        (cinque asterischi separati da spazi:
-                                  vuol dire "ogni minuto")
-   - Salva.
+A) IL MODO CONSIGLIATO: UNA VOLTA SOLA, POI SI AGGIORNA DA SOLO
+----------------------------------------------------------------
+Si dà a GitHub il permesso di pubblicare il servizio su Cloudflare. Da lì in poi,
+ogni volta che il servizio cambia, si aggiorna da solo e l'orologio resta acceso.
 
-   È gratis: il piano gratuito permette 100.000 richieste al giorno,
-   l'orologio ne usa circa 1.440.
+ 1. dash.cloudflare.com → in alto a destra l'omino → «Profilo» (My Profile)
+    → «Token API» (API Tokens) → «Crea token» (Create Token).
+ 2. Modello «Modifica Cloudflare Workers» (Edit Cloudflare Workers) → «Usa modello».
+ 3. Nei permessi aggiungi una riga: Account · D1 · Modifica (Edit).
+    «Continua al riepilogo» → «Crea token». Copia il token (si vede una volta sola).
+ 4. github.com/orologioindietro/Kenosi-app → Settings → Secrets and variables
+    → Actions → «New repository secret».
+      Name:   CLOUDFLARE_API_TOKEN
+      Secret: (incolla il token)
+    → «Add secret».
+ 5. Sempre su GitHub: Actions → «Servizio Cloudflare» → «Run workflow».
+    Dopo un minuto, nell'app, «Servizio degli avvisi» diventa verde.
 
-
-3) IL CONTATTO (consigliato)
-----------------------------
-   - Settings → Variables and Secrets → Add.
-   - Nome:   CONTATTO
-   - Valore: mailto:cs.effata@gmail.com
-   - Salva e distribuisci.
-
-   Google e Apple vogliono sapere chi manda gli avvisi. Con l'indirizzo
-   finto di prima alcuni telefoni potrebbero rifiutarli.
-
-
-4) CONTROLLARE DAL TELEFONO
----------------------------
-   Nell'app nuova: Impostazioni → "Non arrivano? Controllo passo per passo"
-   (oppure apri .../nuova/#/avvisi).
-
-   Devono essere tutte spunte verdi:
-     ✓ Permesso del telefono          → se manca, tocca "Attiva gli avvisi"
-     ✓ App aperta dalla schermata Home → su iPhone è obbligatorio
-     ✓ Telefono collegato agli altri
-     ✓ Il servizio conosce questo telefono
-     ✓ Il servizio si sveglia da solo  → se è rosso, manca il punto 2
-
-   Poi tocca "Manda un avviso di prova dal servizio": entro un minuto deve
-   arrivare "Avviso di prova: è arrivato dal servizio. Funziona!",
-   anche con l'app chiusa.
+Il token permette solo di modificare il servizio e il suo database su Cloudflare.
+Si può revocare quando si vuole dalla stessa pagina dei token.
 
 
-SE ANCORA NON ARRIVANO
-----------------------
-   iPhone:  serve iOS 16.4 o più recente. L'app va aggiunta alla schermata
-            Home da Safari (Condividi → "Aggiungi alla schermata Home") e
-            aperta da lì. Poi Impostazioni dell'iPhone → Notifiche →
-            Kenosis → "Consenti notifiche".
-   Android: Impostazioni del telefono → App → Chrome → Notifiche: accese.
-            Anche "Risparmio energetico" per Chrome: meglio "Senza limiti".
+B) IL MODO A MANO (se non si vuole usare GitHub)
+-------------------------------------------------
+ 1. dash.cloudflare.com → Workers & Pages → kenosis-sync → «Edit code».
+    Seleziona tutto, cancella, incolla tutto servizio/kenosis-worker.js → «Deploy».
+ 2. kenosis-sync → Settings → Triggers → Cron Triggers → «Add» → * * * * *  → salva.
+ 3. Settings → Variables and Secrets → «Add»: CONTATTO = mailto:cs.effata@gmail.com
+Da rifare a mano ogni volta che il servizio cambia.
+
+
+C) SUL TELEFONO
+---------------
+ - iPhone: iOS 16.4 o più recente. Kenosis va aggiunta alla schermata Home da Safari
+   (Condividi → «Aggiungi alla schermata Home») e aperta da lì. Poi, nell'app,
+   Impostazioni → Notifiche → «Attiva» → «Consenti».
+ - Android: Chrome → Impostazioni del telefono → App → Chrome → Notifiche: accese.
+   Meglio anche «Batteria: senza limiti» per Chrome.
+ - Controllo: Impostazioni → «Non arrivano? Controlla qui» → «Manda un avviso di
+   prova dal servizio». Deve arrivare entro un minuto, anche con l'app chiusa.

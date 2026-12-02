@@ -4,7 +4,7 @@
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-nuova-v1';
+const CACHE = 'kenosis-nuova-v2';
 const FILE = ['./', './index.html', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -98,12 +98,66 @@ async function suCampanello() {
     const db = await apriDB();
     const { elenco, mostrati } = await daMostrare(db, 45);
     fatto = await mostra(db, elenco, mostrati);
+    if (!fatto) fatto = await novitaDalServizio(db);
   } catch (err) { /* sotto, comunque una notifica */ }
   if (!fatto) {
     await self.registration.showNotification('Kenosis', {
       body: 'C\'è qualcosa da vedere: apri l\'app.', icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-novita', data: { url: './' }
     });
   }
+}
+
+// Un campanello senza orario: un messaggio nella chat o posta nuova (fattura, PEC).
+// Il telefono chiede al servizio le novità, le apre con la sua chiave e scrive l'avviso.
+function daB64(t) { const s = atob(t); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+async function apri(chiave, testo, id) {
+  const b = daB64(testo);
+  const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: new TextEncoder().encode(id) }, chiave, b.subarray(12));
+  return JSON.parse(new TextDecoder().decode(p));
+}
+async function novitaDalServizio(db) {
+  const sync = await leggi(db, 'sync');
+  const token = await leggi(db, 'syncToken');
+  const chiave = await leggi(db, 'syncChiave');
+  if (!sync || !sync.url || !token || !chiave) return false;
+  const io = await leggi(db, 'utente');
+  const h = { 'X-Kenosis-Token': token };
+  const visti = new Set((await leggi(db, 'msgMostrati')) || []);
+  const nuovi = [];
+  try {
+    const r = await fetch(sync.url + '/api/cambi?da=' + (sync.ultimo || 0), { headers: h, cache: 'no-store' });
+    if (r.ok) {
+      for (const rec of (await r.json()).record || []) {
+        try {
+          const p = await apri(chiave, rec.dati, rec.id);
+          if (p.s === 'messaggi' && p.o && p.o.tipo === 'msg' && p.o.da !== io && !visti.has(p.o.id)) nuovi.push(p.o);
+        } catch (e) { /* non è per noi */ }
+      }
+    }
+  } catch (e) { /* senza rete */ }
+  if (nuovi.length) {
+    nuovi.sort((a, b) => (a.quando || '').localeCompare(b.quando || ''));
+    const u = nuovi[nuovi.length - 1];
+    const corpo = nuovi.length === 1 ? u.testo : nuovi.slice(-4).map(m => m.da + ': ' + m.testo).join('\n');
+    await self.registration.showNotification(nuovi.length === 1 ? u.da + ' · Kenosis' : 'Kenosis · ' + nuovi.length + ' messaggi nuovi', {
+      body: String(corpo).slice(0, 400), icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-msg', renotify: true, data: { url: './#/messaggi' }
+    });
+    nuovi.forEach(m => visti.add(m.id));
+    await scrivi(db, 'msgMostrati', [...visti].slice(-300));
+    return true;
+  }
+  try {
+    const r = await fetch(sync.url + '/api/arrivi-conta', { headers: h, cache: 'no-store' });
+    const n = r.ok ? (await r.json()).n || 0 : 0;
+    if (n > 0) {
+      await self.registration.showNotification('Kenosis · Dalla posta', {
+        body: n === 1 ? 'È arrivata una cosa nuova (fattura o PEC): apri l\'app per vederla.' : 'Sono arrivate ' + n + ' cose nuove (fatture o PEC): apri l\'app per vederle.',
+        icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta', renotify: true, data: { url: './#/mail' }
+      });
+      return true;
+    }
+  } catch (e) { /* senza rete */ }
+  return false;
 }
 
 // Senza sincronizzazione: quando Chrome lo permette, il riepilogo di oggi.

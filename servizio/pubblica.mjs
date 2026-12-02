@@ -1,0 +1,86 @@
+// Pubblica il servizio Kenosis su Cloudflare e accende l'orologio degli avvisi.
+// Gira da solo su GitHub (Actions) ogni volta che cambia servizio/kenosis-worker.js.
+// Serve un solo segreto nel repository: CLOUDFLARE_API_TOKEN (vedi servizio/LEGGIMI-avvisi.txt).
+// Non stampa mai dati della comunità: solo nomi tecnici e numeri.
+
+import { readFile } from 'node:fs/promises';
+
+const NOME = process.env.KENOSIS_WORKER || 'kenosis-sync';
+const OROLOGIO = '* * * * *';
+const CONTATTO = 'mailto:cs.effata@gmail.com';
+const TOKEN = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+const API = process.env.CF_API || 'https://api.cloudflare.com/client/v4';
+
+if (!TOKEN) {
+  console.log('Manca il segreto CLOUDFLARE_API_TOKEN: niente da fare.');
+  console.log('Istruzioni: servizio/LEGGIMI-avvisi.txt, parte A.');
+  process.exit(0);
+}
+
+async function cf(metodo, percorso, corpo, tipo) {
+  const headers = { Authorization: 'Bearer ' + TOKEN };
+  if (corpo !== undefined && !tipo) headers['Content-Type'] = 'application/json';
+  const r = await fetch(API + percorso, { method: metodo, headers, body: corpo === undefined ? undefined : (tipo ? corpo : JSON.stringify(corpo)) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.success === false) {
+    const e = new Error(metodo + ' ' + percorso.replace(/[0-9a-f]{32}/g, '…') + ' → ' + r.status + ' ' + JSON.stringify(j.errors || j).slice(0, 300));
+    e.status = r.status;
+    throw e;
+  }
+  return j.result;
+}
+
+const conti = await cf('GET', '/accounts?per_page=50');
+let conto = null;
+for (const a of conti) {
+  const script = await cf('GET', '/accounts/' + a.id + '/workers/scripts').catch(() => []);
+  if (script.some(s => s.id === NOME)) { conto = a; break; }
+}
+if (!conto) {
+  console.log('Non trovo il servizio "' + NOME + '" in nessun account Cloudflare raggiungibile con questo token.');
+  process.exit(1);
+}
+const base = '/accounts/' + conto.id + '/workers/scripts/' + NOME;
+console.log('Servizio trovato: ' + NOME);
+
+// 1) il codice nuovo, tenendo i collegamenti che ci sono già (database, segreti)
+const impostazioni = await cf('GET', base + '/settings');
+// i segreti restano dove sono (keep_bindings); CONTATTO si riscrive giusto
+const legami = (impostazioni.bindings || [])
+  .filter(b => b.type !== 'secret_text' && b.type !== 'secret_key' && !(b.name === 'CONTATTO'))
+  .concat([{ type: 'plain_text', name: 'CONTATTO', text: CONTATTO }]);
+console.log('Collegamenti tenuti: ' + legami.map(b => b.type + ':' + b.name).join(', '));
+const metadata = {
+  main_module: 'kenosis-worker.js',
+  compatibility_date: impostazioni.compatibility_date || '2024-11-01',
+  compatibility_flags: impostazioni.compatibility_flags || [],
+  bindings: legami,
+  keep_bindings: ['secret_text', 'secret_key']
+};
+const codice = await readFile(new URL('./kenosis-worker.js', import.meta.url), 'utf8');
+const form = new FormData();
+form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+form.append('kenosis-worker.js', new Blob([codice], { type: 'application/javascript+module' }), 'kenosis-worker.js');
+await cf('PUT', base, form, 'multipart');
+console.log('Codice pubblicato.');
+
+// 2) l'orologio: ogni minuto il servizio controlla se c'è un avviso da mandare
+await cf('PUT', base + '/schedules', [{ cron: OROLOGIO }]);
+const orologi = await cf('GET', base + '/schedules');
+console.log('Orologio: ' + JSON.stringify((orologi.schedules || orologi || []).map(x => x.cron)));
+
+// 3) un controllo: quanti telefoni sono pronti a ricevere gli avvisi (solo numeri)
+const db = legami.find(b => b.type === 'd1');
+if (db) {
+  try {
+    const id = db.id || db.database_id;
+    const q = await cf('POST', '/accounts/' + conto.id + '/d1/database/' + id + '/query', {
+      sql: "SELECT (SELECT COUNT(*) FROM dispositivo) AS telefoni, (SELECT COUNT(*) FROM dispositivo WHERE sub IS NOT NULL) AS conAvvisi, (SELECT v FROM config WHERE k = 'ultimoCron') AS ultimoOrologio"
+    });
+    const r = (q[0] && q[0].results && q[0].results[0]) || {};
+    console.log('Telefoni registrati: ' + r.telefoni + ' · pronti per gli avvisi: ' + r.conAvvisi + ' · ultimo giro dell\'orologio: ' + (r.ultimoOrologio || 'mai'));
+  } catch (e) {
+    console.log('Controllo del database non riuscito (al token manca il permesso D1?): ' + e.message);
+  }
+}
+console.log('Fatto.');
