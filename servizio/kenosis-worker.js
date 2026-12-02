@@ -228,6 +228,7 @@ async function gestisci(request, env, ctx) {
     const d = await env.DB.prepare('SELECT sub FROM dispositivo WHERE id = ?').bind(b.id).first();
     if (!d || !d.sub) return json({ sub: false, stato: 0 });
     const stato = await inviaPush(env, JSON.parse(d.sub), await chiaviVapid(env)).catch(() => 0);
+    await segnaEsito(env, b.id, 'prova', stato);
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(b.id).run();
     return json({ sub: true, stato });
   }
@@ -315,6 +316,12 @@ async function chiaviVapid(env) {
 
 // Notifica "vuota": dice solo al telefono di svegliarsi. Il testo lo
 // compone il telefono stesso con i suoi dati, così qui non passa nulla.
+async function segnaEsito(env, id, tipo, stato) {
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS esiti (id TEXT PRIMARY KEY, t INTEGER NOT NULL, tipo TEXT, stato INTEGER)').run();
+    await env.DB.prepare('INSERT INTO esiti (id, t, tipo, stato) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t, tipo = excluded.tipo, stato = excluded.stato').bind(id, Date.now(), tipo, stato).run();
+  } catch (e) { /* solo diagnostica */ }
+}
 async function inviaPush(env, sub, v) {
   const aud = new URL(sub.endpoint).origin;
   const header = b64urlTesto(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
@@ -377,6 +384,7 @@ async function promemoria(env, daOrologio) {
     if (!dovuti.length) continue;
     v = v || await chiaviVapid(env);
     const stato = await inviaPush(env, JSON.parse(d.sub), v).catch(() => 0);
+    await segnaEsito(env, d.id, 'promemoria', stato);
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
     else if (stato >= 200 && stato < 300) await env.DB.prepare('UPDATE dispositivo SET inviato = ? WHERE id = ?').bind(adesso, d.id).run();
   }
@@ -405,6 +413,7 @@ async function campanello(env, mittente) {
   const v = await chiaviVapid(env);
   for (const d of lista) {
     const stato = await inviaPush(env, JSON.parse(d.sub), v).catch(() => 0);
+    await segnaEsito(env, d.id, 'campanello', stato);
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
     else await env.DB.prepare('INSERT INTO campanelli (id, t) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t').bind(d.id, ora).run();
   }
