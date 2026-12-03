@@ -2,7 +2,8 @@
 name: Prove
 on:
   push:
-    branches: [main]
+    # anche sui rami di lavoro (kenosis-…): le prove girano prima di unire a main
+    branches: [main, 'kenosis-**']
     paths:
       - 'nuova/**'
       - 'servizio/**'
