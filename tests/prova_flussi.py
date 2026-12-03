@@ -65,9 +65,9 @@ with sync_playwright() as p:
         pg.locator('button.cosa-az.ok').first.click(); pg.wait_for_timeout(500)
         print('4 avviso:', pg.inner_text('#toast')[:80].replace('\n', ' '))
 
-    # 5) Scadenze → Modifica → Elimina, poi Annulla
+    # 5) Scadenze → «Togli più scadenze dall'elenco» (in fondo, dalla 1.5) → Elimina, poi Annulla
     pg.evaluate("location.hash = '#/scadenze'"); pg.wait_for_timeout(400)
-    pg.click('a.pill:has-text("Modifica")'); pg.wait_for_timeout(400)
+    pg.click('a.btn:has-text("Togli più scadenze")'); pg.wait_for_timeout(400)
     n = pg.locator('button[data-action=elimina-voce-lista]').count()
     pg.locator('button[data-action=elimina-voce-lista]').first.click(); pg.wait_for_timeout(500)
     if pg.locator('.finestra').count():

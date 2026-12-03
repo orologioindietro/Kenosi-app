@@ -76,5 +76,24 @@ await prova('copia del giorno (dopo le 3)', async () => {
   const n = db.prepare('SELECT COUNT(*) AS n FROM copie').get().n;
   if (Number(ora) >= 3) assert.equal(n, 5); else assert.equal(n, 0);
 });
+// 1.5 — notifiche: tre messaggi scritti di fila devono dare tre avvisi (prima, uno ogni 15 secondi: gli altri si perdevano),
+// ognuno con il codice del suo messaggio; lo stato degli avvisi dice quali telefoni hanno l'iscrizione.
+await prova('tre messaggi di fila: tre avvisi, ognuno col suo messaggio', async () => {
+  await Promise.all(fondo); fondo.length = 0;
+  const inviati = [];
+  const fetchVero = globalThis.fetch;
+  globalThis.fetch = async (url, opz) => { if (String(url).startsWith('https://push.prova/')) { inviati.push({ url: String(url), corpo: opz && opz.body }); return new Response(null, { status: 201 }); } return fetchVero(url, opz); };
+  try {
+    for (const id of ['telmio1', 'telrita1']) assert.equal((await call('POST', '/api/dispositivo', { id, sub: { endpoint: 'https://push.prova/' + id }, ora: '08:30', momenti: [], novita: true }, T2)).s, 200);
+    for (const rif of ['msguno001', 'msgdue002', 'msgtre003']) assert.equal((await call('POST', '/api/campanello', { dispositivo: 'telmio1', rif }, T2)).s, 200);
+    await Promise.all(fondo); fondo.length = 0;
+    const aRita = inviati.filter(x => x.url.endsWith('/telrita1'));
+    assert.equal(aRita.length, 3, 'Rita deve ricevere 3 avvisi, non ' + aRita.length);
+    assert.equal(inviati.filter(x => x.url.endsWith('/telmio1')).length, 0, 'chi scrive non riceve il suo avviso');
+    const st = await call('GET', '/api/avvisi-stato?id=telrita1', undefined, T2);
+    assert.equal(st.j.versione, 5);
+    assert.ok(Array.isArray(st.j.telefoni) && st.j.telefoni.some(t => t.id === 'telrita1' && t.sub === true), 'lo stato degli avvisi elenca i telefoni con l\'iscrizione');
+  } finally { globalThis.fetch = fetchVero; }
+});
 await Promise.all(fondo);
 console.log(ok + ' prove superate');

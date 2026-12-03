@@ -31,6 +31,8 @@ jobs:
         run: node --no-warnings tests/prova_servizio.mjs
       - name: Avvisi cifrati (RFC 8291, decifrati come farebbe il telefono)
         run: node tests/prova_avvisi_cifrati.mjs servizio/kenosis-worker.js
+      - name: Avvisi della chat (un avviso per messaggio, etichette diverse)
+        run: node tests/prova_avvisi_chat.mjs
       - name: Sito e servizio locali
         run: |
           python -m http.server 8770 --bind localhost > /tmp/sito.log 2>&1 &
@@ -48,3 +50,5 @@ jobs:
         run: python tests/prova_accesso_chat_drive.py
       - name: Sicurezza
         run: python tests/prova_sicurezza.py
+      - name: Correzioni della 1.5
+        run: python tests/prova_correzioni_15.py

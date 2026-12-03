@@ -25,8 +25,8 @@ const MAX_RECORD = 200 * 1024;          // un record cifrato
 const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
-const NOVITA_OGNI_MS = 2 * 60 * 1000;   // le novità di qualche minuto arrivano in un solo avviso
-const VERSIONE_SERVIZIO = 4;
+const NOVITA_OGNI_MS = 60 * 1000;       // le novità dello stesso minuto arrivano in un solo avviso (prima 2 minuti)
+const VERSIONE_SERVIZIO = 5;
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -203,7 +203,9 @@ async function gestisci(request, env, ctx) {
   if (p === '/api/campanello' && m === 'POST') {
     const b = await request.json().catch(() => null);
     const da = b && ID_OK.test(b.dispositivo || '') ? b.dispositivo : null;
-    ctx.waitUntil(campanello(env, da, 'chat'));
+    // rif = il codice (casuale, già cifrato altrove) del messaggio: così ogni messaggio ha il suo avviso
+    const rif = b && ID_OK.test(b.rif || '') ? b.rif : null;
+    ctx.waitUntil(campanello(env, da, 'chat', rif));
     return json({ ok: true });
   }
 
@@ -270,7 +272,14 @@ async function gestisci(request, env, ctx) {
   if (p === '/api/avvisi-stato' && m === 'GET') {
     const id = url.searchParams.get('id') || '';
     const d = ID_OK.test(id) ? await env.DB.prepare('SELECT sub, inviato, agg FROM dispositivo WHERE id = ?').bind(id).first() : null;
-    return json({ giro: await leggiConfig(env, 'ultimoCron'), giroApp: await leggiConfig(env, 'ultimoGiro'), versione: VERSIONE_SERVIZIO, copia: await leggiConfig(env, 'ultimaCopia'), sub: !!(d && d.sub), inviato: d ? d.inviato : null, agg: d ? d.agg : null, contatto: !!env.CONTATTO });
+    // tutti i telefoni registrati: chi ha l'iscrizione agli avvisi e com'è andato l'ultimo (i nomi li sa solo l'app)
+    let telefoni = [];
+    try {
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS esiti (id TEXT PRIMARY KEY, t INTEGER NOT NULL, tipo TEXT, stato INTEGER)').run();
+      telefoni = (await env.DB.prepare('SELECT d.id, d.sub IS NOT NULL AS sub, d.agg, d.novita, e.t, e.tipo, e.stato FROM dispositivo d LEFT JOIN esiti e ON e.id = d.id ORDER BY d.agg DESC').all()).results
+        .map(r => ({ id: r.id, sub: !!r.sub, agg: r.agg || null, novita: !!r.novita, esito: r.t ? { t: new Date(r.t).toISOString(), tipo: r.tipo, stato: r.stato } : null }));
+    } catch (e) { telefoni = []; }
+    return json({ giro: await leggiConfig(env, 'ultimoCron'), giroApp: await leggiConfig(env, 'ultimoGiro'), versione: VERSIONE_SERVIZIO, copia: await leggiConfig(env, 'ultimaCopia'), sub: !!(d && d.sub), inviato: d ? d.inviato : null, agg: d ? d.agg : null, contatto: !!env.CONTATTO, telefoni });
   }
 
   // Un avviso di prova mandato adesso al telefono: fa la stessa strada degli avvisi veri.
@@ -509,16 +518,18 @@ async function novitaInSospeso(env) {
 }
 
 // Il campanello per una novità che non ha un orario (messaggio, posta): suona su tutti i telefoni
-// tranne quello di chi l'ha mandata. Al massimo uno ogni 15 secondi per telefono.
-async function campanello(env, mittente, tipo) {
+// tranne quello di chi l'ha mandata. Ogni messaggio della chat suona (prima: uno ogni 15 secondi,
+// e i messaggi scritti di fila si perdevano). La posta, che arriva a pacchi, al massimo una volta al minuto.
+async function campanello(env, mittente, tipo, rif) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS campanelli (id TEXT PRIMARY KEY, t INTEGER NOT NULL)').run();
   const { results } = await env.DB.prepare('SELECT d.id, d.sub, c.t FROM dispositivo d LEFT JOIN campanelli c ON c.id = d.id WHERE d.sub IS NOT NULL').all();
   const ora = Date.now();
-  const lista = results.filter(d => d.id !== mittente && !(d.t && ora - d.t < 15000));
+  const pausa = tipo === 'posta' ? 60000 : 0;
+  const lista = results.filter(d => d.id !== mittente && !(pausa && d.t && ora - d.t < pausa));
   if (!lista.length) return;
   const v = await chiaviVapid(env);
   for (const d of lista) {
-    const stato = await inviaPush(env, JSON.parse(d.sub), v, { k: tipo || 'chat' }).catch(() => 0);
+    const stato = await inviaPush(env, JSON.parse(d.sub), v, rif ? { k: tipo || 'chat', r: rif } : { k: tipo || 'chat' }).catch(() => 0);
     await segnaEsito(env, d.id, 'campanello', stato);
     if (stato === 404 || stato === 410) await env.DB.prepare('UPDATE dispositivo SET sub = NULL WHERE id = ?').bind(d.id).run();
     else await env.DB.prepare('INSERT INTO campanelli (id, t) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t').bind(d.id, ora).run();

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F2EA">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Kenosis 1.0">
+<meta name="apple-mobile-web-app-title" content="Kenosis">
 <title>Kenosis</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../icon-192.png">
@@ -29,7 +29,7 @@ body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.42 -apple-sy
 a{color:var(--greenink)}
 button{font:inherit;color:inherit}
 #app{max-width:var(--col);margin:0 auto;min-height:100vh;padding-bottom:calc(160px + env(safe-area-inset-bottom))}
-body.grande #app,body.grande nav.bottom .in,body.grande .fab,body.grande #toast{zoom:1.14}
+body.grande #app{zoom:1.14}
 @media (min-width:900px){:root{--col:780px}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 
 /* testata */
@@ -90,6 +90,7 @@ button.row{cursor:pointer}
 .kv:last-child{border-bottom:0}
 .kv .k{width:128px;flex:none;color:var(--ink2);font-size:15px}
 .kv .v{flex:1;font-weight:650;overflow-wrap:anywhere}
+.kv .v a{display:inline-block;padding:12px 0;margin:-12px 0}
 .tag{display:inline-block;font-size:13px;font-weight:800;padding:3px 8px;border-radius:7px;background:var(--greenbg);color:var(--greenink)}
 .tag.plum{background:var(--plumbg);color:var(--plum)}
 .tag.rust{background:var(--rust);color:#fff}
@@ -205,9 +206,6 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);borde
 .cosa-link{flex:1;min-width:0;text-decoration:none;color:inherit;display:flex}
 .cosa .row-title{font-size:18px}
 .cosa .row-meta{font-size:15px}
-.cosa-az{flex:none;min-height:52px;padding:0 16px;border-radius:14px;border:0;font-size:17px;font-weight:800;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer;font-family:inherit}
-.cosa-az.ok{background:var(--ok);color:#fff}
-.cosa-az.p{background:var(--green);color:#fff}
 .gia{display:flex;align-items:center;gap:12px;padding:14px;background:var(--okbg);border:1px solid var(--okline);border-radius:18px;text-decoration:none;color:var(--ok)}
 .gia b{flex:1;font-size:18px}
 .gia .tondo{width:44px;height:44px;border-radius:22px;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
@@ -256,10 +254,17 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;background:rgba(255,253,249,.9
 nav.bottom .in{display:flex;width:100%;max-width:var(--col)}
 nav.bottom a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--ink2);text-decoration:none;font-size:12.5px;font-weight:700;min-height:54px}
 nav.bottom a.on{color:var(--green)}
-#toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 10px 10px 18px;border-radius:16px;font-size:16px;font-weight:650;width:max-content;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;display:flex;align-items:center;gap:12px;min-height:52px}
+/* «Salvato», «Pagato · Annulla»: sempre nello stesso posto, centrato sopra la barra in basso
+   (sopra la tastiera, se è aperta: --tastiera lo calcola avvisa()) */
+#toast{position:fixed;left:12px;right:12px;margin:0 auto;bottom:calc(92px + env(safe-area-inset-bottom) + var(--tastiera,0px));width:max-content;max-width:min(520px,calc(100vw - 24px));background:var(--ink);color:#fff;padding:8px 8px 8px 18px;border-radius:14px;font-size:17px;font-weight:650;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;display:flex;align-items:center;gap:12px;min-height:60px;box-shadow:0 8px 24px rgba(43,27,11,.28)}
 #toast.show{opacity:1;pointer-events:auto}
-#toast button{background:#fff;color:var(--ink);border:0;border-radius:11px;font-weight:800;padding:0 14px;min-height:40px;cursor:pointer}
+#toast span{flex:1;min-width:0;overflow-wrap:anywhere}
+#toast button{flex:none;background:#fff;color:var(--ink);border:0;border-radius:10px;font-size:17px;font-weight:800;padding:0 16px;min-height:44px;cursor:pointer}
 #toast button.hidden{display:none}
+body.grande #toast{font-size:19px}
+/* nella chat c'è la riga per scrivere: il messaggio sta sopra di lei */
+body.in-chat #toast{bottom:calc(164px + env(safe-area-inset-bottom) + var(--tastiera,0px))}
+body.grande nav.bottom a{font-size:13px}
 .lockwrap{min-height:80vh;display:flex;flex-direction:column;justify-content:center}
 body.drag::after{content:"Lascia qui il file";position:fixed;inset:12px;border:3px dashed var(--acqua);border-radius:20px;background:rgba(228,243,251,.94);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:var(--greenink);z-index:20;pointer-events:none}
 .cal12{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
@@ -311,14 +316,6 @@ nav.bottom a.agg span{margin-top:-2px}
 .storia{display:flex;flex-direction:column;gap:0}
 .altre-domani{display:block;text-align:center;font-weight:700;padding:10px;text-decoration:none}
 /* 0.6 — la data di una scadenza, grande e colorata: si vede prima di tutto il resto */
-.bdata{width:60px;min-height:64px;flex:none;border-radius:14px;background:var(--greenbg);color:var(--greenink);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:5px 2px;text-align:center}
-.bdata b{font-size:25px;font-weight:850;letter-spacing:-.02em}
-.bdata span{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.03em}
-.bdata small{font-size:12px;font-weight:700;opacity:.85}
-.bdata.rust{background:var(--rust);color:#fff}
-.bdata.amber{background:#F6D88A;color:#4A3505}
-.bdata.oggi{background:var(--green);color:#fff}
-.bdata.grigia{background:var(--line2);color:var(--ink2)}
 .quando-scade{font-weight:800}
 .quando-scade.rust{color:var(--rust)}
 .quando-scade.amber{color:var(--amber)}
@@ -343,8 +340,6 @@ nav.bottom a.agg span{margin-top:-2px}
 .hero .h-importo{font-size:34px;font-weight:850;letter-spacing:-.02em;line-height:1.1}
 .hero .h-sub{font-size:16px;font-weight:700;margin-top:4px}
 .hero.rust{background:var(--rustbg);border-color:var(--rustline)}
-.hero .bdata{width:72px;min-height:78px}
-.hero .bdata b{font-size:30px}
 .btn-grande{min-height:62px;font-size:19px;border-radius:16px}
 .riga-pagato{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);text-decoration:none;color:inherit}
 .riga-pagato .rp-importo{font-weight:850;font-size:17px;flex:none}
@@ -363,13 +358,9 @@ input.codice-in{font:700 21px/1.3 ui-monospace,"SF Mono",Menlo,Consolas,monospac
 .passi li{counter-increment:p;display:flex;gap:10px;font-size:16px;line-height:1.4}
 .passi li::before{content:counter(p);width:28px;height:28px;flex:none;border-radius:14px;background:var(--green);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}
 /* campo della scadenza: in primo piano, con le scorciatoie */
-.campo-data{background:var(--amberbg);border:2px solid #E9C76A;border-radius:16px;padding:12px 12px 14px}
-.campo-data>label,.campo-data>.lab{font-size:18px!important;display:flex;align-items:center;gap:8px}
-.campo-data input[type=date]{font-size:20px;font-weight:750;min-height:56px;background:#fff}
 .rapide{display:flex;flex-wrap:wrap;gap:6px}
 .rapide button{min-height:44px;padding:0 13px;border-radius:12px;border:1px solid #E1C77E;background:#fff;font-weight:750;font-size:15px;cursor:pointer;color:var(--ink)}
 .rapide button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-.data-letta{font-size:15px;font-weight:800;color:var(--amber)}
 /* gruppi di scelte con un titolo (pagamenti) */
 .gruppo-scelte{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .gruppo-scelte .gs-tit{font-size:14px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;margin-top:6px;display:flex;align-items:center;gap:6px}
@@ -489,13 +480,16 @@ a.cosa{text-decoration:none;color:inherit}
 .dicon.verde{background:var(--ok);color:#fff}
 .cosa-ora{width:56px;height:56px;flex:none;border-radius:12px;background:var(--neutro);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700}
 .cosa.rust .cosa-ora{background:var(--rust);color:#fff}
-.cosa-az{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:auto;min-width:72px;max-width:104px;min-height:64px;padding:4px;border-radius:12px;font-size:15px;font-weight:700;text-align:center;flex:none;line-height:1.15}
-.cosa-az.ok{background:var(--ok);color:#fff}
-.cosa-az.p{background:var(--green);color:#fff}
-.cosa-az.rosso{background:var(--rust);color:#fff;border:0;cursor:pointer}
-.bdata{width:56px;height:56px;min-height:56px;border-radius:12px;background:var(--neutro);color:var(--ink);padding:4px 2px}
-.bdata b{font-size:20px;font-weight:700}
-.bdata span{font-size:15px;font-weight:600;text-transform:none;letter-spacing:0}
+/* il pulsante nella riga (Pagato, Fatto, Segna, Apri): bordo e parola, non un blocco pieno; resta da 44 px */
+.cosa-az{flex:none;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;min-height:52px;padding:4px 8px;border-radius:12px;border:1.5px solid currentColor;background:var(--card);font-family:inherit;font-size:16px;font-weight:700;line-height:1.1;text-align:center;text-decoration:none;cursor:pointer;white-space:nowrap}
+.cosa-az.ok{color:var(--ok)}
+.cosa-az.p{color:var(--green)}
+.cosa-az.rosso{color:var(--rust)}
+.cosa-az svg{width:18px;height:18px}
+/* il quadratino della data nelle righe («30 nov»): misure fisse, niente che lo deformi */
+.bdata{width:56px;height:56px;flex:none;border-radius:12px;background:var(--neutro);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;line-height:1;text-align:center;overflow:hidden}
+.bdata b{display:block;font-size:21px;font-weight:750;letter-spacing:-.02em}
+.bdata span{display:block;font-size:15px;font-weight:600}
 .bdata small{display:none}
 .bdata.rust{background:var(--rust);color:#fff}
 .bdata.amber{background:var(--amberblk);color:#3A2800}
@@ -548,8 +542,16 @@ input[type=text],input[type=number],input[type=date],input[type=time],input[type
 .actions{gap:8px;margin-top:24px}
 .stepper,.orari .ora{border-radius:12px}
 .campo-data{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
-.campo-data>label,.campo-data>.lab{font-size:17px!important}
-.campo-data input[type=date]{font-size:17px;font-weight:600;min-height:56px;background:var(--card)}
+.campo-data>label,.campo-data>.lab{font-size:17px;display:flex;align-items:center;gap:8px}
+/* il riquadro della data: lo disegna l'app (vestiDate), il campo vero è trasparente sopra e apre il selettore */
+.data-box{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:56px;padding:0 14px 0 16px;border:1px solid var(--btnline);border-radius:12px;background:var(--card);color:var(--ink);font-size:17px;font-weight:650;overflow:hidden}
+.data-box .data-vista{flex:1;min-width:0;line-height:1.2;padding:6px 0;overflow-wrap:anywhere}
+.two .data-box{padding:0 10px 0 12px;gap:6px}
+.data-box.vuota .data-vista{color:var(--ink2);font-weight:500}
+.data-box svg{flex:none;color:var(--green)}
+.data-box input{position:absolute;inset:0;width:100%!important;height:100%!important;min-height:0!important;margin:0;padding:0!important;border:0!important;opacity:0;-webkit-appearance:none;appearance:none;font-size:17px;cursor:pointer;z-index:1}
+.data-box:focus-within{outline:3px solid var(--greenline);border-color:var(--acqua)}
+.campo-data .data-box{font-size:19px}
 .rapide{gap:8px}
 .rapide button{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--btnline);background:var(--card);font-size:15px;font-weight:600}
 .rapide button.on{background:var(--green);border-color:var(--green);color:#fff}
@@ -565,7 +567,6 @@ input[type=text],input[type=number],input[type=date],input[type=time],input[type
 nav.segm{margin:0 16px 16px}
 .pad nav.segm{margin:0 0 16px}
 .two>*,.field{min-width:0}
-input[type=date],input[type=time]{min-width:0;width:100%;max-width:100%}
 .segm a{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;text-decoration:none;color:var(--ink);font-size:15px;font-weight:600;text-align:center;line-height:1.2;padding:4px 2px}
 .segm a.on{background:var(--card);box-shadow:0 1px 3px rgba(43,27,11,.18);font-weight:700}
 .segm.due a{min-height:56px}
@@ -622,8 +623,6 @@ nav.bottom{padding:8px 4px calc(12px + env(safe-area-inset-bottom))}
 nav.bottom a{font-size:15px;font-weight:600;gap:4px;min-height:56px;color:var(--ink2)}
 nav.bottom a.on{color:var(--green);font-weight:700}
 /* avvisi e finestre */
-#toast{border-radius:12px;font-size:17px;min-height:64px;bottom:calc(100px + env(safe-area-inset-bottom))}
-#toast button{min-height:48px;border-radius:8px;font-size:17px}
 .finestra{border-radius:20px}
 .finestra h2{font-size:20px}
 .fin-ic{border-radius:999px}
@@ -656,15 +655,18 @@ nav.bottom a.on .tab-t{font-weight:800}
 nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height:19px;line-height:19px;font-size:11.5px;padding:0 5px;border:2px solid #FFFDF9;box-sizing:content-box}
 
 /* Oggi: testata e schede più ariose */
-.oggi-testa{padding:calc(10px + env(safe-area-inset-top)) 16px 6px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-.oggi-testa .kicker{margin:0 0 2px;font-size:14px;font-weight:600;color:var(--ink2);text-transform:none;letter-spacing:0}
+.oggi-testa{padding:calc(10px + env(safe-area-inset-top)) 16px 6px}
+.oggi-testa .riga{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.oggi-testa .kicker{margin:0 0 2px;font-size:15px;font-weight:600;color:var(--ink2);text-transform:none;letter-spacing:0}
 .oggi-testa h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
 .oggi-testa .dx{display:flex;gap:8px;align-items:center;flex:none;padding-bottom:2px}
 .tondo-piu{width:44px;height:44px;border-radius:22px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none}
-.schede{display:flex;gap:8px;margin:8px 16px 14px;padding:4px;background:var(--neutro);border-radius:14px}
-.schede a{flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;text-decoration:none;color:var(--ink2);font-size:15.5px;font-weight:650;white-space:nowrap}
+/* schede Adesso / Più tardi / Fatto: larghe quanto serve, il numero sempre dentro con il suo margine;
+   se lo spazio non basta (320 px, testo grande) il numero va sotto la parola invece di uscire */
+.schede{display:flex;gap:4px;margin:8px 16px 14px;padding:4px;background:var(--neutro);border-radius:14px}
+.schede a{flex:1 1 auto;min-width:0;min-height:48px;padding:4px 10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:6px;row-gap:2px;border-radius:10px;text-decoration:none;color:var(--ink2);font-size:16px;font-weight:650;white-space:nowrap;text-align:center}
 .schede a.on{background:var(--card);color:var(--ink);font-weight:800;box-shadow:0 1px 3px rgba(43,27,11,.16)}
-.schede a i{font-style:normal;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:rgba(74,44,12,.1);font-size:13px;font-weight:800;line-height:22px;text-align:center;color:var(--ink)}
+.schede a i{font-style:normal;flex:none;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:rgba(74,44,12,.1);font-size:14px;font-weight:800;line-height:24px;text-align:center;color:var(--ink)}
 .schede a.on i{background:var(--green);color:#fff}
 .schede a i.rosso{background:var(--rust);color:#fff}
 .sotto-titolo{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin:18px 4px 8px}
@@ -679,7 +681,6 @@ nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height
 .cosa .dicon,.cosa .cosa-ora{width:48px;height:48px;border-radius:12px}
 .cosa .cosa-ora{font-size:15.5px}
 .cosa .chev{flex:none;color:var(--ink2);opacity:.7;align-self:center}
-.cosa-az{min-width:64px;min-height:52px;font-size:14.5px;border-radius:12px}
 
 /* liste raggruppate (diario): una scheda per giorno, righe separate da una linea sottile */
 .lista{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -691,12 +692,12 @@ nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height
 .giorno-testa{margin:20px 4px 8px;font-size:14px}
 .seg{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 6px;padding:2px 16px 4px;-webkit-overflow-scrolling:touch}
 .seg::-webkit-scrollbar{display:none}
-.seg a,.seg button{flex:none;min-height:40px;padding:0 14px;font-size:14.5px}
+.seg a,.seg button{flex:none;min-height:44px;padding:0 16px;font-size:16px}
 
 /* chat: a chi scrivi */
 .conv{display:flex;gap:8px;overflow-x:auto;margin:-4px -16px 4px;padding:2px 16px 6px;scrollbar-width:none}
 .conv::-webkit-scrollbar{display:none}
-.conv a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--btnline);background:var(--card);color:var(--ink);text-decoration:none;font-size:15px;font-weight:650}
+.conv a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--btnline);background:var(--card);color:var(--ink);text-decoration:none;font-size:16px;font-weight:650}
 .conv a.on{background:var(--green);border-color:var(--green);color:#fff}
 .conv-n{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--rust);color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
 .letto{margin:2px 10px 10px;font-size:13.5px}
@@ -704,6 +705,22 @@ nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height
 .msg .ora{font-size:13px}
 .msg .chi{font-size:14px}
 .chat-giorno{font-size:13.5px}
+/* chat: chi legge i messaggi vecchi non viene riportato giù; se arriva qualcosa, lo dice questo pulsante */
+.chat-nuovi{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(164px + env(safe-area-inset-bottom));z-index:7;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--green);color:#fff;font:inherit;font-size:17px;font-weight:700;box-shadow:0 6px 18px rgba(43,27,11,.3);cursor:pointer}
+
+/* scadenza: l'ultima volta segnata, con Annulla; Modifica / Sospendi / Elimina in un gruppo solo */
+.ultima-volta{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:12px 12px 12px 16px;border-radius:16px;background:var(--okbg);border:1px solid var(--okline);color:var(--oktxt)}
+.ultima-volta>svg{flex:none}
+.uv-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.uv-testo b{font-size:17px}
+.uv-testo span{font-size:15px;color:var(--ink2)}
+.uv-annulla{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--rust);background:var(--card);color:var(--rust);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.group.gestisci{margin-top:12px}
+.group.gestisci .gi svg:first-child{flex:none;color:var(--green)}
+.group.gestisci .gi.rosso .row-title,.group.gestisci .gi.rosso svg{color:var(--rust)}
+.riga-evento{cursor:pointer}
+/* parole lunghe («Accompagnamenti», «Manutenzioni») nei riquadri stretti: vanno a capo invece di uscire */
+.riq b,.tile b,.scelta .row-title,.row-title,.cosa .row-title,.due-grandi b,.sommario span,.kv .v,.hero .h-importo{overflow-wrap:anywhere;min-width:0}
 </style>
 </head>
 <body>
@@ -718,7 +735,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.4 (prova)';
+const VERSIONE = '1.5 (prova)';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
@@ -909,14 +926,18 @@ function fmt(s) {
 }
 // Data senza "oggi" o "ieri": per le frasi come "dal 25 nov" ("dal oggi" non si dice).
 function fmtD(s) { if (!s) return '—'; const d = aData(s); return d.getDate() + ' ' + MESI[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''); }
-function fmtLungo(s) { const d = aData(s); return GIORNI_L[d.getDay()] + ' ' + d.getDate() + ' ' + MESI_L[d.getMonth()] + ' ' + d.getFullYear(); }
+// Il formato di tutte le date: breve, con il giorno della settimana («mer 3 dic»; l'anno solo se non è quest'anno).
+const GIORNI = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+function fmtBreve(s, conAnno) { const d = aData(s); return GIORNI[d.getDay()] + ' ' + d.getDate() + ' ' + MESI[d.getMonth()] + (conAnno || d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''); }
+function fmtLungo(s) { return fmtBreve(s); }
+// Solo per la testata di Oggi: «Giovedì 3 dicembre»
+function fmtTitolo(s) { const d = aData(s); return GIORNI_L[d.getDay()] + ' ' + d.getDate() + ' ' + MESI_L[d.getMonth()]; }
 function fmtGiorno(s) {
   const n = giorniTra(oggi(), s);
   if (n === 0) return 'Oggi';
   if (n === -1) return 'Ieri';
   if (n === 1) return 'Domani';
-  const d = aData(s);
-  return GIORNI_L[d.getDay()] + ' ' + d.getDate() + ' ' + MESI_L[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '');
+  return fmtBreve(s);
 }
 function fmtOra(o) { return o ? String(o).replace(/^0(\d)/, '$1') : ''; }
 function euro(n) { return n == null || isNaN(n) ? '' : Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }); }
@@ -1691,7 +1712,7 @@ function campoData(id, nome, etichetta, valore, opz = {}) {
   return '<div class="field campo-data"><label for="f-' + id + '">' + ic('cal', 22, 2.2) + ' ' + esc(etichetta) + '</label>' +
     (opz.senzaRapide ? '' : '<div class="rapide">' + rapide.map(([g, t]) => '<button type="button" class="' + (valore && dataRapida(g) === valore ? 'on' : '') + '" data-action="data-rapida" data-per="f-' + id + '" data-g="' + g + '">' + t + '</button>').join('') + '</div>') +
     '<input type="date" id="f-' + id + '" name="' + nome + '" value="' + esc(valore || '') + '" data-data-letta="dl-' + id + '"' + (opz.max ? ' max="' + esc(opz.max) + '"' : '') + '>' +
-    '<span class="data-letta" id="dl-' + id + '">' + (dataValida(valore) ? esc(fmtLungo(valore)) : '') + '</span>' +
+    '<span class="data-letta" id="dl-' + id + '">' + (dataValida(valore) ? esc(quandoE(valore)) : '') + '</span>' +
     (opz.hint ? '<span class="hint">' + opz.hint + '</span>' : '') + '<p class="err" id="err-' + id + '"></p></div>';
 }
 function dataRapida(g) {
@@ -1718,11 +1739,43 @@ azioni['data-rapida'] = el => {
   i.dispatchEvent(new Event('change', { bubbles: true }));
   el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el));
 };
-document.addEventListener('change', ev => {
+// I campi data. Su iPhone il campo nativo si deforma (altezza che cambia, larghezza che non rispetta il
+// riquadro, testo centrato o tagliato): il riquadro lo disegna l'app, con la data nel formato di sempre
+// («gio 3 dic»), e sopra c'è il campo vero, trasparente, che al tocco apre il selettore del telefono.
+function vestiDate(radice) {
+  radice.querySelectorAll('input[type=date]:not([data-vestito]), input[type=time]:not([data-vestito])').forEach(i => {
+    i.dataset.vestito = '1';
+    const box = document.createElement('span');
+    box.className = 'data-box' + (i.type === 'time' ? ' ora-box' : '');
+    box.innerHTML = '<span class="data-vista" aria-hidden="true"></span>' + ic(i.type === 'time' ? 'clock' : 'cal', 22, 2.2);
+    i.parentNode.insertBefore(box, i);
+    box.insertBefore(i, box.firstChild);
+    vistaData(i);
+  });
+}
+function vistaData(i) {
+  const box = i.parentElement;
+  const v = box && box.classList.contains('data-box') ? box.querySelector('.data-vista') : null;
+  if (!v) return;
+  const ok = i.type === 'time' ? oraValida(i.value) : dataValida(i.value);
+  v.textContent = ok ? (i.type === 'time' ? fmtOra(i.value) : fmtBreve(i.value)) : 'Scegli';
+  box.classList.toggle('vuota', !ok);
+  const out = i.dataset.dataLetta ? document.getElementById(i.dataset.dataLetta) : null;
+  if (out) out.textContent = ok && i.type === 'date' ? quandoE(i.value) : '';
+}
+// «tra 12 giorni», «oggi», «3 giorni fa»: sotto la data, per non doverla contare a mente
+function quandoE(d) {
+  const n = giorniTra(oggi(), d);
+  return n === 0 ? 'Oggi' : n === 1 ? 'Domani' : n === -1 ? 'Ieri' : n > 0 ? 'Tra ' + plur(n, 'giorno', 'giorni') : plur(-n, 'giorno', 'giorni') + ' fa';
+}
+['change', 'input'].forEach(t => document.addEventListener(t, ev => {
   const i = ev.target;
-  if (!i || !i.dataset || !i.dataset.dataLetta) return;
-  const out = document.getElementById(i.dataset.dataLetta);
-  if (out) out.textContent = dataValida(i.value) ? fmtLungo(i.value) : '';
+  if (i && i.matches && i.matches('input[type=date], input[type=time]')) vistaData(i);
+}));
+// Sul computer il campo trasparente non apre il calendario da solo: lo si chiede noi.
+document.addEventListener('click', ev => {
+  const i = ev.target;
+  if (i && i.matches && i.matches('.data-box input') && matchMedia('(pointer: fine)').matches && i.showPicker) { try { i.showPicker(); } catch (e) { /* non permesso */ } }
 });
 // Le opzioni che servono di rado: chiuse, si aprono con un tocco.
 function altreOpzioni(html, titolo = 'Altre opzioni') {
@@ -1764,8 +1817,19 @@ function urlDi(blob) { const u = URL.createObjectURL(blob); urlAperti.push(u); r
 
 let toastTimer = null;
 let toastAnnulla = null;
+// La tastiera dell'iPhone copre il fondo dello schermo: il messaggio sale sopra di lei.
+function posizionaToast() {
+  const vv = window.visualViewport;
+  const sotto = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty('--tastiera', (sotto > 80 ? Math.round(sotto - 60) : 0) + 'px');
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', posizionaToast); visualViewport.addEventListener('scroll', posizionaToast); }
 function avvisa(msg, annulla) {
   const t = document.getElementById('toast');
+  // dopo «Salva» la tastiera non serve più: chiudendola, il messaggio compare al suo posto e non a metà schermo
+  const a = document.activeElement;
+  if (a && a.matches && a.matches('input, textarea, select') && !a.closest('.scrivi')) a.blur();
+  posizionaToast();
   document.getElementById('toast-t').textContent = msg;
   const b = document.getElementById('toast-b');
   toastAnnulla = annulla || null;
@@ -1804,7 +1868,7 @@ function chiedi(opz) {
     const velo = document.createElement('div');
     velo.className = 'velo';
     const scelte = (opz.scelte || []).concat(opz.senzaAnnulla ? [] : [{ valore: null, testo: opz.annulla || 'Annulla' }]);
-    const cls = t => t === 'primary' ? 'btn-primary' : t === 'ok' ? 'btn-ok' : t === 'danger' ? 'btn-danger-pieno' : '';
+    const cls = t => t === 'primary' ? 'btn-primary' : t === 'ok' ? 'btn-ok' : t === 'danger' ? 'btn-danger-pieno' : t === 'danger-chiaro' ? 'btn-danger' : '';
     velo.innerHTML = '<div class="finestra" role="dialog" aria-modal="true" aria-labelledby="fin-t">' +
       (opz.icona ? '<div class="fin-ic ' + (opz.tono || '') + '">' + ic(opz.icona, 30) + '</div>' : '') +
       '<h2 id="fin-t">' + esc(opz.titolo || '') + '</h2>' + (opz.testo ? '<div class="fin-testo">' + opz.testo + '</div>' : '') +
@@ -2022,11 +2086,11 @@ function vOggi(q) {
   const listaArrivo = righeInArrivo(t);
   const listaFatto = vociFatto('', '').filter(x => x.data === t && !x.registro).sort((a, b) => (b.ord || '').localeCompare(a.ord || '')).map(it => rigaDiario(it));
   const doppi = bannerDoppi();
-  const giorno = fmtLungo(t).replace(/ \d{4}$/, '');
+  const giorno = fmtTitolo(t);
   titoloPagina = 'Oggi';
-  let h = '<header class="oggi-testa"><div><div class="kicker">' + esc(giorno.charAt(0).toUpperCase() + giorno.slice(1)) + '</div><h1>Oggi</h1></div><div class="dx">' +
+  let h = '<header class="oggi-testa"><div class="kicker">' + esc(giorno.charAt(0).toUpperCase() + giorno.slice(1)) + '</div><div class="riga"><h1>Oggi</h1><div class="dx">' +
     '<a class="icon-btn iniziale" href="#/impostazioni" aria-label="Impostazioni e notifiche">' + esc((utente() || '?').charAt(0)) + '</a>' +
-    '<a class="pill pieno" href="#/aggiungi">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a></div></header>';
+    '<a class="pill pieno" href="#/aggiungi">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a></div></div></header>';
   h += strisciaOggi();
   const ritardo = listaAdesso.filter(x => x.indexOf('<div class="cosa rust') === 0).length;
   const n = listaAdesso.length;
@@ -2331,7 +2395,8 @@ function vScadenze(q) {
   }
   const mod = q.get('modifica') === '1' && vista !== 'fatte';
   const base = '#/scadenze?vista=' + vista;
-  let h = testata('Scadenze', mod ? { fine: base } : { modifica: vista === 'fatte' ? null : base + '&modifica=1', aggiungi: '#/aggiungi?da=scadenze' }) + '<main class="pad">';
+  // in alto un solo pulsante (Aggiungi); «togli più scadenze» scende in fondo all'elenco
+  let h = testata('Scadenze', mod ? { fine: base } : { aggiungi: '#/aggiungi?da=scadenze' }) + '<main class="pad">';
   if (mod) h += '<p class="hint" style="margin:0 0 16px">Tocca «Elimina» sulla scadenza da togliere. Per qualche secondo puoi ancora annullare.</p>';
   else h += rigaMail();
   h += '<nav class="segm" aria-label="Scadenze">' + [['pagare', 'Da pagare'], ['fare', 'Da fare'], ['fatte', 'Già fatte']].map(([k, t]) => '<a href="#/scadenze?vista=' + k + '"' + (k === vista ? ' class="on" aria-current="page"' : '') + '>' + t + '</a>').join('') + '</nav>';
@@ -2369,6 +2434,7 @@ function vScadenze(q) {
     const pg = servizioDiTipo('pagamenti');
     if (pg) h += '<a class="btn btn-sm" style="margin-top:24px" href="#/servizio/' + pg.id + '">' + ic('grid', 20) + ' Per sezione: bollette, assicurazioni…</a>';
   }
+  if (!mod && l.length) h += '<a class="btn btn-sm" style="margin-top:8px" href="' + base + '&modifica=1">' + ic('trash', 20) + ' Togli più scadenze dall\'elenco</a>';
   return h + '</main>' + barra('scadenze');
 }
 azioni['elimina-voce-lista'] = async el => {
@@ -2437,6 +2503,68 @@ function calendario(eventi) {
     esc(m.mese) + '<b aria-hidden="true">' + (m.n ? (m.n > 1 ? m.n : '✓') : '–') + '</b></div>').join('') + '</div>';
 }
 
+// L'ultima volta segnata (pagato, fatto), in cima alla pagina, con «Annulla» sempre a portata:
+// per un tocco sbagliato non bisogna più cercare niente.
+const parolaEvento = e => e.tipo === 'pagato' ? (e.come === 'Addebito in banca' ? 'controllato' : 'pagato') : 'fatto';
+function ultimaVoltaDi(v) { return S.eventi.filter(e => e.voceId === v.id && (e.tipo === 'pagato' || e.tipo === 'fatto')).sort(recenti)[0] || null; }
+function boxUltimaVolta(v) {
+  const e = ultimaVoltaDi(v);
+  if (!e || giorniTra(e.data, oggi()) > 60) return '';
+  const p = parolaEvento(e);
+  return '<div class="ultima-volta">' + ic('check', 24, 2.6) + '<div class="uv-testo"><b>' + esc(p.charAt(0).toUpperCase() + p.slice(1) + ' ' + fmtGiorno(e.data).toLowerCase()) + '</b>' +
+    '<span>' + esc([e.chi ? 'da ' + e.chi : '', e.importo != null ? euro(e.importo) : ''].filter(Boolean).join(' · ')) + '</span></div>' +
+    '<button class="uv-annulla" data-action="annulla-evento" data-id="' + e.id + '">Annulla</button></div>';
+}
+// Modifica, Sospendi, Elimina: sempre qui, subito sotto i dati, con le parole
+function gestisciVoce(v) {
+  const pag = ePagamento(v);
+  return '<div class="group gestisci">' +
+    '<a class="gi" href="#/nuova-voce?id=' + v.id + '">' + ic('edit', 22, 2.2) + '<span class="row-main"><span class="row-title">Modifica</span><span class="row-meta">Nome, data, ' + (pag ? 'importo, ' : '') + 'quando si ripete</span></span>' + ic('chev', 20) + '</a>' +
+    '<button class="gi" data-action="sospendi-voce" data-id="' + v.id + '">' + ic(v.attiva === false ? 'check' : 'clock', 22, 2.2) + '<span class="row-main"><span class="row-title">' + (v.attiva === false ? 'Riattiva' : 'Sospendi') + '</span><span class="row-meta">' + (v.attiva === false ? 'Torna tra le scadenze' : 'Non ricordar' + (pag ? 'lo' : 'la') + ' più, ma tienil' + (pag ? 'o' : 'a') + ' nello storico') + '</span></span></button>' +
+    '<button class="gi rosso" data-action="elimina-voce" data-id="' + v.id + '">' + ic('trash', 22, 2.2) + '<span class="row-main"><span class="row-title">Elimina</span><span class="row-meta">Per qualche secondo puoi annullare</span></span></button></div>';
+}
+// Una riga dello storico: si tocca e si può annullare quella volta
+function rigaStorico(e, v) {
+  const t = testoEvento(e);
+  const doc = e.docId ? documento(e.docId) : null;
+  const meta = [fmtGiorno(e.data), t.meta, doc ? 'ricevuta' : null].filter(Boolean).join(' · ');
+  return '<button class="row riga-evento" data-action="apri-evento" data-id="' + e.id + '"><span class="dicon">' + ic(e.tipo === 'pagato' ? 'euro' : 'check', 20) + '</span>' +
+    '<span class="row-main"><span class="row-title">' + esc(parolaEvento(e).charAt(0).toUpperCase() + parolaEvento(e).slice(1) + (e.scadenza ? ' · scadenza del ' + fmtD(e.scadenza) : '')) + '</span><span class="row-meta">' + esc(meta) + '</span></span>' + ic('chev', 20) + '</button>';
+}
+azioni['apri-evento'] = async el => {
+  const e = S.eventi.find(x => x.id === el.dataset.id);
+  if (!e) return;
+  const doc = e.docId ? documento(e.docId) : null;
+  const p = parolaEvento(e);
+  const scelta = await chiedi({ titolo: p.charAt(0).toUpperCase() + p.slice(1) + ' ' + fmtGiorno(e.data).toLowerCase(), icona: 'check',
+    testo: '<p>' + esc([e.chi ? 'Segnato da ' + e.chi : '', e.importo != null ? euro(e.importo) : '', e.come ? e.come.toLowerCase() : '', e.nota || ''].filter(Boolean).join(' · ')) + '</p>',
+    scelte: (doc ? [{ valore: 'doc', testo: 'Vedi la ricevuta' }] : []).concat([{ valore: 'annulla', testo: 'Annulla «' + p + '»', tipo: 'danger-chiaro' }]), annulla: 'Chiudi' });
+  if (scelta === 'doc') vai('#/doc/' + doc.id);
+  if (scelta === 'annulla') await annullaEvento(e);
+};
+azioni['annulla-evento'] = async el => { const e = S.eventi.find(x => x.id === el.dataset.id); if (e) await annullaEvento(e); };
+// Togliere un «pagato» o un «fatto» segnato per sbaglio. Se è l'ultima volta segnata e la scadenza
+// era andata avanti per colpa sua, la scadenza torna com'era. Con «Annulla» per qualche secondo.
+async function annullaEvento(e) {
+  const v = e.voceId ? voce(e.voceId) : null;
+  const primaV = v ? JSON.parse(JSON.stringify(v)) : null;
+  const copia = JSON.parse(JSON.stringify(e));
+  let torna = false;
+  if (v && e.scadenza && dataValida(e.scadenza) && ultimaVoltaDi(v) && ultimaVoltaDi(v).id === e.id) {
+    const andataAvanti = v.ric ? v.attiva !== false && v.prossima === prossimaDopo(Object.assign({}, v, { prossima: e.scadenza }), e.data) : v.attiva === false;
+    if (andataAvanti) { v.prossima = e.scadenza; v.attiva = true; delete v.chiusaIl; torna = true; }
+  }
+  await togli('eventi', e.id);
+  if (torna) await salva('voci', v);
+  dopoModifica();
+  render();
+  const p = parolaEvento(e);
+  avvisa('Tolto «' + p + '»' + (torna ? ': ' + v.nome + ' torna da ' + (e.tipo === 'pagato' ? 'pagare' : 'fare') : ''), async () => {
+    await salva('eventi', copia);
+    if (torna) await salva('voci', primaV);
+    dopoModifica(); render();
+  });
+}
 function vVoce(id) {
   const v = voce(id);
   if (!v) return nonTrovato();
@@ -2449,8 +2577,8 @@ function vVoce(id) {
   if (v.domiciliato) tags += '<span class="tag plum">Si paga da solo</span>';
   if (v.attiva === false) tags += '<span class="tag grey">Chiusa</span>';
   else if (st === 'ritardo') tags += '<span class="tag rust">In ritardo di ' + plur(-giorniTra(oggi(), v.prossima), 'giorno', 'giorni') + '</span>';
-  let h = testata(v.nome, { indietro: true, destra: '<a class="pill" href="#/nuova-voce?id=' + v.id + '">' + ic('edit', 20, 2.2) + '<span>Modifica</span></a>' }) +
-    '<div class="tags">' + tags + '</div><main class="pad"><div class="card">' +
+  let h = testata(v.nome, { indietro: true }) +
+    '<div class="tags">' + tags + '</div><main class="pad">' + boxUltimaVolta(v) + '<div class="card">' +
     '<div class="kv"><span class="k">' + (v.attiva === false ? 'Era prevista' : ePagamento(v) ? 'Scadenza' : 'Prossima') + '</span><span class="v">' + esc(fmtLungo(v.prossima)) + '</span></div>' +
     '<div class="kv"><span class="k">Si ripete</span><span class="v">' + esc(descRic(v.ric)) + '</span></div>' +
     (v.importo != null ? '<div class="kv"><span class="k">Importo</span><span class="v">' + esc(euro(v.importo)) + '</span></div>' : '') +
@@ -2464,16 +2592,15 @@ function vVoce(id) {
     if (v.domiciliato) h += '<a class="btn btn-primary" style="margin-top:8px" href="#/segna?voce=' + v.id + '">' + ic('check', 21, 2.6) + ' Controllato: addebitato in banca</a>';
     else h += '<a class="btn btn-primary" style="margin-top:8px" href="#/segna?voce=' + v.id + '">' + ic('check', 21, 2.6) + (ePagamento(v) ? ' Segna come pagato' : v.tipo === 'misura' ? ' Inserisci la misura' : ' Segna come fatto') + '</a>';
   }
+  h += gestisciVoce(v);
   const docs = S.documenti.filter(d => d.voceId === v.id).sort((a, b) => b.data.localeCompare(a.data));
   h += sezione('Documenti', docs.length) + docs.map(rigaDoc).join('') +
     '<a class="btn btn-sm" href="#/nuovo-doc?voce=' + v.id + '">' + ic('camera', 20) + ' Aggiungi un documento</a>';
   const storico = S.eventi.filter(e => e.voceId === v.id).sort(recenti);
   h += sezione('Ultimi 12 mesi') + calendario(storico) +
     '<a class="btn btn-sm" href="#/gia-fatto?voce=' + v.id + '">' + ic('plus', 20) + ' Aggiungi una volta passata</a>';
-  h += sezione('Storico') + (storico.length ? storico.map(rigaDiarioEvento).join('') : '<p class="empty">Non è ancora stata segnata.</p>');
-  h += '<div class="actions"><button class="btn btn-sm" data-action="sospendi-voce" data-id="' + v.id + '">' + (v.attiva === false ? 'Riattiva' : 'Sospendi (non ricordarla più)') + '</button>' +
-    '<button class="btn btn-sm btn-danger" data-action="elimina-voce" data-id="' + v.id + '">Elimina</button></div>';
-  return h + '</main>' + barra('oggi');
+  h += sezione('Storico') + (storico.length ? storico.map(e => rigaStorico(e, v)).join('') : '<p class="empty">Non è ancora stata segnata.</p>');
+  return h + '</main>' + barra('scadenze');
 }
 
 function vFormVoce(q) {
@@ -2552,11 +2679,12 @@ moduli.voce = async form => {
 azioni['sospendi-voce'] = async el => {
   const v = voce(el.dataset.id);
   if (!v) return;
+  const prima = JSON.parse(JSON.stringify(v));
   v.attiva = v.attiva === false;
   if (!v.attiva) v.chiusaIl = oggi();
   await salva('voci', v);
   dopoModifica();
-  avvisa(v.attiva ? 'Riattivata' : 'Sospesa: non te la ricordo più');
+  avvisa(v.attiva ? 'Riattivata' : 'Sospesa: non te la ricordo più', async () => { await salva('voci', prima); dopoModifica(); render(); });
   render();
 };
 azioni['elimina-voce'] = async el => {
@@ -4100,7 +4228,7 @@ function vVocePagamento(v) {
   const q = quantoManca(v.prossima, true);
   const o = ospite(v.ospiteId);
   const g = gruppoDi(gruppoPag(v));
-  let h = testata(v.nome, { indietro: true, destra: '<a class="pill" href="#/nuova-voce?id=' + v.id + '">' + ic('edit', 20, 2.2) + '<span>Modifica</span></a>' }) + '<main class="pad">';
+  let h = testata(v.nome, { indietro: true }) + '<main class="pad">' + boxUltimaVolta(v);
   h += '<div class="hero ' + (q.cls === 'rust' && !chiusa && !v.domiciliato ? 'rust' : '') + '">' + bloccoData(v.prossima, chiusa ? 'grigia' : undefined) +
     '<div style="min-width:0"><div class="h-importo">' + esc(v.importo != null ? euro(v.importo) : 'Importo da vedere') + '</div>' +
     '<div class="h-sub"><span class="quando-scade ' + (chiusa ? '' : q.cls) + '">' + esc(chiusa ? 'Chiuso' + (v.chiusaIl ? ' il ' + fmtD(v.chiusaIl) : '') : q.t) + '</span></div>' +
@@ -4126,14 +4254,13 @@ function vVocePagamento(v) {
     '<div class="kv"><span class="k">Avviso</span><span class="v">' + esc(descAvviso(v.avviso || 0)) + '</span></div>' +
     (o ? '<div class="kv"><span class="k">Ospite</span><span class="v"><a href="#/ospite/' + o.id + '">' + esc(o.nome) + '</a></span></div>' : '') +
     (v.note ? '<div class="kv"><span class="k">Note</span><span class="v" style="font-weight:500;white-space:pre-wrap">' + esc(v.note) + '</span></div>' : '') + '</div>';
+  h += gestisciVoce(v);
   const docs = S.documenti.filter(d => d.voceId === v.id).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   h += sezione('Foglio e ricevute', docs.length) + docs.map(rigaDoc).join('') + '<a class="btn btn-sm" href="#/nuovo-doc?voce=' + v.id + '">' + ic('camera', 20) + ' Aggiungi una foto</a>';
   const storico = S.eventi.filter(e => e.voceId === v.id).sort(recenti);
-  h += sezione('Già pagati', storico.length) + (storico.length ? storico.map(rigaPagato).join('') : '<p class="empty">Ancora nessuno.</p>') +
+  h += sezione('Già pagati', storico.length) + (storico.length ? storico.map(e => rigaStorico(e, v)).join('') : '<p class="empty">Ancora nessuno.</p>') +
     '<a class="btn btn-sm" href="#/gia-fatto?voce=' + v.id + '">' + ic('plus', 20) + ' Segna un pagamento passato</a>';
-  h += '<div class="actions"><button class="btn btn-sm" data-action="sospendi-voce" data-id="' + v.id + '">' + (chiusa ? 'Riattiva' : 'Sospendi (non ricordarlo più)') + '</button>' +
-    '<button class="btn btn-sm btn-danger" data-action="elimina-voce" data-id="' + v.id + '">Elimina</button></div>';
-  return h + '</main>' + barra('casa');
+  return h + '</main>' + barra('scadenze');
 }
 // "Me ne occupo io": lo vedono subito tutti. Prima si controlla che nessuno l'abbia già pagato o preso.
 azioni.incarico = async el => {
@@ -5088,7 +5215,7 @@ function vImpostazioni() {
   h += altreOpzioni('<div style="display:flex;flex-direction:column;gap:9px">' + altre + '</div>', 'Altre impostazioni: PIN, copie, riquadri, dati di prova');
   h += '<div style="text-align:center;margin:16px 0 4px">' + effieSvg(44) + '</div><p class="hint" style="text-align:center;margin:0 0 10px">Kenosis · versione ' + VERSIONE + '<br>' +
     (collegato() ? 'I dati sono su questo dispositivo e, cifrati, nello spazio condiviso.' : 'I dati restano solo su questo dispositivo.') + '</p>';
-  return h + '</main>' + barra('oggi');
+  return h + '</main>' + barra('');
 }
 
 moduli['imposta-pin'] = async form => {
@@ -5666,7 +5793,8 @@ function vMessaggi() {
     }
     prima = m.da;
   }
-  h += '</main><form class="scrivi" data-form="messaggio" novalidate><textarea name="testo" rows="1" maxlength="2000" placeholder="' + (con === 'tutti' ? 'Scrivi a tutti' : 'Scrivi a ' + esc(con)) + '" aria-label="Scrivi un messaggio"></textarea>' +
+  h += '</main><button type="button" id="chat-nuovi" class="chat-nuovi hidden" data-action="chat-in-fondo">' + ic('down', 20, 2.6) + ' Nuovi messaggi</button>' +
+    '<form class="scrivi" data-form="messaggio" novalidate><textarea name="testo" rows="1" maxlength="2000" placeholder="' + (con === 'tutti' ? 'Scrivi a tutti' : 'Scrivi a ' + esc(con)) + '" aria-label="Scrivi un messaggio"></textarea>' +
     '<button type="submit" aria-label="Invia">' + ic('send', 22, 2.2) + '<span>Invia</span></button></form>';
   return h + barra('messaggi');
 }
@@ -5679,26 +5807,52 @@ moduli.messaggio = async form => {
   await salva('messaggi', m);
   await salva('messaggi', { id: idLetto(utente(), con), tipo: 'letto', nome: utente(), con, fino: m.quando });
   formSporco = false;
+  CHAT.inFondo = true;   // chi scrive vuole vedere il suo messaggio
   render();
-  suonaCampanello();
+  suonaCampanello(m.id);
 };
-// Il messaggio parte, poi il servizio fa suonare gli altri telefoni.
-async function suonaCampanello() {
+// Il messaggio parte, poi il servizio fa suonare gli altri telefoni. Con il codice del messaggio
+// (non il testo): ogni messaggio ha il suo avviso, anche quando se ne scrivono tanti di fila.
+async function suonaCampanello(rif) {
   if (!collegato()) return;
   try {
     await new Promise(ok => setTimeout(ok, 300));
     await sincronizza();
     if (SY.inCoda) await sincronizza();
-    await api('POST', '/api/campanello', { dispositivo: conn().dispositivo }, { attesa: 10000 });
+    await api('POST', '/api/campanello', { dispositivo: conn().dispositivo, rif }, { attesa: 10000 });
   } catch (e) { /* servizio non ancora aggiornato: il messaggio arriva lo stesso, senza suono */ }
 }
-function dopoChat() {
-  const fine = () => window.scrollTo(0, document.documentElement.scrollHeight);
-  fine();
-  requestAnimationFrame(fine);
+// La chat va in fondo solo quando si apre, o quando arriva un messaggio mentre si è già in fondo.
+// Se stai leggendo più su, resta dove sei e compare «Nuovi messaggi ↓».
+const CHAT = { inFondo: true, visti: 0 };
+const chatInFondo = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 140;
+function dopoChat(apertura) {
   const con = convAperta();
-  setTimeout(() => segnaLetti(con), 600);
+  const n = messaggiDi(con).length;
+  const nuovi = n > CHAT.visti && !apertura;
+  if (apertura || CHAT.inFondo) {
+    const fine = () => window.scrollTo(0, document.documentElement.scrollHeight);
+    fine();
+    requestAnimationFrame(fine);
+    CHAT.visti = n;
+    setTimeout(() => segnaLetti(con), 600);
+  } else if (nuovi) {
+    const b = document.getElementById('chat-nuovi');
+    if (b) b.classList.remove('hidden');
+  }
 }
+window.addEventListener('scroll', () => {
+  if ((rotta().parti[0] || '') !== 'messaggi') return;
+  CHAT.inFondo = chatInFondo();
+  if (CHAT.inFondo) {
+    const b = document.getElementById('chat-nuovi');
+    if (b && !b.classList.contains('hidden')) { b.classList.add('hidden'); CHAT.visti = messaggiDi(convAperta()).length; segnaLetti(convAperta()); }
+  }
+}, { passive: true });
+azioni['chat-in-fondo'] = () => {
+  CHAT.inFondo = true;
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+};
 
 
 /* ================================================ l'archivio sul Drive (generale@kasakenosis.it) */
@@ -6025,12 +6179,12 @@ function statoCollegamenti() {
   return [
     { k: 'telefono', titolo: 'Questo telefono', ok: collegato(), stato: collegato() ? 'collegato agli altri' : 'non collegato', href: '#/collega' },
     { k: 'avvisi', titolo: 'Avvisi su questo telefono', ok: perm === 'granted' && (installata() || !suIPhone()), stato: perm === 'granted' ? (installata() || !suIPhone() ? 'permesso dato' : 'apri l\'app dalla Home') : 'da attivare', href: '#/avvisi' },
-    { k: 'servizio', titolo: 'Servizio degli avvisi (Cloudflare)', ok: AVV.versione >= 2 && cron, attesa: !AVV.caricato,
+    { k: 'servizio', titolo: 'Servizio degli avvisi', spiega: 'Fa suonare i telefoni all\'ora giusta', ok: AVV.versione >= 2 && cron, attesa: !AVV.caricato,
       stato: !collegato() ? '—' : !AVV.caricato ? 'controllo…' : AVV.errore === 'vecchio' || !(AVV.versione >= 2) ? 'da aggiornare' : cron ? 'aggiornato, orologio acceso' : 'orologio spento', href: '' },
-    { k: 'posta', titolo: 'Posta della cooperativa', ok: posta != null && posta < 3, stato: !confArrivi() ? 'da accendere' : posta == null ? 'lo script non si è fatto sentire' : 'controllata ' + tempoFa(ARR.contatto.quando), href: '' },
+    { k: 'posta', titolo: 'Posta della cooperativa', spiega: 'Le fatture e le PEC entrano da sole', ok: posta != null && posta < 3, stato: !confArrivi() ? 'da accendere' : posta == null ? 'lo script non si è fatto sentire' : 'controllata ' + tempoFa(ARR.contatto.quando), href: '' },
     { k: 'pec', titolo: 'PEC', ok: !!pecUltima, neutro: !pecUltima, stato: pecUltima ? 'ultima arrivata ' + fmt(giornoDi(pecUltima)) : 'nessuna ancora', href: '' },
-    { k: 'drive', titolo: 'Archivio sul Drive', ok: !!dc, stato: dc ? 'collegato' : 'da collegare', href: '#/drive' },
-    { k: 'copie', titolo: 'Copie automatiche (7 giorni)', ok: !!AVV.copia && giorniTra(AVV.copia, oggi()) <= 1, attesa: !AVV.caricato, neutro: !AVV.copia,
+    { k: 'drive', titolo: 'Archivio sul Drive', spiega: 'Foto e documenti grandi', ok: !!dc, stato: dc ? 'collegato' : 'da collegare', href: '#/drive' },
+    { k: 'copie', titolo: 'Copie automatiche', spiega: 'Ogni notte, tenute 7 giorni', ok: !!AVV.copia && giorniTra(AVV.copia, oggi()) <= 1, attesa: !AVV.caricato, neutro: !AVV.copia,
       stato: !collegato() ? '—' : !AVV.caricato ? 'controllo…' : AVV.copia ? 'ultima ' + fmt(AVV.copia) : 'la prima stanotte', href: '' }
   ];
 }
@@ -6053,27 +6207,80 @@ const COME = {
   drive: '<p>Tocca la riga: ci sono i passi e il posto dove incollare l\'indirizzo dello script.</p>',
   copie: '<p>Ogni notte, dopo le 3, il servizio fa da solo una copia di tutti i dati (cifrati come sono) e ne tiene 7 giorni. Se un errore rovina i dati si torna al giorno prima: è un\'operazione da fare con assistenza, non da qui.</p><p>In più, ogni tanto, salva la copia di sicurezza sul computer: Impostazioni → Altre impostazioni → Copia di sicurezza.</p>'
 };
+// Collegamenti, riordinati: prima quello che serve a tutti (questo telefono, chi riceve gli avvisi),
+// poi lo stato delle cose della comunità (solo da guardare), poi il codice; le istruzioni tecniche
+// per chi installa stanno chiuse in fondo, e i pulsanti gravi in una zona a parte.
+function rigaStato(x, extra) {
+  const cls = x.ok ? 'ok' : x.neutro || x.attesa || x.stato === '—' ? 'neutro' : 'no';
+  const icona = x.ok ? 'check' : cls === 'neutro' ? 'minus' : 'x';
+  const riga = '<span class="' + cls + '">' + ic(icona, 24, 2.6) + '</span><span class="row-main"><span class="row-title">' + esc(x.titolo) + '</span>' +
+    (x.spiega ? '<span class="row-meta">' + esc(x.spiega) + '</span>' : '') + '</span><span class="stato' + (cls === 'no' ? ' no' : '') + '">' + esc(x.stato) + '</span>';
+  return x.href ? '<a class="passo" href="' + x.href + '">' + riga + ic('chev', 20) + '</a>' : '<div class="passo">' + riga + (extra || '') + '</div>';
+}
+function telefoniDellaComunita() {
+  if (!AVV.telefoni) return null;
+  const nomi = {};
+  for (const t of S.comuni || []) if (t.tipo === 'telefono' && t.dispositivo) nomi[t.dispositivo] = t;
+  return AVV.telefoni.map(t => {
+    const n = nomi[t.id];
+    const mio = conn() && t.id === conn().dispositivo;
+    return { ok: t.sub, titolo: n ? n.chi + ' · ' + n.modello + (mio ? ' (questo)' : '') : 'Dispositivo senza nome' + (mio ? ' (questo)' : ''),
+      spiega: n ? (n.versione && !String(n.versione).startsWith(VERSIONE.split(' ')[0]) ? 'versione ' + n.versione + ': va aperta per aggiornarsi' : '') : 'usato l\'ultima volta ' + (t.agg ? fmtD(giornoDi(t.agg)) : '—') + ' (versione vecchia o computer)',
+      stato: t.sub ? 'riceve gli avvisi' : 'non li riceve' };
+  });
+}
 function vCollegamenti(q) {
   if (collegato() && !AVV.caricato) setTimeout(caricaStatoAvvisi, 0);
   if (collegato() && confArrivi() && !ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
   const l = statoCollegamenti();
-  const ok = l.filter(x => x.ok).length;
-  const aperto = q && q.get('c');
-  let h = testata('Collegamenti', { indietro: true, sub: ok + ' su ' + l.length + ' a posto' }) + '<main class="pad"><div class="group">';
-  for (const x of l) {
-    const cls = x.ok ? 'ok' : x.neutro || x.attesa || x.stato === '—' ? 'neutro' : 'no';
-    const icona = x.ok ? 'check' : cls === 'neutro' ? 'minus' : 'x';
-    const riga = '<span class="' + cls + '">' + ic(icona, 24, 2.6) + '</span><span class="row-main"><span class="row-title">' + esc(x.titolo) + '</span></span><span class="stato' + (cls === 'no' ? ' no' : '') + '">' + esc(x.stato) + '</span>';
-    if (x.href) h += '<a class="passo" href="' + x.href + '">' + riga + ic('chev', 20) + '</a>';
-    else h += '<details class="passo-det"' + (aperto === x.k || (cls === 'no' && aperto == null && x.k === 'servizio') ? ' open' : '') + '><summary class="passo">' + riga + '</summary><div class="come">' + COME[x.k] +
-      (x.k === 'posta' && confArrivi() ? '<div class="two"><button class="btn btn-sm" data-action="copia-script" data-file="Kenosis-fatture.gs">' + ic('doc', 20) + ' Copia lo script</button><button class="btn btn-sm" data-action="manda-script" data-file="Kenosis-fatture.gs">' + ic('share', 20) + ' Mandalo al computer</button></div>' : '') +
-      (x.k === 'posta' && !confArrivi() ? '<a class="btn btn-sm" href="#/impostazioni">Accendi la lettura della posta</a>' : '') + '</div></details>';
+  const per = Object.fromEntries(l.map(x => [x.k, x]));
+  const telefono = [Object.assign({}, per.telefono, { titolo: 'Collegato agli altri' }), Object.assign({}, per.avvisi, { titolo: 'Avvisi su questo telefono' })];
+  const comunita = [per.posta, per.pec, per.drive, per.servizio, per.copie];
+  const daSistemare = l.filter(x => !x.ok && !x.neutro && !x.attesa && x.stato !== '—').map(x => x.k === 'telefono' ? Object.assign({}, x, { titolo: 'Collegamento agli altri' }) : x);
+  let h = testata('Collegamenti', { indietro: true });
+  h += '<main class="pad">';
+  h += daSistemare.length
+    ? banner('amber', '<b>' + esc(plur(daSistemare.length, 'cosa da sistemare', 'cose da sistemare')) + ':</b> ' + esc(daSistemare.map(x => x.titolo.toLowerCase()).join(', ')) + '.', 'warn')
+    : banner('green', '<b>Tutto a posto.</b> I telefoni si parlano e gli avvisi possono arrivare.', 'check');
+  h += sezione('Questo telefono') + '<div class="group">' + telefono.map(x => rigaStato(x)).join('') + '</div>';
+  const tel = collegato() ? telefoniDellaComunita() : null;
+  if (tel && tel.length) {
+    const si = tel.filter(t => t.ok).length;
+    h += sezione('Chi riceve gli avvisi', null, '', '<span class="conta">' + si + ' su ' + tel.length + '</span>') + '<div class="group">' + tel.map(t => rigaStato(t)).join('') + '</div>' +
+      '<p class="hint" style="margin:8px 4px 0">Chi non li riceve: apra Kenosis sul suo telefono, dall\'icona sulla schermata Home, e tocchi Impostazioni → Notifiche → Attiva.</p>';
   }
-  h += '</div>';
-  if (collegato()) h += '<div class="actions"><button class="btn btn-sm" data-action="mostra-codice">' + ic('lock', 20) + ' Mostra il codice della comunità</button></div><div id="codice-qui"></div>' +
-    '<a class="btn btn-sm" style="margin-top:8px" href="#/cambia-codice">Telefono perso o persona che lascia? Cambia il codice</a>';
+  h += sezione('Della comunità') + '<div class="group">' + comunita.map(x => rigaStato(x)).join('') + '</div>';
+  if (collegato()) h += sezione('Codice della comunità') + '<div class="group">' +
+    '<button class="gi" data-action="mostra-codice">' + ic('lock', 22) + '<span class="row-main"><span class="row-title">Mostra il codice</span><span class="row-meta">Per collegare il telefono di un collega</span></span>' + ic('chev', 20) + '</button>' +
+    '<a class="gi" href="#/cambia-codice">' + ic('scudo', 22) + '<span class="row-main"><span class="row-title">Cambia il codice</span><span class="row-meta">Telefono perso, o una persona che lascia</span></span>' + ic('chev', 20) + '</a></div><div id="codice-qui"></div>';
+  h += sezione('Per chi installa') + '<div class="group">' + ['servizio', 'posta', 'pec', 'drive'].map(k => {
+    const x = per[k];
+    return '<details class="passo-det"' + (q && q.get('c') === k ? ' open' : '') + '><summary class="passo"><span class="neutro">' + ic('tool', 22) + '</span><span class="row-main"><span class="row-title">' + esc({ servizio: 'Servizio degli avvisi', posta: 'Script della posta', pec: 'Inoltro delle PEC', drive: 'Archivio sul Drive' }[k]) + '</span></span>' + ic('chev', 20) + '</summary><div class="come">' + COME[k] +
+      (k === 'posta' && confArrivi() ? '<div class="two"><button class="btn btn-sm" data-action="copia-script" data-file="Kenosis-fatture.gs">' + ic('doc', 20) + ' Copia lo script</button><button class="btn btn-sm" data-action="manda-script" data-file="Kenosis-fatture.gs">' + ic('share', 20) + ' Mandalo al computer</button></div>' : '') +
+      (k === 'posta' && !confArrivi() ? '<a class="btn btn-sm" href="#/impostazioni">Accendi la lettura della posta</a>' : '') + '</div></details>';
+  }).join('') + '</div><p class="hint" style="margin:8px 4px 0">Si fanno una volta sola, dal computer. Rita e Michele non devono toccarle.</p>';
+  if (collegato() && AZZERA_PRONTO) h += sezione('Emergenza', null, 'rust') + '<div class="group"><a class="gi rosso" href="#/azzera">' + ic('trash', 22, 2.2) + '<span class="row-main"><span class="row-title">Cancella tutti i dati</span><span class="row-meta">Da tutti i telefoni e dal servizio. Chiede Face ID e una parola.</span></span>' + ic('chev', 20) + '</a></div>';
   return h + '</main>' + barra('');
 }
+
+/* ================================================ emergenza: cancellare tutto */
+const AZZERA_PRONTO = false;   // si accende quando l'azione è costruita e provata
+function vAzzera() {
+  let h = testata('Cancella tutti i dati', { indietro: true }) + '<main class="pad">';
+  h += banner('rust', '<b>Si cancella tutto, per sempre:</b> scadenze, pagamenti, ospiti, terapie, diario, messaggi, documenti e posta arrivata. Da questo telefono, dal servizio e da tutti gli altri telefoni.', 'warn');
+  h += sezione('Cosa succede') + '<ol class="passi" style="margin:0 4px">' +
+    '<li><span>Il servizio si svuota: dati, file, posta in arrivo e copie della notte.</span></li>' +
+    '<li><span>Gli altri telefoni, appena si collegano, cancellano tutto e chiedono il codice nuovo.</span></li>' +
+    '<li><span>Si riparte da zero, senza dati di esempio: crei un codice nuovo e lo dai ai colleghi.</span></li></ol>';
+  h += '<form data-form="azzera" novalidate>' +
+    '<div class="field"><span class="lab">Prima di cancellare</span>' + chipsRadio('copia', [['si', 'Salva un\'ultima copia sul telefono'], ['no', 'Nessuna copia']], 'si') +
+    '<span class="hint">La copia è un file cifrato con il codice di adesso: serve solo se cancelli per sbaglio.</span></div>' +
+    campo('parola', 'Per confermare, scrivi CANCELLA', '<input type="text" id="f-parola" name="parola" autocomplete="off" autocapitalize="characters" spellcheck="false">') +
+    '<div class="actions"><button class="btn btn-danger-pieno" type="submit">' + ic('lock', 22) + ' Conferma con ' + esc(nomeSblocco()) + ' e cancella</button>' +
+    '<button class="btn" type="button" data-action="indietro">Non cancellare</button></div></form>';
+  return h + '</main>' + barra('');
+}
+moduli.azzera = async () => { avvisa('Proposta: si attiva dopo la tua approvazione'); };
 
 /* ================================================ perché gli avvisi non arrivano */
 const AVV = { caricato: false, giro: null, inviato: null, sub: null, errore: '', versione: 0 };
@@ -6082,7 +6289,7 @@ async function caricaStatoAvvisi() {
   try {
     const c = conn();
     const r = await api('GET', '/api/avvisi-stato?id=' + encodeURIComponent(c.dispositivo), undefined, { attesa: 10000 });
-    Object.assign(AVV, { giro: r.giro || null, inviato: r.inviato || null, sub: !!r.sub, errore: '', versione: r.versione || 1, copia: r.copia || null });
+    Object.assign(AVV, { giro: r.giro || null, inviato: r.inviato || null, sub: !!r.sub, errore: '', versione: r.versione || 1, copia: r.copia || null, telefoni: Array.isArray(r.telefoni) ? r.telefoni : null });
   } catch (e) { AVV.errore = e.status === 404 ? 'vecchio' : 'rete'; }
   if (['avvisi', 'collegamenti'].includes(rotta().parti[0] || '') && !bloccato && !formSporco) render();
 }
@@ -6112,7 +6319,7 @@ function vAvvisi() {
     (collegato() ? '<button class="btn ' + (perm === 'granted' ? 'btn-primary' : '') + '" data-action="prova-servizio">' + ic('clock', 22) + ' Manda un avviso di prova dal servizio</button>' : '<a class="btn ' + (perm === 'granted' ? 'btn-primary' : '') + '" href="#/collega">' + ic('link', 22) + ' Collega il telefono</a>') +
     '<button class="btn btn-sm" data-action="prova-notifica">Prova solo sul telefono</button><button class="btn btn-sm" data-action="avvisi-ricontrolla">Controlla di nuovo</button></div>';
   h += '<p class="hint" style="margin-top:16px">La prova dal servizio fa tutta la strada, come gli avvisi veri: dal servizio al telefono, anche con l\'app chiusa. La prova «solo sul telefono» controlla soltanto il permesso.</p>';
-  return h + '</main>' + barra('oggi');
+  return h + '</main>' + barra('');
 }
 azioni['avvisi-ricontrolla'] = async () => { AVV.caricato = false; if (collegato()) await aggiornaDispositivo(true).catch(() => {}); render(); };
 azioni['prova-servizio'] = async () => {
@@ -6473,6 +6680,20 @@ async function aggiornaDispositivo(forza) {
   await api('POST', '/api/dispositivo', dati);
   await setKV('syncDisp', impronta);
   await setKV('syncDispQuando', Date.now());
+  await descriviTelefono(!!sub).catch(() => {});
+}
+// Chi usa questo telefono, che telefono è e se riceve gli avvisi: un record cifrato come gli altri,
+// così in «Collegamenti» tutti vedono «Rita · iPhone · avvisi sì» (il servizio vede solo codici).
+async function descriviTelefono(avvisi) {
+  const c = conn();
+  if (!c || !c.dispositivo) return;
+  const id = ('tel' + c.dispositivo).replace(/[^a-z0-9]/gi, '').slice(0, 40);
+  const ua = navigator.userAgent;
+  const d = { id, tipo: 'telefono', dispositivo: c.dispositivo, chi: utente(), modello: /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'Computer',
+    home: installata(), avvisi: !!avvisi, versione: VERSIONE };
+  const vecchio = (S.comuni || []).find(x => x.id === id);
+  if (vecchio && ['chi', 'modello', 'home', 'avvisi', 'versione'].every(k => vecchio[k] === d[k])) return;
+  await salva('comuni', d);
 }
 
 // La terapia di un orario è tutta segnata: niente sollecito agli altri.
@@ -6595,7 +6816,7 @@ function vCollega(q) {
     '<main class="pad"><div id="collega-corpo" style="display:flex;flex-direction:column;gap:9px">' + corpoCollega() + '</div>' +
     altreOpzioni(campo('url', 'Indirizzo del servizio', '<input type="text" id="f-url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(urlServizio()) + '">', 'Di solito non va cambiato.') +
       '<button class="btn btn-sm" type="button" data-action="collega-url">Usa questo indirizzo</button>', 'Opzioni avanzate') +
-    '</main>' + barra('oggi');
+    '</main>' + barra('');
 }
 function vCollegato(q) {
   const c = conn();
@@ -6615,7 +6836,7 @@ function vCollegato(q) {
     '<div class="actions" style="margin-top:12px"><button class="btn btn-sm btn-primary" type="submit">Salva gli avvisi</button></div></form>';
   h += altreOpzioni('<p class="hint" style="margin:0 0 10px">Collegato a <b>' + esc((() => { try { return new URL(c.url).host; } catch (e) { return c.url; } })()) + '</b>. Ricevuti finora: ' + (c.ultimo || 0) + ' aggiornamenti.</p>' +
     '<button class="btn btn-sm btn-danger" data-action="scollega">Scollega questo telefono</button>', 'Altre opzioni');
-  return h + '</main>' + barra('oggi');
+  return h + '</main>' + barra('');
 }
 azioni['collega-riprova'] = () => { COLLEGA.stato = null; const el = document.getElementById('collega-corpo'); if (el) el.innerHTML = corpoCollega(); controllaServizio(); };
 azioni['collega-url'] = async () => {
@@ -7375,6 +7596,7 @@ const VISTE = {
   oggi: (p, q) => vOggi(q),
   messaggi: () => vMessaggi(),
   'cambia-codice': () => vCambiaCodice(),
+  azzera: () => vAzzera(),
   'codice-nuovo': () => vCodiceNuovo(),
   collegamenti: (p, q) => vCollegamenti(q),
   drive: () => vDrive(),
@@ -7438,6 +7660,7 @@ function render() {
   urlAperti.forEach(u => URL.revokeObjectURL(u));
   urlAperti = [];
   document.body.classList.toggle('grande', !!S.kv.grande);
+  document.body.classList.toggle('in-chat', (rotta().parti[0] || '') === 'messaggi');
   const app = document.getElementById('app');
   let html;
   const { parti, q } = rotta();
@@ -7455,8 +7678,10 @@ function render() {
   }
   // stessa pagina, stesso contenuto: non si tocca niente (un ridisegno inutile può «mangiare» un tocco)
   const uguale = !eraSporco && html === ultimoHtml && location.hash === ultimaRotta && app.firstChild && !app.querySelector('form[data-form]');
-  if (!uguale) { app.innerHTML = html; ultimoHtml = html; }
-  if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat();
+  const nuovaPagina = location.hash !== ultimaRotta;
+  if (!uguale) { app.innerHTML = html; ultimoHtml = html; vestiDate(app); }
+  if (nuovaPagina) { window.scrollTo(0, 0); ultimaRotta = location.hash; }
+  if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat(nuovaPagina);
   if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Impostazioni' }[parti[0] || 'oggi'] || titoloPagina;
   if (fileInSospeso) {
     if (!app.querySelector('input[type=file]') && parti[0] !== 'aggiungi') fileInSospeso = null;
@@ -7466,7 +7691,6 @@ function render() {
       if (nome && !nome.value) nome.value = fileInSospeso.name.replace(/\.[^.]+$/, '').slice(0, 80);
     }
   }
-  if (location.hash !== ultimaRotta) { window.scrollTo(0, 0); ultimaRotta = location.hash; }
   const c = document.getElementById('cerca');
   if (c && SY_CERCA[location.hash.split('?')[0]]) { c.value = SY_CERCA[location.hash.split('?')[0]]; filtraRicerca(c.value); }
 }

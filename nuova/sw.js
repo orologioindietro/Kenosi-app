@@ -1,10 +1,10 @@
-/* Kenosis 1.4 (versione di prova, cartella nuova/) — service worker
+/* Kenosis 1.5 (versione di prova, cartella nuova/) — service worker
    1) tiene l'app disponibile anche senza rete;
    2) mostra gli avvisi. Il testo lo prepara l'app (sul telefono) e lo lascia qui:
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-nuova-v5';
+const CACHE = 'kenosis-nuova-v6';
 const FILE = ['./', './index.html', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -89,8 +89,9 @@ async function mostra(db, lista, mostrati) {
   lista.sort((x, y) => (peso[x.x] ?? 9) - (peso[y.x] ?? 9));
   const titolo = titoloDi(lista[0]);
   const corpo = lista.map((m, i) => maiuscola(i === 0 ? String(m.testo).replace(/^Medicine delle \d\d:\d\d: /, '') : m.testo)).join('\n');
+  // etichetta diversa per ogni orario: su iPhone un avviso con la stessa etichetta sostituisce il precedente senza suonare
   await self.registration.showNotification(titolo, {
-    body: corpo, icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-' + lista[0].x, renotify: true,
+    body: corpo, icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-' + lista[0].x + '-' + lista[0].t, renotify: true,
     data: { url: lista[0].x === 't' || lista[0].x === 's' ? './#/oggi' : './' }
   });
   lista.forEach(m => mostrati.add(m.t + m.x));
@@ -114,14 +115,14 @@ async function suCampanello(d) {
       fatto = await mostra(db, elenco, mostrati);
       if (!fatto && d && Array.isArray(d.m)) fatto = await mostraDalServizio(db, d.m, mostrati);
     }
-    if (!fatto) fatto = await novitaDalServizio(db);
+    if (!fatto) fatto = await novitaDalServizio(db, d && d.r, k);
   } catch (err) { /* sotto, comunque una notifica */ }
   if (!fatto) {
     // il telefono non è riuscito a leggere i dettagli (senza rete, o app mai aperta): almeno il motivo
     const t = { chat: ['Nuovo messaggio', 'Apri Kenosis per leggerlo.', './#/messaggi'], novita: ['Un collega ha segnato qualcosa', 'Apri Kenosis per vedere cosa.', './'],
       posta: ['Dalla posta: fattura o PEC', 'Apri Kenosis per controllarla.', './#/mail'], prova: ['Avviso di prova', 'È arrivato dal servizio: gli avvisi funzionano.', './'],
       promemoria: ['Promemoria', 'C\'è qualcosa in programma adesso: apri Kenosis.', './#/oggi'] }[k] || ['Novità in Kenosis', 'Apri l\'app per vederle.', './'];
-    await self.registration.showNotification(t[0], { body: t[1], icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-' + (k || 'novita'), data: { url: t[2] } });
+    await self.registration.showNotification(t[0], { body: t[1], icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-' + (k || 'novita') + '-' + Date.now(), data: { url: t[2] } });
   }
 }
 // Il promemoria che il servizio ha mandato ma che questo telefono non aveva in lista
@@ -214,7 +215,24 @@ async function descrivi(db, p, nuovi) {
 
 // Un campanello senza orario: messaggio, cosa segnata da un collega, posta nuova.
 // Il telefono chiede al servizio le novità, le apre con la sua chiave e scrive l'avviso.
-async function novitaDalServizio(db) {
+// Gli ultimi avvisi mostrati, per rimostrare lo stesso (stessa etichetta: lo sostituisce, non lo raddoppia)
+// quando un campanello arriva per un messaggio che un campanello precedente aveva già raccontato.
+async function ricorda(db, chiave, titolo, opz) {
+  const m = (await leggi(db, 'avvisiMostrati')) || [];
+  const nuovi = m.filter(x => x.k !== chiave).concat([{ k: chiave, titolo, body: opz.body, url: opz.data && opz.data.url, tag: opz.tag }]).slice(-40);
+  await scrivi(db, 'avvisiMostrati', nuovi);
+}
+async function mostraERicorda(db, chiave, titolo, opz) {
+  await self.registration.showNotification(titolo, opz);
+  await ricorda(db, chiave, titolo, opz);
+}
+async function rimostra(db, chiave) {
+  const m = ((await leggi(db, 'avvisiMostrati')) || []).find(x => x.k === chiave);
+  if (!m) return false;
+  await self.registration.showNotification(m.titolo, { body: m.body, icon: '../icon-192.png', badge: '../icon-192.png', tag: m.tag, data: { url: m.url || './' } });
+  return true;
+}
+async function novitaDalServizio(db, rif, tipo) {
   const sync = await leggi(db, 'sync');
   const token = await leggi(db, 'syncToken');
   const chiave = await leggi(db, 'syncChiave');
@@ -270,22 +288,29 @@ async function novitaDalServizio(db) {
   }
   let fatto = false;
   if (chat.length) {
+    // Un avviso per ogni messaggio, ognuno con la sua etichetta: prima avevano tutti la stessa
+    // e su iPhone il secondo sostituiva il primo senza suonare («arriva solo il primo»).
+    // Se ne arrivano più di 4 insieme, i più vecchi finiscono in un avviso solo.
     chat.sort((a, b) => (a.quando || '').localeCompare(b.quando || ''));
-    const u = chat[chat.length - 1];
-    const chi = [...new Set(chat.map(m => m.da))];
-    const privato = u.a && u.a.length;
-    // si apre la conversazione privata solo se tutti i messaggi nuovi sono lì
-    const soloPrivati = chat.every(m => m.a && m.a.length && m.da === u.da);
-    const titolo = chat.length === 1 ? u.da + (privato ? ' ti ha scritto' : ' ha scritto a tutti') : plurale(chat.length, 'messaggio', 'messaggi') + ' da ' + elenco(chi);
-    const corpo = discreti ? 'Apri Kenosis per leggere.' : chat.length === 1 ? u.testo : chat.slice(-4).map(m => m.da + ': ' + m.testo).join('\n');
-    await self.registration.showNotification(titolo, {
-      body: String(corpo).slice(0, 400), icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-msg', renotify: true,
-      data: { url: './#/messaggi' + (soloPrivati ? '?con=' + encodeURIComponent(u.da) : '') }
-    });
+    const singoli = chat.slice(-4), vecchi = chat.slice(0, -4);
+    if (vecchi.length) {
+      const chi = [...new Set(vecchi.map(m => m.da))];
+      await mostraERicorda(db, 'msg' + vecchi[vecchi.length - 1].id, plurale(vecchi.length, 'altro messaggio', 'altri messaggi') + ' da ' + elenco(chi), {
+        body: discreti ? 'Apri Kenosis per leggere.' : vecchi.slice(-3).map(m => m.da + ': ' + corto(m.testo, 80)).join('\n'),
+        icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-msg-' + vecchi[vecchi.length - 1].id, data: { url: './#/messaggi' } });
+    }
+    for (const u of singoli) {
+      const privato = u.a && u.a.length;
+      await mostraERicorda(db, 'msg' + u.id, u.da + (privato ? ' ti ha scritto' : ' ha scritto a tutti'), {
+        body: discreti ? 'Apri Kenosis per leggere.' : String(u.testo).slice(0, 400), icon: '../icon-192.png', badge: '../icon-192.png',
+        tag: 'kenosis-msg-' + u.id, data: { url: './#/messaggi' + (privato ? '?con=' + encodeURIComponent(u.da) : '') } });
+    }
     chat.forEach(m => visti.add(m.id));
     await scrivi(db, 'msgMostrati', [...visti].slice(-300));
     fatto = true;
   }
+  // Il campanello di un messaggio che un avviso precedente ha già mostrato: si rimostra quello (non si raddoppia)
+  if (!fatto && rif && tipo === 'chat' && visti.has(rif) && await rimostra(db, 'msg' + rif)) return true;
   if (fatti.length) {
     const chi = [...new Set(fatti.map(x => x.chi).filter(Boolean))];
     const da2 = chi.length ? ' da ' + elenco(chi) : '';
@@ -298,8 +323,8 @@ async function novitaDalServizio(db) {
       corpo = fatti.slice(0, 5).map(x => x.t + (x.d ? ' · ' + x.d : '')).join('\n') + (fatti.length > 5 ? '\n…e altre ' + (fatti.length - 5) : '');
     }
     if (discreti) { titolo = 'Novità' + da2; corpo = plurale(fatti.length, 'cosa segnata', 'cose segnate') + ': apri Kenosis per vederle.'; }
-    await self.registration.showNotification(titolo, {
-      body: corpo, icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-fatti', renotify: true, data: { url: fatti[0].url || './' }
+    await mostraERicorda(db, 'novita', titolo, {
+      body: corpo, icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-fatti-' + Date.now(), data: { url: fatti[0].url || './' }
     });
     fatto = true;
   }
@@ -307,20 +332,22 @@ async function novitaDalServizio(db) {
     const u = posta[posta.length - 1];
     const forn = (u.auto && (u.auto.fornitore || u.auto.oggetto)) || u.nome || '';
     const pec = u.auto && u.auto.tipo === 'pec';
-    await self.registration.showNotification(posta.length === 1 ? (pec ? 'Arrivata una PEC' : 'Arrivata una fattura') : 'Dalla posta: ' + plurale(posta.length, 'cosa nuova', 'cose nuove'), {
+    await mostraERicorda(db, 'posta', posta.length === 1 ? (pec ? 'Arrivata una PEC' : 'Arrivata una fattura') : 'Dalla posta: ' + plurale(posta.length, 'cosa nuova', 'cose nuove'), {
       body: discreti ? 'Apri Kenosis per controllarla.' : posta.length === 1 ? [corto(forn, 60), u.importo != null ? euro(u.importo) : '', 'da controllare'].filter(Boolean).join(' · ') : posta.slice(-4).map(x => corto((x.auto && x.auto.fornitore) || x.nome || '', 40) + (x.importo != null ? ' · ' + euro(x.importo) : '')).join('\n'),
-      icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta', renotify: true, data: { url: './#/mail' }
+      icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + u.id, data: { url: './#/mail' }
     });
     fatto = true;
   }
   if (fatto) return true;
+  // niente di nuovo da raccontare (un avviso precedente aveva già preso tutto): si rimostra l'ultimo dello stesso tipo
+  if (tipo === 'novita' && await rimostra(db, 'novita')) return true;
   try {
     const r = await fetch(sync.url + '/api/arrivi-conta', { headers: h, cache: 'no-store', signal: conTempo(6000) });
     const n = r.ok ? (await r.json()).n || 0 : 0;
     if (n > 0) {
       await self.registration.showNotification(n === 1 ? 'Dalla posta: una cosa nuova' : 'Dalla posta: ' + n + ' cose nuove', {
         body: 'Fattura o PEC: apri Kenosis per controllarla.',
-        icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta', renotify: true, data: { url: './#/mail' }
+        icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + n, data: { url: './#/mail' }
       });
       return true;
     }

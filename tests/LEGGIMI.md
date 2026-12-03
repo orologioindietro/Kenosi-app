@@ -7,6 +7,7 @@ In locale:
 pip install playwright && python -m playwright install chromium
 node --no-warnings tests/prova_servizio.mjs                    # il Worker su SQLite vero (Node 22)
 node tests/prova_avvisi_cifrati.mjs servizio/kenosis-worker.js # il contenuto degli avvisi, cifrato e decifrato
+node tests/prova_avvisi_chat.mjs                               # il service worker: un avviso per ogni messaggio
 
 # il sito e il servizio in locale, in due terminali:
 python -m http.server 8770 --bind localhost                     # dalla cartella principale
@@ -17,6 +18,7 @@ python tests/prova_pagine.py 320 568 -320                       # schermo piccol
 python tests/prova_flussi.py                                    # Aggiungi, pagato e annulla, elimina e annulla
 python tests/prova_accesso_chat_drive.py                        # Face ID virtuale, account, chat, posta di prova, Drive simulato
 python tests/prova_sicurezza.py                                 # protezione obbligatoria, codice, fatture nuove, cancellazione
+python tests/prova_correzioni_15.py                             # 1.5: schede di Oggi, annulla «pagato», date, chat, «Salvato», Collegamenti
 python tests/prova_due_telefoni.py                              # due telefoni, testo degli avvisi, chat privata, cambio del codice (servizio locale appena avviato)
 ```
 
