@@ -26,7 +26,7 @@ const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
 const NOVITA_OGNI_MS = 60 * 1000;       // le novità dello stesso minuto arrivano in un solo avviso (prima 2 minuti)
-const VERSIONE_SERVIZIO = 6;
+const VERSIONE_SERVIZIO = 7;
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -97,7 +97,8 @@ async function gestisci(request, env, ctx) {
   // ---------------------------------------------------- senza autorizzazione
   if (p === '/api/stato' && m === 'GET') {
     const sale = await leggiConfig(env, 'sale');
-    return json({ pronto: !!sale, sale, versione: VERSIONE_SERVIZIO });
+    // azzerato = quando qualcuno ha cancellato tutti i dati: i telefoni collegati prima lo leggono e cancellano anche i loro
+    return json({ pronto: !!sale, sale, versione: VERSIONE_SERVIZIO, azzerato: await leggiConfig(env, 'azzerato') });
   }
 
   if (p === '/api/crea' && m === 'POST') {
@@ -197,6 +198,27 @@ async function gestisci(request, env, ctx) {
       env.DB.prepare("INSERT INTO config (k, v) VALUES ('ultimoCambioCodice', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(new Date().toISOString())
     ]);
     return json({ ok: true });
+  }
+
+  // Emergenza: cancellare tutti i dati. Si svuotano record, file, posta in arrivo, copie della notte e
+  // telefoni registrati; si tolgono anche il codice (sale e token) e la chiave dello script della posta:
+  // così nessun telefono rimasto spento, né l'app 0.7, può rimandare i dati vecchi. Resta solo la data
+  // della cancellazione, che i telefoni collegati prima leggono da /api/stato per cancellare anche i loro.
+  if (p === '/api/azzera' && m === 'POST') {
+    const b = await request.json().catch(() => null);
+    if (!b || b.conferma !== 'CANCELLA') return json({ errore: 'manca la conferma' }, 400);
+    await tabelleRotazione(env);
+    await tabellaArrivi(env);
+    await tabellaChiusi(env);
+    await env.DB.batch(['campanelli (id TEXT PRIMARY KEY, t INTEGER NOT NULL)', 'esiti (id TEXT PRIMARY KEY, t INTEGER NOT NULL, tipo TEXT, stato INTEGER)', 'novita_attesa (id TEXT PRIMARY KEY, t INTEGER NOT NULL)']
+      .map(t => env.DB.prepare('CREATE TABLE IF NOT EXISTS ' + t)));
+    const quando = new Date().toISOString();
+    await env.DB.batch([
+      'DELETE FROM record', 'DELETE FROM file', 'DELETE FROM arrivi', 'DELETE FROM copie', 'DELETE FROM chiusi', 'DELETE FROM dispositivo',
+      'DELETE FROM campanelli', 'DELETE FROM esiti', 'DELETE FROM novita_attesa', 'DELETE FROM ruota_record', 'DELETE FROM ruota_file',
+      "DELETE FROM config WHERE k IN ('sale', 'token', 'arrivi', 'arriviContatto', 'ultimaCopia', 'ultimoCambioCodice')"
+    ].map(q => env.DB.prepare(q)).concat([env.DB.prepare("INSERT INTO config (k, v) VALUES ('azzerato', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(quando)]));
+    return json({ ok: true, azzerato: quando });
   }
 
   // Un messaggio nuovo nella chat: il campanello suona subito sugli altri telefoni.

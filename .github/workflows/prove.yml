@@ -55,3 +55,10 @@ jobs:
         run: python tests/prova_correzioni_15.py
       - name: Correzioni della 1.5 (seconda parte)
         run: python tests/prova_correzioni_15b.py
+      - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
+        run: |
+          pkill -f servizio_locale.mjs || true
+          sleep 1
+          node --no-warnings tests/servizio_locale.mjs > /tmp/servizio2.log 2>&1 &
+          sleep 3
+          python tests/prova_azzera.py

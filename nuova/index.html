@@ -5350,7 +5350,25 @@ azioni['cancella-tutto'] = async () => {
 
 /* ============================================== copia di sicurezza */
 
-async function esportaCopia() {
+// La copia di sicurezza. Con opz.codice è «chiusa»: cifrata con una chiave che nasce dal codice della
+// comunità (PBKDF2 310.000 giri + AES-GCM), così il file da solo non dice niente a nessuno.
+async function chiudiCopia(testo, codice) {
+  const sale = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16)));
+  const k = await chiaveCopia(codice, sale);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(testo)));
+  return { app: 'kenosis', formato: 'copia-chiusa', creato: adesso(), sale, iv: inB64(iv), dati: inB64(c) };
+}
+async function chiaveCopia(codice, sale) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(codice).trim().toLowerCase().normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: new TextEncoder().encode('kenosis-copia|' + sale), iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function apriCopia(j, codice) {
+  const k = await chiaveCopia(codice, j.sale);
+  const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: daB64(j.iv) }, k, daB64(j.dati));
+  return JSON.parse(new TextDecoder().decode(p));
+}
+async function esportaCopia(opz = {}) {
   avvisa('Preparo la copia…');
   const contenuto = { app: 'kenosis', formato: 2, versione: VERSIONE, creato: adesso(), da: utente() };
   for (const s of STORES_CONDIVISI) {
@@ -5364,8 +5382,9 @@ async function esportaCopia() {
       }
     } else contenuto[s] = S[s];
   }
-  const nome = 'kenosis-copia-' + oggi() + '.json';
-  const blob = new Blob([JSON.stringify(contenuto)], { type: 'application/json' });
+  const nome = (opz.codice ? 'kenosis-ultima-copia-' : 'kenosis-copia-') + oggi() + '.json';
+  const testo = JSON.stringify(opz.codice ? await chiudiCopia(JSON.stringify(contenuto), opz.codice) : contenuto);
+  const blob = new Blob([testo], { type: 'application/json' });
   // Sul telefono si usa "Condividi → Salva su File": così si sa se la copia è stata salvata davvero.
   try {
     const file = new File([blob], nome, { type: 'application/json' });
@@ -5374,10 +5393,10 @@ async function esportaCopia() {
       await setKV('ultimoBackup', oggi());
       avvisa('Copia salvata');
       render();
-      return;
+      return true;
     }
   } catch (e) {
-    if (e && e.name === 'AbortError') { avvisa('Copia non salvata'); return; }
+    if (e && e.name === 'AbortError') { avvisa('Copia non salvata'); return false; }
     /* altrimenti si scarica come file, qui sotto */
   }
   const a = document.createElement('a');
@@ -5390,13 +5409,24 @@ async function esportaCopia() {
   if (await conferma('Hai trovato il file?', 'Si chiama «' + nome + '» e dovrebbe essere nella cartella Download. Portane una copia sul PC della comunità.', 'Sì, c\'è', { no: 'No, non lo trovo' })) {
     await setKV('ultimoBackup', oggi());
     avvisa('Bene: copia fatta');
-  } else avvisa('Riprova, o chiedi a Vincenzo');
+    render();
+    return true;
+  }
+  avvisa('Riprova, o chiedi a Vincenzo');
   render();
+  return false;
 }
 async function importaCopia(file) {
   let j;
   try { j = JSON.parse(await file.text()); } catch (e) { avvisa('Questo file non è una copia valida'); return; }
   if (!j || j.app !== 'kenosis') { avvisa('Questo file non è una copia di Kenosis'); return; }
+  // la copia «chiusa» (quella fatta prima di cancellare tutto) si apre con il codice di quel momento
+  if (j.formato === 'copia-chiusa') {
+    const r = await chiedi({ titolo: 'Copia chiusa con il codice', icona: 'lock', testo: '<p>Scrivi il codice della comunità di quando è stata fatta la copia (' + esc(fmtLungo(giornoDi(j.creato || adesso()))) + ').</p>',
+      campo: { etichetta: 'Codice', obbligatorio: true, errore: 'Scrivi il codice.' }, scelte: [{ valore: true, testo: 'Apri la copia', tipo: 'primary' }] });
+    if (!r) return;
+    try { j = await apriCopia(j, r.nota); } catch (e) { avvisa('Non è il codice giusto per questa copia'); return; }
+  }
   // Prima si controlla e si prepara tutto: se qualcosa non va, i dati attuali restano intatti.
   const nuovi = {};
   try {
@@ -5545,7 +5575,7 @@ function vAccedi() {
   // chi sei?
   const persone = UTENTI.map(n => '<button class="persona" data-action="acc-chi" data-nome="' + esc(n) + '">' + avatar(n) + '<b>' + esc(n) + '</b>' + (protezioneDi(n) ? ic('lock', 20) : '') + '</button>').join('');
   const vuoto = !STORES_CONDIVISI.some(st => (S[st] || []).some(x => x.agg !== ANTICO && st !== 'servizi'));
-  return '<main class="accesso">' + testaAccesso('Kenosis', 'Chi sei?') + '<div class="persone">' + persone + '</div>' +
+  return '<main class="accesso">' + testaAccesso('Kenosis', 'Chi sei?') + avvisoAzzerato() + '<div class="persone">' + persone + '</div>' +
     '<button class="btn" data-action="acc-passo" data-p="nuovo">' + ic('plus', 22) + ' Aggiungi account</button>' +
     (vuoto && !collegato() ? '<button class="link-btn" data-action="acc-esempio">Solo per provare: entra con dati di esempio</button>' : '') + '</main>';
 }
@@ -6326,28 +6356,81 @@ function vCollegamenti(q) {
       (k === 'posta' && confArrivi() ? '<div class="two"><button class="btn btn-sm" data-action="copia-script" data-file="Kenosis-fatture.gs">' + ic('doc', 20) + ' Copia lo script</button><button class="btn btn-sm" data-action="manda-script" data-file="Kenosis-fatture.gs">' + ic('share', 20) + ' Mandalo al computer</button></div>' : '') +
       (k === 'posta' && !confArrivi() ? '<a class="btn btn-sm" href="#/impostazioni">Accendi la lettura della posta</a>' : '') + '</div></details>';
   }).join('') + '</div><p class="hint" style="margin:8px 4px 0">Si fanno una volta sola, dal computer. Rita e Michele non devono toccarle.</p>';
-  if (collegato() && AZZERA_PRONTO) h += sezione('Emergenza', null, 'rust') + '<div class="group"><a class="gi rosso" href="#/azzera">' + ic('trash', 22, 2.2) + '<span class="row-main"><span class="row-title">Cancella tutti i dati</span><span class="row-meta">Da tutti i telefoni e dal servizio. Chiede Face ID e una parola.</span></span>' + ic('chev', 20) + '</a></div>';
+  if (collegato() && AZZERA_PRONTO) h += sezione('Emergenza', null, 'rust') + '<div class="group"><a class="gi rosso" href="#/azzera">' + ic('trash', 22, 2.2) + '<span class="row-main"><span class="row-title">Cancella tutti i dati</span><span class="row-meta">Da tutti i telefoni e dal servizio. Chiede ' + esc(comeConfermi()) + ' e una parola.</span></span>' + ic('chev', 20) + '</a></div>';
   return h + '</main>' + barra('');
 }
 
 /* ================================================ emergenza: cancellare tutto */
-const AZZERA_PRONTO = false;   // si accende quando l'azione è costruita e provata
+const AZZERA_PRONTO = true;
+const AZZ = { copia: null, scelta: null };   // copia: true = l'ultima copia è stata salvata in questa visita
 function vAzzera() {
+  if (!collegato()) return testata('Cancella tutti i dati', { indietro: true }) + '<main class="pad">' + banner('amber', 'Questo telefono non è collegato: per cancellare i dati da tutti i telefoni serve il collegamento. Per cancellare solo da qui c\'è Impostazioni → «Togli Kenosis da qui».', 'info') + '</main>' + barra('');
   let h = testata('Cancella tutti i dati', { indietro: true }) + '<main class="pad">';
   h += banner('rust', '<b>Si cancella tutto, per sempre:</b> scadenze, pagamenti, ospiti, terapie, diario, messaggi, documenti e posta arrivata. Da questo telefono, dal servizio e da tutti gli altri telefoni.', 'warn');
   h += sezione('Cosa succede') + '<ol class="passi" style="margin:0 4px">' +
     '<li><span>Il servizio si svuota: dati, file, posta in arrivo e copie della notte.</span></li>' +
     '<li><span>Gli altri telefoni, appena si collegano, cancellano tutto e chiedono il codice nuovo.</span></li>' +
-    '<li><span>Si riparte da zero, senza dati di esempio: crei un codice nuovo e lo dai ai colleghi.</span></li></ol>';
+    '<li><span>Si riparte da zero, senza dati di esempio: crei un codice nuovo e lo dai ai colleghi. Anche lo script della posta va ricollegato.</span></li>' +
+    '<li><span>L\'app 0.7 non lo sa: se c\'è ancora su qualche telefono, toglila dalla schermata Home.</span></li></ol>';
+  const sel = AZZ.copia ? 'si' : (AZZ.scelta || 'si');
   h += '<form data-form="azzera" novalidate>' +
-    '<div class="field"><span class="lab">Prima di cancellare</span>' + chipsRadio('copia', [['si', 'Salva un\'ultima copia sul telefono'], ['no', 'Nessuna copia']], 'si') +
-    '<span class="hint">La copia è un file cifrato con il codice di adesso: serve solo se cancelli per sbaglio.</span></div>' +
+    '<div class="field"><span class="lab">Prima di cancellare</span>' + chipsRadio('copia', [['si', 'Salva un\'ultima copia sul telefono'], ['no', 'Nessuna copia']], sel) +
+    '<span class="hint">La copia è un file chiuso con il codice di adesso: si riapre solo con quel codice, da Impostazioni → «Ripristina da una copia».</span></div>' +
+    (AZZ.copia ? banner('green', '<b>Ultima copia salvata.</b> Ora puoi cancellare.', 'check') : '') +
     campo('parola', 'Per confermare, scrivi CANCELLA', '<input type="text" id="f-parola" name="parola" autocomplete="off" autocapitalize="characters" spellcheck="false">') +
-    '<div class="actions"><button class="btn btn-danger-pieno" type="submit">' + ic('lock', 22) + ' Conferma con ' + esc(nomeSblocco()) + ' e cancella</button>' +
+    '<div class="actions"><button class="btn btn-danger-pieno" type="submit" id="azzera-vai">' + testoAzzera(sel) + '</button>' +
     '<button class="btn" type="button" data-action="indietro">Non cancellare</button></div></form>';
   return h + '</main>' + barra('');
 }
-moduli.azzera = async () => { avvisa('Proposta: si attiva dopo la tua approvazione'); };
+// con che cosa ti fai riconoscere: il PIN, oppure Face ID / l'impronta
+const comeConfermi = () => protezioneDi(utente()) === 'pin' ? 'il PIN' : nomeSblocco();
+const testoAzzera = sel => sel === 'si' && !AZZ.copia ? ic('doc', 22) + ' Prima salva l\'ultima copia' : ic('lock', 22) + ' Conferma con ' + esc(comeConfermi()) + ' e cancella';
+moduli.azzera = async form => {
+  const fd = new FormData(form);
+  const vuoleCopia = fd.get('copia') !== 'no';
+  AZZ.scelta = vuoleCopia ? 'si' : 'no';
+  // 1) l'ultima copia: un tocco a parte (sul telefono «Salva su File» vuole un tocco suo)
+  if (vuoleCopia && !AZZ.copia) {
+    if (!S.kv.syncCodice) { avvisa('Il codice non è salvato su questo telefono: scegli «Nessuna copia» o cancella da un altro telefono'); return; }
+    const fatta = await esportaCopia({ codice: S.kv.syncCodice });
+    if (fatta) { AZZ.copia = true; formSporco = false; render(); }
+    return;
+  }
+  if (String(fd.get('parola') || '').trim().toUpperCase() !== 'CANCELLA') { errore('err-parola', 'Scrivi CANCELLA, tutto attaccato.'); return; }
+  // 2) chi sei
+  if (!(await verificaPersona('Stai per cancellare tutti i dati, da tutti i telefoni.'))) return;
+  // 3) prima il servizio (se non risponde, sul telefono non si tocca niente), poi questo telefono
+  avvisa('Cancello…');
+  try { await api('POST', '/api/azzera', { conferma: 'CANCELLA' }, { attesa: 30000 }); }
+  catch (e) { avvisa(e.status === 404 ? 'Il servizio va aggiornato: non ho cancellato niente' : 'Il servizio non risponde: non ho cancellato niente'); return; }
+  await svuotaQuestoTelefono('io');
+};
+// Cancella tutto da questo telefono (anche l'accesso e il collegamento) e riparte dalla prima schermata.
+async function svuotaQuestoTelefono(perche, quando) {
+  for (const st of STORES) { try { await DB.clear(st); } catch (e) { /* avanti */ } }
+  try { sessionStorage.setItem('kenosis-azzerato', JSON.stringify({ perche, quando: quando || adesso() })); } catch (e) { /* niente */ }
+  location.replace(location.pathname);
+}
+// Sugli altri telefoni il servizio risponde «codice non valido». Se è perché qualcuno ha cancellato tutto
+// DOPO che questo telefono si era collegato, si cancella anche qui (è quello che si è deciso, non si chiede).
+let azzeratoControllato = 0;
+async function controllaAzzerato() {
+  const c = conn();
+  if (!c || Date.now() - azzeratoControllato < 60000) return;
+  azzeratoControllato = Date.now();
+  try {
+    const r = await fetch(c.url.replace(/\/+$/, '') + '/api/stato', { signal: AbortSignal.timeout(10000) }).then(x => x.json());
+    if (r && r.azzerato && (!c.collegatoIl || c.collegatoIl < r.azzerato)) await svuotaQuestoTelefono('altri', r.azzerato);
+  } catch (e) { /* si riprova al prossimo giro */ }
+}
+// Dopo la cancellazione, sulla prima schermata: cosa è successo e cosa fare.
+function avvisoAzzerato() {
+  let a = null;
+  try { a = JSON.parse(sessionStorage.getItem('kenosis-azzerato') || 'null'); } catch (e) { a = null; }
+  if (!a) return '';
+  return banner('green', a.perche === 'io' ? '<b>Tutti i dati sono stati cancellati</b>, anche dal servizio. Per ripartire: scegli il tuo nome e crea un codice nuovo, poi dallo ai colleghi.'
+    : '<b>Un collega ha cancellato tutti i dati il ' + esc(fmtLungo(giornoDi(a.quando))) + '</b>, anche da questo telefono. Per ripartire serve il codice nuovo della comunità.', 'check');
+}
 
 /* ================================================ perché gli avvisi non arrivano */
 const AVV = { caricato: false, giro: null, inviato: null, sub: null, errore: '', versione: 0 };
@@ -6637,6 +6720,7 @@ async function sincronizzaOra() {
   } catch (e) {
     SY.stato = e.status === 401 ? 'password' : (e.name === 'AbortError' || e instanceof TypeError) ? 'rete' : 'errore';
     SY.errore = e.message || String(e);
+    if (e.status === 401) controllaAzzerato();   // forse qualcuno ha cancellato tutti i dati
   } finally {
     SY.inCorso = false;
     await contaCoda();
@@ -7008,7 +7092,7 @@ async function collegaDispositivo(url, codice, crea, grezzo) {
   await setKV('syncChiave', chiave);
   await setKV('syncToken', token);
   await setKV('syncCodice', codice);
-  await setKV('sync', { url, ultimo: 0, dispositivo: uid(), ora: '08:30', novita: true, ultimaSync: null });
+  await setKV('sync', { url, ultimo: 0, dispositivo: uid(), ora: '08:30', novita: true, ultimaSync: null, collegatoIl: adesso() });
   await DB.clear('coda');
   if (ciSonoDati && !invia) {
     for (const s of STORES_CONDIVISI) await DB.clear(s);
@@ -7940,6 +8024,7 @@ document.addEventListener('change', async e => {
     const bol = eBolletta(t.value), r = t.form && t.form.querySelector('input[name=ric][value=""]');
     if (document.getElementById('box-ric')) { mostra('box-ric', !bol); mostra('box-bolletta', bol); if (bol && r) { r.checked = true; mostra('ric-altro', false); } }
   }
+  if (t.name === 'copia' && t.form && t.form.dataset.form === 'azzera') { AZZ.scelta = t.value; const b = document.getElementById('azzera-vai'); if (b) b.innerHTML = testoAzzera(t.value); }
   if (t.name === 'ric') mostra('ric-altro', t.value === 'altro');
   if (t.name === 'avviso') mostra('box-avviso', t.value === 'altro');
   if (['avv-chat', 'avv-novita', 'avv-posta'].includes(t.name)) cambiaTipoAvvisi(t);

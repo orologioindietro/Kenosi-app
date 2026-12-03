@@ -91,7 +91,7 @@ await prova('tre messaggi di fila: tre avvisi, ognuno col suo messaggio', async 
     assert.equal(aRita.length, 3, 'Rita deve ricevere 3 avvisi, non ' + aRita.length);
     assert.equal(inviati.filter(x => x.url.endsWith('/telmio1')).length, 0, 'chi scrive non riceve il suo avviso');
     const st = await call('GET', '/api/avvisi-stato?id=telrita1', undefined, T2);
-    assert.equal(st.j.versione, 6);
+    assert.equal(st.j.versione, 7);
     assert.ok(Array.isArray(st.j.telefoni) && st.j.telefoni.some(t => t.id === 'telrita1' && t.sub === true), 'lo stato degli avvisi elenca i telefoni con l\'iscrizione');
   } finally { globalThis.fetch = fetchVero; }
 });
@@ -113,6 +113,23 @@ await prova('avvisi per tipo: chi spegne i messaggi non li riceve, i telefoni ve
     const z = st.j.telefoni.find(t => t.id === 'telzitto1');
     assert.deepEqual([z.novita, z.chat, z.posta], [true, false, true]);
   } finally { globalThis.fetch = fetchVero; }
+});
+// 1.5 — emergenza: «Cancella tutti i dati». Senza la conferma non fa niente; con la conferma svuota tutto,
+// toglie il codice (il token di prima non apre più niente) e lascia solo la data, che /api/stato mostra.
+await prova('cancella tutti i dati: servizio vuoto, codice tolto, data visibile ai telefoni', async () => {
+  await Promise.all(fondo); fondo.length = 0;
+  assert.equal((await call('POST', '/api/azzera', { conferma: 'CANCELLA' })).s, 401, 'senza token: niente');
+  assert.equal((await call('POST', '/api/azzera', { conferma: 'si' }, T2)).s, 400, 'senza la parola: niente');
+  const prima = await call('GET', '/api/cambi?da=0', undefined, T2);
+  assert.ok(prima.j.record.length > 0, 'prima ci sono dati');
+  const r = await call('POST', '/api/azzera', { conferma: 'CANCELLA' }, T2);
+  assert.equal(r.s, 200);
+  const st = await call('GET', '/api/stato');
+  assert.equal(st.j.pronto, false);
+  assert.equal(st.j.azzerato, r.j.azzerato);
+  assert.equal((await call('GET', '/api/cambi?da=0', undefined, T2)).s, 401, 'il codice di prima non apre più niente');
+  const n = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM record) + (SELECT COUNT(*) FROM file) + (SELECT COUNT(*) FROM arrivi) + (SELECT COUNT(*) FROM copie) + (SELECT COUNT(*) FROM dispositivo) AS n").first();
+  assert.equal(n.n, 0, 'servizio vuoto');
 });
 await Promise.all(fondo);
 console.log(ok + ' prove superate');
