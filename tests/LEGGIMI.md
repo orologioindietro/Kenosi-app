@@ -21,6 +21,7 @@ python tests/prova_sicurezza.py                                 # protezione obb
 python tests/prova_correzioni_15.py                             # 1.5: schede di Oggi, annulla «pagato», date, chat, «Salvato», Collegamenti
 python tests/prova_correzioni_15b.py                            # 1.5: niente rosso in Oggi, «Altro…», testo 15/13, fine turno, posta, rifiuti, chat
 python tests/prova_due_telefoni.py                              # due telefoni, testo degli avvisi, chat privata, cambio del codice (servizio locale appena avviato)
+python tests/prova_solo_mio.py                                  # «Solo per me»: diario e cose da fare chiusi con una parola segreta; Michele e il servizio non leggono (servizio locale appena avviato)
 python tests/prova_azzera.py                                    # «Cancella tutti i dati»: copia chiusa, CANCELLA, PIN, gli altri telefoni si svuotano (servizio locale appena avviato)
 ```
 

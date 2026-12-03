@@ -478,6 +478,10 @@ a.cosa{text-decoration:none;color:inherit}
 .dicon.amber{background:var(--amberbg);color:var(--amber)}
 .dicon.plum{background:var(--plumbg);color:var(--plum)}
 .dicon.verde{background:var(--ok);color:#fff}
+/* Solo per me: un colore suo (lavanda), così si riconosce subito che è privato */
+.dicon.mio,.cosa.mio .dicon{background:#ECE4F6;color:#5A4590}
+.banner.mio{background:#F3EEF9;border-color:#DCD0EE;color:#4A3A78}
+.cosa.mio.scaduta .row-meta{color:var(--rust)}
 .cosa-ora{width:56px;height:56px;flex:none;border-radius:12px;background:var(--neutro);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700}
 .cosa.rust .cosa-ora{background:var(--rustbg);color:var(--rust)}
 /* il pulsante nella riga (Pagato, Fatto, Segna, Apri): bordo e parola, non un blocco pieno; resta da 44 px */
@@ -1487,7 +1491,7 @@ function sezione(titolo, n, cls = '', destra = '') {
 }
 // Cinque sezioni. «Aggiungi» sta in alto a destra in ogni sezione, con il suo nome.
 const ROTTE_SCADENZE = ['scadenze', 'voce', 'nuova-voce', 'segna', 'avviso-pagamento', 'pagamenti', 'arrivo', 'mail', 'fornitori'];
-const ROTTE_MESSAGGI = ['messaggi', 'fatto', 'diario', 'note', 'nota', 'gia-fatto'];
+const ROTTE_MESSAGGI = ['messaggi', 'fatto', 'diario', 'note', 'nota', 'gia-fatto', 'mio', 'mio-parola'];
 function barra(attiva) {
   const r = rotta().parti[0] || 'oggi';
   if (ROTTE_SCADENZE.includes(r)) attiva = 'scadenze';
@@ -2115,9 +2119,9 @@ function vOggi(q) {
   const listaAdesso = rigaMsg.concat(consegne.map(cardConsegna))
     .concat(chiarire.map(s => cosaOggi({ icona: 'pill', titolo: 'Medicine di ' + fmtGiorno(s.data).toLowerCase() + ' alle ' + fmtOra(s.ora), stato: plur(s.mancano, 'senza esito', 'senza esito'), statoCls: 'rust',
       meta: nomiMancanti(s) + ' · chiedi al collega', href: giroHref(s), azione: { href: giroHref(s), testo: 'Apri', tipo: 'p' }, cls: 'rust' })))
-    .concat(adesso.map(cosaOggi));
+    .concat(adesso.map(cosaOggi)).concat(mieDaFare(t).map(cosaMia));
   const listaDopo = dopo.map(cosaOggi);
-  const listaArrivo = righeInArrivo(t);
+  const listaArrivo = righeInArrivo(t).concat(mieDaFare(piuGiorni(t, 7)).filter(o => o.entro > t).map(cosaMia));
   const listaFatto = vociFatto('', '').filter(x => x.data === t && !x.registro).sort((a, b) => (b.ord || '').localeCompare(a.ord || '')).map(it => rigaDiario(it));
   const doppi = bannerDoppi();
   const giorno = fmtTitolo(t);
@@ -2311,6 +2315,8 @@ function vAggiungi(q) {
   const spesa = servizioDiTipo('spesa');
   const lav = servizioDiTipo('lavanderia');
   const voceG = (href, icona, titolo, meta) => '<a class="gi" href="' + href + '"><span class="dicon">' + ic(icona, 24) + '</span><span class="row-main"><span class="row-title">' + esc(titolo) + '</span>' + (meta ? '<span class="row-meta">' + esc(meta) + '</span>' : '') + '</span>' + ic('chev', 20) + '</a>';
+  const soloPerMe = () => ['fare', 'diario'].map(g => '<a class="gi" href="#/mio?genere=' + g + '"><span class="dicon mio">' + ic(g === 'fare' ? 'lock' : 'book', 24) + '</span><span class="row-main"><span class="row-title">' +
+    (g === 'fare' ? 'Una cosa da fare solo mia' : 'Una pagina del mio diario') + '</span><span class="row-meta">' + (g === 'fare' ? 'La vedi solo tu, sui tuoi telefoni' : 'Appunti personali, chiusi con una tua parola') + '</span></span>' + ic('chev', 20) + '</a>').join('');
   const riq = (href, icona, titolo, meta) => '<a class="riq" href="' + href + '"><span class="dicon">' + ic(icona, 28) + '</span><b>' + esc(titolo) + '</b><small>' + esc(meta) + '</small></a>';
   let h;
   if (da === 'casa') {
@@ -2322,6 +2328,8 @@ function vAggiungi(q) {
       voceG('#/guasto', 'tool', 'Un guasto da sistemare', '') + voceG('#/trasporto', 'car', 'Un\'uscita o un accompagnamento', '') +
       voceG('#/nuova-voce?cat=' + encodeURIComponent('Servizi della casa'), 'cal', 'Una cosa che si ripete', 'Caldaia, estintori, pulizie') +
       voceG('#/servizio-imp', 'grid', 'Un riquadro nuovo', 'Per esempio Giardino') + '</div>';
+  } else if (da === 'miei') {
+    h = testata('Cosa scrivi solo per te?', { indietro: true }) + '<main class="pad"><div class="group">' + soloPerMe() + '</div>';
   } else if (da === 'scadenze') {
     h = testata('Cosa aggiungi?', { indietro: true }) + '<main class="pad"><div class="group">' +
       voceG('#/avviso-pagamento', 'euro', 'Un pagamento', 'Bolletta, fattura, quota') + voceG('#/nuova-voce', 'cal', 'Una cosa da fare', 'Una volta o che si ripete') +
@@ -2332,6 +2340,7 @@ function vAggiungi(q) {
       riq('#/per-ospite', 'users', 'Per un ospite', 'Medicina, visita, misura') + riq('#/nota', 'book', 'Una pagina di diario', 'Un fatto, un appunto') +
       (spesa ? riq('#/servizio/' + spesa.id + '?scrivi=1', 'cart', 'Da comprare', 'Va nella lista della spesa') : '') + riq('#/nuovo-doc', 'camera', 'Una foto o un documento', 'Va nell\'archivio') + '</div>';
     const mod = modelliAggiungi();
+    h += sezione('Solo per me') + '<div class="group">' + soloPerMe() + '</div>';
     h += sezione('Altro') + '<div class="group">' + voceG('#/guasto', 'tool', 'Un guasto da sistemare', '') + voceG('#/trasporto', 'car', 'Un\'uscita o un accompagnamento', '') +
       voceG('#/consegne', 'chat', 'Le consegne di fine turno', '') + voceG('#/nuova-voce?libera=1', 'edit', 'Una cosa scritta da te', 'Con la sua data') +
       mod.map(m => voceG('#/nuova-voce?modello=' + m.id, m.icona || 'cal', m.nome, (m.cosa === 'pagamento' ? 'Un pagamento' : 'Con la sua data') + (m.ric ? ' · ' + descRic(m.ric).toLowerCase() : ''))).join('') + '</div>' +
@@ -5020,6 +5029,7 @@ function vociFatto(filtroOspite, filtroServizio) {
 
 const FILTRI_FATTO = [['', 'Tutto'], ['terapia', 'Medicine'], ['salute', 'Visite e misure'], ['note', 'Note e consegne'], ['pagamenti', 'Pagamenti'], ['servizi', 'Casa']];
 function vStorico(q) {
+  if (q.get('miei') === '1') return vMiei(q);
   const f = q.get('f') === 'casa' ? 'servizi' : q.get('f') || '';
   const filtroOspite = q.get('ospite') || '';
   const filtroServizio = q.get('servizio') || '';
@@ -5030,7 +5040,7 @@ function vStorico(q) {
   const troppi = items.length > 1500;
   items = items.slice(0, 1500);
   let h = testata(o ? 'Diario di ' + o.nome : sv ? 'Fatto: ' + sv.nome : 'Diario', { sub: 'Cosa è stato fatto e scritto, giorno per giorno', indietro: !!(o || sv), aggiungi: sv ? null : '#/nota' + (filtroOspite ? '?ospite=' + filtroOspite : '') }) + '<main class="pad">';
-  if (!o && !sv) h += segmMessaggi('diario');
+  if (!o && !sv) h += segmMessaggi('diario') + segMiei('tutti');
   h += ricercaBox('Cerca: lenzuola, luce, un nome…');
   if (!sv) h += '<div class="seg">' + FILTRI_FATTO.map(([k, l]) => '<a class="' + (k === f ? 'on' : '') + '" href="' + base + (k ? 'f=' + k : '') + '">' + l + '</a>').join('') + '</div>';
   let giorno = '', n = 0;
@@ -5100,6 +5110,276 @@ moduli.nota = async form => {
   await salva('eventi', e);
   avvisa(vecchia ? 'Nota aggiornata' : 'Nota salvata');
   indietro();
+};
+
+/* ======================================================== Solo per me: diario e cose da fare personali */
+// Le cose «solo mie» sono chiuse due volte: prima con una parola segreta che sceglie la persona
+// (PBKDF2 310.000 giri → AES-GCM, AAD = id della pagina), poi, come tutto il resto, con il codice
+// della comunità quando vanno al servizio. Senza la parola nessuno le apre: né i colleghi, né chi
+// gestisce l'app, né il servizio. Sul telefono resta la chiave (non estraibile), mai la parola.
+// Stanno nella raccolta «comuni» che c'è già: nessun cambio alla struttura del database.
+const MIO = { chi: null, dec: new Map(), giro: null };
+const paroleMie = () => (S.comuni || []).filter(x => x.tipo === 'parola-personale' && x.chi === utente()).sort((a, b) => (a.creato || '').localeCompare(b.creato || '') || a.id.localeCompare(b.id));
+const parolaMia = () => paroleMie()[0] || null;
+const recMiei = () => (S.comuni || []).filter(x => x.tipo === 'mio' && x.chi === utente());
+function chiaveMia() {
+  const p = parolaMia();
+  if (!p) return null;
+  const k = (S.kv.chiaviMie || {})[utente()];
+  return k && k.id === p.id && k.sale === p.sale && k.k ? k.k : null;
+}
+// maiuscole, spazi in più e accenti scritti in modo diverso non contano (sul telefono la prima lettera va da sola maiuscola)
+const normParola = t => String(t || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+async function chiaveDaParola(parola, sale) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(normParola(parola)), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: new TextEncoder().encode('kenosis-solo-mio|' + sale), iterations: 310000, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function parolaGiusta(p, parola) {
+  const k = await chiaveDaParola(parola, p.sale);
+  try { const v = await CIFRA.apriOggetto(k, p.verifica, p.id); return v && v.ok === 'kenosis-solo-mio' ? k : null; } catch (e) { return null; }
+}
+async function ricordaChiave(p, k) {
+  const tutte = Object.assign({}, S.kv.chiaviMie || {});
+  tutte[utente()] = { id: p.id, sale: p.sale, k };
+  try { await setKV('chiaviMie', tutte); } catch (e) { S.kv.chiaviMie = tutte; /* resta finché l'app è aperta */ }
+}
+async function dimenticaChiave() {
+  const tutte = Object.assign({}, S.kv.chiaviMie || {});
+  delete tutte[utente()];
+  try { await setKV('chiaviMie', tutte); } catch (e) { S.kv.chiaviMie = tutte; }
+  MIO.dec.clear();
+}
+function controllaChiMio() { if (MIO.chi !== utente()) { MIO.chi = utente(); MIO.dec.clear(); } }
+// Le cose solo mie, già aperte (in memoria, mai scritte in chiaro sul telefono).
+function miei() {
+  controllaChiMio();
+  const out = [];
+  for (const r of recMiei()) {
+    const d = MIO.dec.get(r.id);
+    if (d && d.agg === r.agg && d.o) out.push(Object.assign({}, d.o, { id: r.id, creato: r.creato }));
+  }
+  return out;
+}
+const mieiChiusi = () => recMiei().filter(r => { const d = MIO.dec.get(r.id); return d && d.agg === r.agg && !d.o; }).length;
+// Apre quelle nuove (scritte qui o arrivate dagli altri miei telefoni); se cambia qualcosa, ridisegna.
+async function aggiornaMiei() {
+  const k = chiaveMia();
+  if (!k || MIO.giro) return;
+  controllaChiMio();
+  const da = recMiei().filter(r => { const d = MIO.dec.get(r.id); return !d || d.agg !== r.agg; });
+  if (!da.length) return;
+  MIO.giro = (async () => {
+    for (const r of da) {
+      try { MIO.dec.set(r.id, { agg: r.agg, o: await CIFRA.apriOggetto(k, r.dati, r.id) }); }
+      catch (e) { MIO.dec.set(r.id, { agg: r.agg, o: null }); }   // chiusa con un'altra parola
+    }
+  })();
+  try { await MIO.giro; } finally { MIO.giro = null; }
+  if (!formSporco && /^#\/(oggi|fatto|diario|mio)\b/.test(location.hash || '#/oggi')) render();
+}
+async function salvaMio(o, id) {
+  const k = chiaveMia(), p = parolaMia();
+  if (!k || !p) throw new Error('chiuso');
+  id = id || uid();
+  const vecchio = trova('comuni', id);
+  const dentro = Object.assign({}, o);
+  delete dentro.id; delete dentro.creato;
+  const rec = { id, tipo: 'mio', chi: utente(), chiave: p.id, dati: await CIFRA.oggetto(k, dentro, id), creato: vecchio ? vecchio.creato : adesso() };
+  await salva('comuni', rec);
+  MIO.dec.set(id, { agg: rec.agg, o: dentro });
+  return rec;
+}
+const primaRiga = (t, n = 90) => { const r = String(t || '').trim().split('\n')[0]; return r.length > n ? r.slice(0, n - 1) + '…' : r; };
+// Le mie cose da fare per Oggi (scadute o di oggi) e per i prossimi giorni.
+function mieDaFare(finoA) {
+  if (!chiaveMia()) return [];
+  return miei().filter(o => o.genere === 'fare' && !o.fatto && o.entro && o.entro <= finoA).sort((a, b) => a.entro.localeCompare(b.entro));
+}
+function cosaMia(o) {
+  const t = oggi();
+  return cosaOggi({ icona: 'lock', titolo: primaRiga(o.testo, 80), cls: 'mio',
+    meta: 'Solo per te · ' + (o.entro < t ? 'era per ' + fmtBreve(o.entro).toLowerCase() : o.entro === t ? 'per oggi' : 'per ' + fmtBreve(o.entro).toLowerCase()),
+    href: '#/mio?id=' + o.id, azione: { action: 'mio-fatta', dati: { id: o.id }, testo: 'Fatta' } });
+}
+const segMiei = on => '<nav class="segm" aria-label="Di chi"><a href="#/fatto"' + (on === 'tutti' ? ' class="on" aria-current="page"' : '') + '>Di tutti</a>' +
+  '<a href="#/fatto?miei=1"' + (on === 'miei' ? ' class="on" aria-current="page"' : '') + '>' + ic('lock', 18, 2.2) + ' Solo miei</a></nav>';
+const campoParola = (id, etichetta, hint) => campo(id, etichetta, '<input type="password" id="f-' + id + '" name="' + id + '" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" data-parola>', hint || '');
+const vediParola = () => '<div class="field"><div class="chips"><label><input type="checkbox" name="vedi-parola"><span>Mostra quello che scrivo</span></label></div></div>';
+
+function vMiei(q) {
+  const k = chiaveMia(), p = parolaMia();
+  let h = testata('Diario', { sub: 'Le tue pagine e le tue cose da fare: le vedi solo tu', aggiungi: k ? '#/aggiungi?da=miei' : null }) + '<main class="pad">';
+  h += segmMessaggi('diario') + segMiei('miei');
+  if (!p) {
+    h += banner('mio', '<b>Qui scrivi cose solo tue.</b> Le leggi solo tu, anche sugli altri telefoni dove entri come ' + esc(utente()) + '. Nessun altro può aprirle: né i colleghi, né chi gestisce l\'app, né il servizio.', 'lock');
+    h += '<form data-form="mio-parola" novalidate style="margin-top:16px">' +
+      campoParola('parola', 'Scegli una parola segreta', 'Almeno 8 lettere. Meglio una piccola frase che ricordi solo tu, per esempio «il cane di zia Lina». Maiuscole e spazi in più non contano.') +
+      campoParola('parola2', 'Riscrivila uguale') + vediParola() + '<div style="height:6px"></div>' +
+      banner('amber', '<b>Scrivila su un foglio e tienilo a casa.</b> Se la dimentichi, queste pagine non si possono più aprire: nessuno può recuperarle.', 'warn') +
+      '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('lock', 22) + ' Crea il mio diario</button></div></form>';
+    return h + '</main>' + barra('diario');
+  }
+  if (!k) {
+    h += banner('mio', 'Le tue pagine sono chiuse con la tua parola segreta. Su questo telefono te la chiedo una volta sola.', 'lock');
+    h += '<form data-form="mio-apri" novalidate style="margin-top:16px">' + campoParola('parola', 'La tua parola segreta') + vediParola() +
+      '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('lock', 22) + ' Apri</button></div></form>' +
+      '<details class="altre" style="margin-top:24px"><summary>Ho dimenticato la parola</summary><div class="altre-in"><p class="hint" style="margin-top:0">Senza la parola le tue pagine non si aprono, da nessun telefono. Puoi solo ricominciare da capo: le pagine chiuse si cancellano e scegli una parola nuova.</p>' +
+      '<button class="btn btn-sm btn-danger" type="button" data-action="mio-ricomincia">Ricomincia da capo</button></div></details>';
+    return h + '</main>' + barra('diario');
+  }
+  const tutte = miei();
+  const daFare = tutte.filter(o => o.genere === 'fare' && !o.fatto).sort((a, b) => (a.entro || '9999').localeCompare(b.entro || '9999') || (a.creato || '').localeCompare(b.creato || ''));
+  const fatte = tutte.filter(o => o.genere === 'fare' && o.fatto).sort((a, b) => (b.fatto || '').localeCompare(a.fatto || ''));
+  const pagine = tutte.filter(o => o.genere !== 'fare').sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.creato || '').localeCompare(a.creato || ''));
+  const t = oggi();
+  h += sezione('Le mie cose da fare', daFare.length || '');
+  h += daFare.length ? daFare.map(o => cosaOggi({ icona: 'lock', titolo: primaRiga(o.testo, 80), cls: o.entro && o.entro < t ? 'mio scaduta' : 'mio',
+    meta: o.entro ? (o.entro < t ? 'Era per ' : o.entro === t ? 'Per ' : 'Entro ') + (o.entro === t ? 'oggi' : fmtBreve(o.entro).toLowerCase()) : 'Senza data',
+    href: '#/mio?id=' + o.id, azione: { action: 'mio-fatta', dati: { id: o.id }, testo: 'Fatta' } })).join('')
+    : '<p class="vuoto-lista">Nessuna cosa da fare.</p>';
+  h += '<a class="btn btn-sm" style="margin-top:10px" href="#/mio?genere=fare">' + ic('plus', 20) + ' Una cosa da fare</a>';
+  if (fatte.length) h += '<details class="altre" style="margin-top:14px"><summary>Fatte (' + fatte.length + ')</summary><div class="altre-in">' +
+    fatte.slice(0, 30).map(o => '<a class="nota-card" href="#/mio?id=' + o.id + '"><div class="testo">' + esc(primaRiga(o.testo, 120)) + '</div><div class="chi">Fatta ' + esc(fmtGiorno(o.fatto).toLowerCase()) + '</div></a>').join('') + '</div></details>';
+  h += sezione('Il mio diario', pagine.length || '');
+  if (pagine.length > 4) h += ricercaBox('Cerca nelle mie pagine');
+  h += pagine.length ? pagine.map(o => '<a class="nota-card" href="#/mio?id=' + o.id + '" data-cerca="' + esc(semplifica(o.testo || '')) + '"><div class="testo">' + esc(String(o.testo || '').slice(0, 400)) + '</div><div class="chi">' + esc(fmtGiorno(o.data || giornoDi(o.creato))) + '</div></a>').join('')
+    : '<p class="vuoto-lista">Ancora nessuna pagina.</p>';
+  h += '<p class="empty hidden" id="nessun-risultato">Nessuna pagina trovata.</p>';
+  h += '<a class="btn btn-sm" style="margin-top:10px" href="#/mio?genere=diario">' + ic('plus', 20) + ' Una pagina del diario</a>';
+  const chiuse = mieiChiusi();
+  if (chiuse) h += '<p class="hint" style="margin-top:14px">' + plur(chiuse, 'pagina è chiusa', 'pagine sono chiuse') + ' con una parola di prima e non si apre.</p>';
+  h += '<div class="group" style="margin-top:28px">' +
+    '<button class="gi" type="button" data-action="mio-chiudi">' + ic('lock', 22) + '<span class="row-main"><span class="row-title">Chiudi a chiave su questo telefono</span><span class="row-meta">La prossima volta ti chiedo la parola</span></span></button>' +
+    '<a class="gi" href="#/mio-parola">' + ic('edit', 22) + '<span class="row-main"><span class="row-title">Cambia la parola segreta</span></span>' + ic('chev', 20) + '</a></div>';
+  return h + '</main>' + barra('diario');
+}
+
+function vMio(q) {
+  if (!chiaveMia()) return vMiei(q);
+  const id = q.get('id');
+  const o = id ? miei().find(x => x.id === id) : null;
+  if (id && !o) return nonTrovato();
+  const fare = o ? o.genere === 'fare' : q.get('genere') === 'fare';
+  const tit = fare ? (o ? 'Cosa da fare' : 'Una cosa da fare solo mia') : (o ? 'Pagina del mio diario' : 'Una pagina del mio diario');
+  let h = testata(tit, { indietro: true, sub: 'La vedi solo tu' + (o ? ' · scritta ' + fmtGiorno(giornoDi(o.creato)).toLowerCase() : '') }) + '<main class="pad">';
+  h += '<form data-form="mio" data-genere="' + (fare ? 'fare' : 'diario') + '"' + (o ? ' data-id="' + o.id + '"' : '') + ' novalidate>';
+  if (fare) {
+    h += campo('testo', 'Cosa devi fare?', '<textarea id="f-testo" name="testo" maxlength="2000" style="min-height:96px" placeholder="es. Chiamare il medico per le mie ferie">' + esc(o ? o.testo : '') + '</textarea>') +
+      campoData('entro', 'entro', 'Entro quando? (se c\'è)', o ? o.entro || '' : '');
+  } else {
+    h += campo('testo', 'Cosa vuoi scrivere?', '<textarea id="f-testo" name="testo" maxlength="8000" style="min-height:200px" placeholder="Quello che vuoi: lo leggi solo tu">' + esc(o ? o.testo : '') + '</textarea>') +
+      campoData('data', 'data', 'Giorno', o ? o.data || oggi() : oggi(), { passato: true, max: oggi() });
+  }
+  h += bottoniFine() + '</form>';
+  if (o) {
+    h += '<div class="actions">' + (fare ? '<button class="btn btn-sm" type="button" data-action="mio-fatta" data-id="' + o.id + '">' + (o.fatto ? 'Non è ancora fatta' : ic('check', 20, 2.6) + ' Segna come fatta') + '</button>' : '') +
+      '<button class="btn btn-sm btn-danger" type="button" data-action="mio-elimina" data-id="' + o.id + '">Elimina</button></div>';
+  }
+  return h + '</main>' + barra('diario');
+}
+
+function vMioParola() {
+  if (!chiaveMia()) return vMiei(new URLSearchParams('miei=1'));
+  return testata('Cambia la parola segreta', { indietro: true, sub: 'Le tue pagine si richiudono con la parola nuova' }) + '<main class="pad">' +
+    '<form data-form="mio-cambia" novalidate>' + campoParola('vecchia', 'La parola di adesso') + campoParola('parola', 'La parola nuova', 'Almeno 8 lettere. Maiuscole e spazi in più non contano.') +
+    campoParola('parola2', 'Riscrivi quella nuova') + vediParola() +
+    '<p class="hint">Sugli altri tuoi telefoni ti chiederà la parola nuova.</p>' + bottoniFine('Cambia la parola') + '</form></main>' + barra('diario');
+}
+
+function controllaParolaNuova(fd) {
+  const a = String(fd.get('parola') || ''), b = String(fd.get('parola2') || '');
+  if (normParola(a).length < 8) { errore('err-parola', 'Almeno 8 lettere: meglio una piccola frase.'); return null; }
+  if (normParola(a) !== normParola(b)) { errore('err-parola2', 'Non è uguale alla prima: riscrivila.'); return null; }
+  return a;
+}
+moduli['mio-parola'] = async form => {
+  const parola = controllaParolaNuova(new FormData(form));
+  if (!parola) return;
+  if (parolaMia()) { render(); return; }   // creata nel frattempo da un altro tuo telefono
+  avvisa('Preparo il tuo diario…');
+  const id = uid(), sale = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16)));
+  const k = await chiaveDaParola(parola, sale);
+  const p = { id, tipo: 'parola-personale', chi: utente(), sale, verifica: await CIFRA.oggetto(k, { ok: 'kenosis-solo-mio' }, id), creato: adesso() };
+  await salva('comuni', p);
+  await ricordaChiave(p, k);
+  formSporco = false;
+  avvisa('Il tuo diario è pronto');
+  render();
+};
+moduli['mio-apri'] = async form => {
+  const p = parolaMia();
+  if (!p) { render(); return; }
+  avvisa('Apro…');
+  const k = await parolaGiusta(p, new FormData(form).get('parola'));
+  if (!k) { errore('err-parola', 'Non è la parola giusta. Maiuscole e spazi non contano.'); return; }
+  await ricordaChiave(p, k);
+  formSporco = false;
+  await aggiornaMiei();
+  avvisa('Aperto');
+  render();
+};
+moduli['mio-cambia'] = async form => {
+  const fd = new FormData(form), p = parolaMia();
+  if (!p) return;
+  avvisa('Controllo…');
+  const vecchia = await parolaGiusta(p, fd.get('vecchia'));
+  if (!vecchia) { errore('err-vecchia', 'Non è la parola di adesso.'); return; }
+  const parola = controllaParolaNuova(fd);
+  if (!parola) return;
+  avvisa('Richiudo le tue pagine…');
+  const sale = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16)));
+  const k = await chiaveDaParola(parola, sale);
+  // prima tutte le pagine, poi la parola: se qualcosa si interrompe, la parola vecchia apre ancora quelle non rifatte
+  const aperte = [];
+  for (const r of recMiei()) { try { aperte.push([r, await CIFRA.apriOggetto(vecchia, r.dati, r.id)]); } catch (e) { /* già chiusa con un'altra parola */ } }
+  const nuova = Object.assign({}, p, { sale, verifica: await CIFRA.oggetto(k, { ok: 'kenosis-solo-mio' }, p.id), cambiata: adesso() });
+  for (const [r, o] of aperte) await salva('comuni', Object.assign({}, r, { dati: await CIFRA.oggetto(k, o, r.id) }));
+  await salva('comuni', nuova);
+  await ricordaChiave(nuova, k);
+  MIO.dec.clear();
+  await aggiornaMiei();
+  formSporco = false;
+  avvisa('Parola cambiata');
+  vai('#/fatto?miei=1', true);
+};
+moduli.mio = async form => {
+  const fd = new FormData(form);
+  const testoMio = String(fd.get('testo') || '').trim();
+  if (!testoMio) { errore('err-testo', 'Scrivi qualcosa.'); return; }
+  const id = form.dataset.id || '';
+  const prima = id ? miei().find(x => x.id === id) : null;
+  const o = Object.assign({}, prima || {}, { genere: form.dataset.genere === 'fare' ? 'fare' : 'diario', testo: testoMio });
+  if (o.genere === 'fare') o.entro = dataValida(fd.get('entro')) ? String(fd.get('entro')) : null;
+  else o.data = dataValida(fd.get('data')) ? String(fd.get('data')) : oggi();
+  try { await salvaMio(o, id || null); } catch (e) { avvisa('Il diario si è chiuso: riscrivi la parola'); render(); return; }
+  avvisa(prima ? 'Salvato' : 'Salvato: lo vedi solo tu');
+  indietro();
+};
+azioni['mio-fatta'] = async el => {
+  const o = miei().find(x => x.id === el.dataset.id);
+  if (!o) return;
+  const prima = o.fatto || null;
+  await salvaMio(Object.assign({}, o, { fatto: prima ? null : oggi() }), o.id);
+  render();
+  avvisa(prima ? 'Di nuovo da fare' : 'Fatta: ' + primaRiga(o.testo, 40), async () => { await salvaMio(Object.assign({}, o, { fatto: prima }), o.id); render(); });
+};
+azioni['mio-elimina'] = async el => {
+  const r = trova('comuni', el.dataset.id);
+  if (!r || r.tipo !== 'mio' || r.chi !== utente()) return;
+  await eliminaConAnnulla([['comuni', r]], 'Eliminata', () => indietro());
+};
+azioni['mio-chiudi'] = async () => { await dimenticaChiave(); avvisa('Chiuso: qui ti chiederò la parola'); render(); };
+azioni['mio-ricomincia'] = async () => {
+  const n = recMiei().length;
+  if (!(await conferma('Ricominciare da capo?', (n ? 'Si cancellano ' + plur(n, 'pagina chiusa', 'pagine chiuse') + ' con la parola dimenticata, su tutti i tuoi telefoni. ' : '') + 'Poi scegli una parola nuova.', 'Sì, ricomincia', { pericolo: true }))) return;
+  if (!(await verificaPersona('Per ricominciare il tuo diario personale.'))) return;
+  for (const r of recMiei()) await togli('comuni', r.id);
+  for (const p of paroleMie()) await togli('comuni', p.id);
+  await dimenticaChiave();
+  dopoModifica();
+  avvisa('Fatto: scegli una parola nuova');
+  render();
 };
 
 /* ======================================================== Archivio */
@@ -7823,6 +8103,8 @@ const VISTE = {
   'nuova-voce': (p, q) => vFormVoce(q),
   segna: (p, q) => vSegna(q),
   fatto: (p, q) => vStorico(q),
+  mio: (p, q) => vMio(q),
+  'mio-parola': () => vMioParola(),
   'gia-fatto': (p, q) => vGiaFatto(q),
   diario: (p, q) => vStorico(q),
   nota: (p, q) => vNota(q),
@@ -7877,6 +8159,7 @@ function render() {
   }
   const c = document.getElementById('cerca');
   if (c && SY_CERCA[location.hash.split('?')[0]]) { c.value = SY_CERCA[location.hash.split('?')[0]]; filtraRicerca(c.value); }
+  if (accessoFatto() && !bloccato && chiaveMia()) aggiornaMiei();
 }
 const SY_CERCA = {};
 let ultimoHtml = '';
@@ -8025,6 +8308,7 @@ document.addEventListener('change', async e => {
     if (document.getElementById('box-ric')) { mostra('box-ric', !bol); mostra('box-bolletta', bol); if (bol && r) { r.checked = true; mostra('ric-altro', false); } }
   }
   if (t.name === 'copia' && t.form && t.form.dataset.form === 'azzera') { AZZ.scelta = t.value; const b = document.getElementById('azzera-vai'); if (b) b.innerHTML = testoAzzera(t.value); }
+  if (t.name === 'vedi-parola' && t.form) t.form.querySelectorAll('[data-parola]').forEach(i => { i.type = t.checked ? 'text' : 'password'; });
   if (t.name === 'ric') mostra('ric-altro', t.value === 'altro');
   if (t.name === 'avviso') mostra('box-avviso', t.value === 'altro');
   if (['avv-chat', 'avv-novita', 'avv-posta'].includes(t.name)) cambiaTipoAvvisi(t);
