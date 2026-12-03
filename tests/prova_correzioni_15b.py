@@ -116,6 +116,29 @@ with sync_playwright() as p:
             q.context.close()
     bene('chat: conversazioni sempre in vista, riga per scrivere attaccata alla barra (anche a 320 e con testo grande)')
 
+    # 10) bollette: non sono scadenze fisse. Nel modulo niente «Si ripete?»; quando ne arriva una per email
+    #     e c'è ancora la stessa bolletta messa a mano come scadenza fissa, si propone di chiuderla.
+    q = pagina(390, 844)
+    vai(q, '#/avviso-pagamento')
+    q.click('label:has(input[name=pag][value="Luce"])'); q.wait_for_timeout(150)
+    assert not q.is_visible('#box-ric') and q.is_visible('#box-bolletta') and q.evaluate("document.querySelector('input[name=ric][value=\"\"]').checked")
+    q.click('label:has(input[name=pag][value="Assicurazione"])'); q.wait_for_timeout(150)
+    assert q.is_visible('#box-ric') and not q.is_visible('#box-bolletta'), 'per un\'assicurazione «Si ripete?» torna'
+    ids = q.evaluate("""async () => {
+      const p = S.voci.find(v => v.proposta && !v.scartata && v.auto && v.auto.tipo !== 'pec' && v.auto.tipo !== 'nota');
+      p.pag = 'Luce'; if (p.importo == null) p.importo = 80; if (!p.prossima) p.prossima = piuGiorni(oggi(), 20); await salva('voci', p);
+      const f = { id: uid(), nome: 'Luce messa a mano', pag: 'Luce', ric: { ogni: 2, unita: 'mesi' }, prossima: piuGiorni(oggi(), 10), importo: 100, attiva: true, creato: adesso() };
+      await salva('voci', f); dopoModifica(); return [p.id, f.id]; }""")
+    vai(q, '#/arrivo/' + ids[0])
+    assert q.is_checked('input[name=sostituisci]'), 'va proposto di chiudere la bolletta fissa'
+    q.click('form[data-form=arrivo] button[type=submit]'); q.wait_for_timeout(500)
+    st = q.evaluate("ids => [voce(ids[0]).proposta, voce(ids[0]).attiva, voce(ids[1]).attiva]", ids)
+    assert st == [False, True, False], st
+    q.click('#toast-b'); q.wait_for_timeout(400)
+    assert q.evaluate("id => voce(id).attiva !== false", ids[1]), '«Annulla» rimette la scadenza fissa'
+    q.context.close()
+    bene('bollette: niente data fissa, quella messa a mano si chiude quando arriva per email')
+
     print(ok, 'prove superate', '| errori della pagina:', errori)
     b.close()
     if errori: sys.exit(1)

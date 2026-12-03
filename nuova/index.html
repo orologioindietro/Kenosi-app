@@ -4345,6 +4345,8 @@ function vSegnaPagamento(v) {
   return h + barra('');
 }
 
+// Le bollette (luce, gas, acqua, telefono, TARI): niente scadenza fissa che si ripete; arrivano per email.
+const eBolletta = pag => !!pag && GRUPPI_PAG.find(g => g.k === 'bollette').tipi.includes(pag);
 // Le scelte "di cosa è il pagamento", divise per sezione.
 function chipsPagamento(sel) {
   const tutti = CAT_PAG;
@@ -4364,7 +4366,8 @@ function vAvvisoPagamento(q) {
     '<div class="field"><span class="lab">Di cosa?</span>' + chipsPagamento(sel) +
     '<div id="box-altro-pag" class="' + (sel === 'Altro' ? '' : 'hidden') + '"><input type="text" name="altro" maxlength="60" placeholder="es. Condominio" aria-label="Di cosa è il pagamento"></div><p class="err" id="err-pag"></p></div>' +
     campo('chi_emette', 'Da chi arriva? (facoltativo)', testo('chi_emette', 'emittente', sel === 'Lavanderia' ? (servizioDiTipo('lavanderia') || {}).fornitore || '' : '', 'maxlength="60" placeholder="es. Enel, Generali, Studio Bianchi"')) +
-    campoRic('', null) + '<span class="hint">Le bollette di solito no: ogni volta arriva un foglio nuovo, con un importo diverso.</span>' +
+    '<div id="box-ric" class="' + (eBolletta(sel) ? 'hidden' : '') + '">' + campoRic('', null) + '</div>' +
+    '<div id="box-bolletta" class="banner green' + (eBolletta(sel) ? '' : ' hidden') + '" style="margin-top:8px">' + ic('mail', 22) + '<div><b>Una bolletta non ha una data fissa.</b> Ogni bolletta che arriva per email diventa da sola una scadenza, con la sua data e il suo importo; se una non arriva quando dovrebbe, te lo dico io. Qui scrivi solo questa, se ce l\'hai in mano.</div></div>' +
     altreOpzioni('<div class="field"><label for="f-ospite">Riguarda un ospite?</label><select name="ospite" id="f-ospite">' + opzioniOspiti(q.get('ospite') || '') + '</select></div>' +
       '<div class="field"><div class="chips"><label><input type="checkbox" name="domiciliato"><span>Si paga da solo (addebito in banca)</span></label></div></div>' +
       '<div class="field"><span class="lab">Chi lo paga?</span>' + chipsRadio('responsabile', RESPONSABILI, 'Entrambi') + '</div>' + campoAvviso(3), 'Altre opzioni: addebito, chi lo paga, avviso') +
@@ -7459,6 +7462,17 @@ function vArrivoPec(v) {
 }
 
 /* ---------------------------------------------------------- un arrivo da controllare */
+// Una bolletta arrivata per email, quando c'è ancora la stessa bolletta messa a mano come scadenza fissa
+// (es. «Luce, ogni 2 mesi»): si propone di chiudere quella, così non si paga due volte e non restano date finte.
+function bollettaFissaDi(v, pag) {
+  if (!eBolletta(pag)) return null;
+  return S.voci.find(x => x !== v && !eAuto(x) && x.pag === pag && x.ric && x.attiva !== false && !x.proposta && !x.scartata) || null;
+}
+function sostituisciFissa(v, pag) {
+  const f = bollettaFissaDi(v, pag);
+  if (!f) return '';
+  return '<div class="field"><div class="chips"><label><input type="checkbox" name="sostituisci" value="' + esc(f.id) + '" checked><span>Chiudi la scadenza fissa «' + esc(f.nome) + '» (' + esc(descRic(f.ric)) + '): da ora questa bolletta arriva per email</span></label></div></div>';
+}
 function vArrivo(id) {
   const v = voce(id);
   if (!v || !v.auto) return nonTrovato();
@@ -7496,6 +7510,7 @@ function vArrivo(id) {
     campoData('scadenza', 'scadenza', 'Quando scade?', v.importo != null || a.tipo !== 'notifica' ? v.prossima : '') +
     (v.domiciliato ? addebito : '') +
     altreOpzioni((generico ? '' : diCosa) + (v.domiciliato ? '' : addebito), generico ? 'Si paga da solo?' : 'Cambia il tipo, addebito in banca') +
+    sostituisciFissa(v, pag) +
     '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('check', 21, 2.6) + ' Aggiungi ai pagamenti</button>' +
     '<button class="btn" type="button" data-action="arrivo-scarta" data-id="' + v.id + '">Non serve</button></div></form>';
   return h + '</main>' + barra('');
@@ -7514,8 +7529,17 @@ moduli.arrivo = async form => {
     domiciliato: fd.get('domiciliato') === 'on', attiva: true, proposta: false
   });
   await salva('voci', v);
-  dopoModifica();
-  avvisa('Aggiunto ai pagamenti: te lo ricordo io');
+  const f = fd.get('sostituisci') ? voce(String(fd.get('sostituisci'))) : null;
+  if (f && f.attiva !== false) {
+    const prima = JSON.parse(JSON.stringify(f));
+    Object.assign(f, { attiva: false, chiusaIl: oggi(), sostituitaDa: v.id });
+    await salva('voci', f);
+    dopoModifica();
+    avvisa('Aggiunto ai pagamenti; chiusa la scadenza fissa «' + f.nome + '»', async () => { await salva('voci', prima); dopoModifica(); render(); });
+  } else {
+    dopoModifica();
+    avvisa('Aggiunto ai pagamenti: te lo ricordo io');
+  }
   vai('#/oggi', true);
 };
 azioni['arrivo-scarta'] = async el => {
@@ -7910,7 +7934,12 @@ document.addEventListener('change', async e => {
   const t = e.target;
   const mostra = (id, si) => { const box = document.getElementById(id); if (box) box.classList.toggle('hidden', !si); };
   if (t.dataset && t.dataset.mostra) t.dataset.mostra.split(' ').forEach(id => mostra(id, t.checked));
-  if (t.name === 'pag') mostra('box-altro-pag', t.value === 'Altro');
+  if (t.name === 'pag') {
+    mostra('box-altro-pag', t.value === 'Altro');
+    // una bolletta: via «Si ripete?» (resta «una volta sola»), al suo posto la spiegazione
+    const bol = eBolletta(t.value), r = t.form && t.form.querySelector('input[name=ric][value=""]');
+    if (document.getElementById('box-ric')) { mostra('box-ric', !bol); mostra('box-bolletta', bol); if (bol && r) { r.checked = true; mostra('ric-altro', false); } }
+  }
   if (t.name === 'ric') mostra('ric-altro', t.value === 'altro');
   if (t.name === 'avviso') mostra('box-avviso', t.value === 'altro');
   if (['avv-chat', 'avv-novita', 'avv-posta'].includes(t.name)) cambiaTipoAvvisi(t);
