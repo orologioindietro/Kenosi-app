@@ -31,7 +31,8 @@ with sync_playwright() as p:
     pg.fill('#f-importo', '57,30')
     pg.click('.rapide button:has-text("Tra una settimana")')
     print('2a data letta:', pg.inner_text('#dl-scadenza'))
-    pg.check('input[name=pag][value="Gas"]', force=True)
+    # 1.5: una bolletta (Gas) non si ripete più a data fissa: per la prova della ripetizione serve un'assicurazione
+    pg.click('label:has(input[name=pag][value="Assicurazione"])')
     pg.click('summary:has-text("Altre opzioni")'); pg.wait_for_timeout(200)
     # 1.5: le scelte meno usate stanno dietro «Altro…»: lo si tocca come farebbe una persona
     pg.locator('.field:has(input[name=avviso]) .chip-altro').click(); pg.wait_for_timeout(200)
@@ -43,7 +44,7 @@ with sync_playwright() as p:
     pg.fill('input[name=ric_n]', '2'); pg.select_option('select[name=ric_u]', 'anni')
     pg.screenshot(path=out + 'f2-pagamento-compilato.png', full_page=True)
     pg.click('form [type=submit]'); pg.wait_for_timeout(700)
-    v = pg.evaluate("() => { const v = S.voci.filter(x => x.pag === 'Gas').sort((a,b) => (b.creato||'').localeCompare(a.creato||''))[0]; return v && { nome: v.nome, importo: v.importo, prossima: v.prossima, avviso: v.avviso, ric: v.ric } }")
+    v = pg.evaluate("() => { const v = S.voci.filter(x => x.pag === 'Assicurazione').sort((a,b) => (b.creato||'').localeCompare(a.creato||''))[0]; return v && { nome: v.nome, importo: v.importo, prossima: v.prossima, avviso: v.avviso, ric: v.ric } }")
     print('2b salvato:', json.dumps(v), '| pagina:', pg.inner_text('h1'))
 
     # 3) Pagato con un tocco, poi Annulla
