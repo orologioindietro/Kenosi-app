@@ -716,6 +716,14 @@ nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height
 .uv-testo span{font-size:15px;color:var(--ink2)}
 .uv-annulla{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--rust);background:var(--card);color:var(--rust);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .group.gestisci{margin-top:12px}
+/* Impostazioni → Notifiche: un tipo per riga, con il segno che compare nella notifica */
+.tipi-avvisi{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.tipi-avvisi .lab{display:block;font-size:15px;font-weight:700;color:var(--ink2);margin-bottom:4px}
+.tipo-avviso{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 0;border-bottom:1px solid var(--line2);cursor:pointer}
+.tipo-avviso:last-child{border-bottom:0}
+.tipo-avviso input{width:24px;height:24px;flex:none;accent-color:var(--green);margin:0}
+.tipo-avviso.fisso{cursor:default;padding-left:36px}
+.ta-segno{flex:none;width:28px;font-size:22px;text-align:center}
 .group.gestisci .gi svg:first-child{flex:none;color:var(--green)}
 .group.gestisci .gi.rosso .row-title,.group.gestisci .gi.rosso svg{color:var(--rust)}
 .riga-evento{cursor:pointer}
@@ -5182,6 +5190,17 @@ function statoNotifiche() {
   if (!('Notification' in window)) return 'non disponibili su questo browser';
   return { granted: 'attive', denied: 'bloccate (riattivale dalle impostazioni del telefono)', default: 'non ancora attivate' }[Notification.permission];
 }
+// Quali avvisi su questo telefono, per tipo: ognuno ha il suo segno, uguale a quello che compare nella notifica.
+function tipiAvvisiBox() {
+  const c = conn();
+  if (!c) return '';
+  const riga = (nome, sì, segno, titolo, spiega) => '<label class="tipo-avviso"><input type="checkbox" name="' + nome + '"' + (sì ? ' checked' : '') + '><span class="ta-segno" aria-hidden="true">' + segno + '</span><span class="row-main"><span class="row-title">' + titolo + '</span><span class="row-meta">' + spiega + '</span></span></label>';
+  return '<div class="tipi-avvisi"><span class="lab">Cosa ti avvisa su questo telefono</span>' +
+    riga('avv-chat', c.avvisiChat !== false, '💬', 'Messaggi', 'Ogni messaggio della chat') +
+    riga('avv-novita', !!c.novita, '✅', 'Cose segnate dai colleghi', 'Pagato, fatto, medicine date, note') +
+    riga('avv-posta', c.avvisiPosta !== false, '📩', 'Posta arrivata', 'Fatture e PEC da controllare') +
+    '<div class="tipo-avviso fisso"><span class="ta-segno" aria-hidden="true">💊</span><span class="row-main"><span class="row-title">Promemoria</span><span class="row-meta">Medicine, scadenze, riepilogo del mattino: sempre attivi</span></span></div></div>';
+}
 function vImpostazioni() {
   const pinOk = !!(window.crypto && crypto.subtle);
   let h = testata('Impostazioni', { indietro: true }) + '<main class="pad">';
@@ -5202,6 +5221,7 @@ function vImpostazioni() {
     (suIPhone() && !installata() ? '<p class="hint" style="margin:0 0 10px"><b>Su iPhone:</b> gli avvisi arrivano solo aprendo Kenosis dalla schermata Home (Condividi → «Aggiungi alla schermata Home»).</p>' : '') +
     '<div class="two"><button class="btn btn-sm" data-action="attiva-notifiche">Attiva</button><button class="btn btn-sm" data-action="prova-notifica">Prova</button></div>' +
     '<a class="btn btn-sm" style="margin-top:8px" href="#/avvisi">' + ic('info', 20) + ' Non arrivano? Controlla qui</a>' +
+    tipiAvvisiBox() +
     '<div class="chips" style="margin-top:12px"><label><input type="checkbox" name="discreti-set"' + (S.kv.avvisiDiscreti ? ' checked' : '') + '><span>Avvisi discreti: non mostrare il testo dei messaggi</span></label></div></div>';
   let altre = '';
   altre += '<div class="box"><h3>Copia di sicurezza</h3><p class="hint" style="margin:0 0 10px">Ultima copia: <b>' + esc(S.kv.ultimoBackup ? fmtLungo(S.kv.ultimoBackup) : 'mai') + '</b>. Salvala sul PC della comunità o in una cartella sicura: contiene dati sanitari, non mandarla in chat.</p>' +
@@ -5671,7 +5691,7 @@ document.addEventListener('visibilitychange', () => {
 /* ========================================================== avvisi */
 
 async function mostraNotifica(titolo, corpo) {
-  const opz = { body: corpo, icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis' };
+  const opz = { body: corpo, icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-' + Date.now() };
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
     if (reg) await reg.showNotification(titolo, opz); else new Notification(titolo, opz);
@@ -6654,6 +6674,16 @@ function bannerNonCollegato() {
     '<a class="btn btn-primary" href="#/collega">' + ic('link', 21) + ' Collega i telefoni</a></div>';
 }
 
+async function cambiaTipoAvvisi(t) {
+  const c = conn();
+  if (!c) return;
+  const campo = { 'avv-chat': 'avvisiChat', 'avv-novita': 'novita', 'avv-posta': 'avvisiPosta' }[t.name];
+  c[campo] = t.checked;
+  await setKV('sync', c);
+  const cosa = { 'avv-chat': 'dei messaggi', 'avv-novita': 'delle cose segnate', 'avv-posta': 'della posta' }[t.name];
+  avvisa((t.checked ? 'Avvisi ' + cosa + ' accesi' : 'Avvisi ' + cosa + ' spenti') + ' su questo telefono');
+  try { await aggiornaDispositivo(true); } catch (e) { /* si riprova al prossimo collegamento: l'impronta è cambiata */ }
+}
 async function aggiornaDispositivo(forza) {
   const c = conn();
   if (!c) return;
@@ -6673,7 +6703,7 @@ async function aggiornaDispositivo(forza) {
   }
   const mm = momenti();
   await setKV('momenti', mm);
-  const dati = { id: c.dispositivo, sub: sub ? sub.toJSON() : null, ora: c.ora || '08:30', momenti: mm.map(m => m.t + '|' + m.x + (m.k ? '|' + m.k : '')), novita: !!c.novita };
+  const dati = { id: c.dispositivo, sub: sub ? sub.toJSON() : null, ora: c.ora || '08:30', momenti: mm.map(m => m.t + '|' + m.x + (m.k ? '|' + m.k : '')), novita: !!c.novita, chat: c.avvisiChat !== false, posta: c.avvisiPosta !== false };
   const impronta = JSON.stringify(dati);
   SY.push = !!sub;
   if (!forza && impronta === S.kv.syncDisp && Date.now() - (S.kv.syncDispQuando || 0) < 6 * 3600 * 1000) return;
@@ -6831,7 +6861,7 @@ function vCollegato(q) {
     (SY.errore ? '<br>Ultimo problema: ' + esc(SY.errore) : '') + '</p><button class="btn btn-sm" data-action="sync-ora">' + ic('clock', 20) + ' Aggiorna adesso</button></div>';
   h += '<form class="box" data-form="sync-avvisi" novalidate><h3>Avvisi su questo telefono</h3>' +
     '<div class="field" style="margin-top:4px"><label for="f-ora">Riepilogo del mattino alle</label><input type="time" id="f-ora" name="ora" value="' + esc(c.ora || '08:30') + '"></div>' +
-    '<div class="field"><div class="chips"><label><input type="checkbox" name="novita"' + (c.novita ? ' checked' : '') + '><span>Avvisami quando gli altri segnano qualcosa (pagato, fatto, medicine, note)</span></label></div></div>' +
+    '<p class="hint" style="margin:4px 0 0">Quali avvisi ricevere (messaggi, cose segnate, posta) si sceglie in <a href="#/impostazioni">Impostazioni → Notifiche</a>.</p>' +
     '<p class="hint" style="margin:10px 0 0">' + esc(SY.push === true ? 'Promemoria attivi su questo telefono.' : 'Promemoria non ancora attivi: tocca «Salva gli avvisi» e consenti le notifiche.') + ' Gli avvisi dicono cosa è successo; per nascondere i dettagli sullo schermo bloccato c\'è «Avvisi discreti» in Impostazioni.</p>' +
     '<div class="actions" style="margin-top:12px"><button class="btn btn-sm btn-primary" type="submit">Salva gli avvisi</button></div></form>';
   h += altreOpzioni('<p class="hint" style="margin:0 0 10px">Collegato a <b>' + esc((() => { try { return new URL(c.url).host; } catch (e) { return c.url; } })()) + '</b>. Ricevuti finora: ' + (c.ultimo || 0) + ' aggiornamenti.</p>' +
@@ -6987,7 +7017,6 @@ moduli['sync-avvisi'] = async function (form) {
     if (permesso === 'default') permesso = await Notification.requestPermission();
     const ora = String(fd.get('ora') || '');
     c.ora = /^\d{2}:\d{2}$/.test(ora) ? ora : '08:30';
-    c.novita = fd.get('novita') === 'on';
     await setKV('sync', c);
     try {
       await aggiornaDispositivo(true);
@@ -7837,6 +7866,7 @@ document.addEventListener('change', async e => {
   if (t.name === 'pag') mostra('box-altro-pag', t.value === 'Altro');
   if (t.name === 'ric') mostra('ric-altro', t.value === 'altro');
   if (t.name === 'avviso') mostra('box-avviso', t.value === 'altro');
+  if (['avv-chat', 'avv-novita', 'avv-posta'].includes(t.name)) cambiaTipoAvvisi(t);
   if (t.name === 'discreti-set') { setKV('avvisiDiscreti', t.checked); avvisa(t.checked ? 'Gli avvisi dei messaggi diranno solo chi ha scritto' : 'Gli avvisi mostreranno il testo dei messaggi'); }
   if (t.name === 'pagato') mostra('box-importo', t.checked);
   if (t.name === 'giorni_tipo') { mostra('box-giorni', t.value === 'alcuni'); mostra('box-orari', t.value !== 'bisogno'); mostra('box-bisogno', t.value === 'bisogno'); }

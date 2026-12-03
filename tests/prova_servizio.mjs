@@ -91,8 +91,27 @@ await prova('tre messaggi di fila: tre avvisi, ognuno col suo messaggio', async 
     assert.equal(aRita.length, 3, 'Rita deve ricevere 3 avvisi, non ' + aRita.length);
     assert.equal(inviati.filter(x => x.url.endsWith('/telmio1')).length, 0, 'chi scrive non riceve il suo avviso');
     const st = await call('GET', '/api/avvisi-stato?id=telrita1', undefined, T2);
-    assert.equal(st.j.versione, 5);
+    assert.equal(st.j.versione, 6);
     assert.ok(Array.isArray(st.j.telefoni) && st.j.telefoni.some(t => t.id === 'telrita1' && t.sub === true), 'lo stato degli avvisi elenca i telefoni con l\'iscrizione');
+  } finally { globalThis.fetch = fetchVero; }
+});
+// 1.5 — avvisi per tipo: chi spegne i messaggi non riceve i campanelli della chat; i telefoni di prima
+// (che mandano solo novita sì/no) continuano a riceverli.
+await prova('avvisi per tipo: chi spegne i messaggi non li riceve, i telefoni vecchi sì', async () => {
+  await Promise.all(fondo); fondo.length = 0;
+  const inviati = [];
+  const fetchVero = globalThis.fetch;
+  globalThis.fetch = async (url, opz) => { if (String(url).startsWith('https://push.prova/')) { inviati.push(String(url)); return new Response(null, { status: 201 }); } return fetchVero(url, opz); };
+  try {
+    await call('POST', '/api/dispositivo', { id: 'telzitto1', sub: { endpoint: 'https://push.prova/telzitto1' }, ora: '08:30', momenti: [], novita: true, chat: false, posta: true }, T2);
+    await call('POST', '/api/dispositivo', { id: 'telvecchio1', sub: { endpoint: 'https://push.prova/telvecchio1' }, ora: '08:30', momenti: [], novita: false }, T2);
+    assert.equal((await call('POST', '/api/campanello', { dispositivo: 'telmio1', rif: 'msgcinque5' }, T2)).s, 200);
+    await Promise.all(fondo); fondo.length = 0;
+    assert.ok(!inviati.some(u => u.endsWith('/telzitto1')), 'messaggi spenti: niente campanello');
+    assert.ok(inviati.some(u => u.endsWith('/telvecchio1')), 'telefono con la versione di prima: i messaggi arrivano');
+    const st = await call('GET', '/api/avvisi-stato?id=telzitto1', undefined, T2);
+    const z = st.j.telefoni.find(t => t.id === 'telzitto1');
+    assert.deepEqual([z.novita, z.chat, z.posta], [true, false, true]);
   } finally { globalThis.fetch = fetchVero; }
 });
 await Promise.all(fondo);

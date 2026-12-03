@@ -65,7 +65,7 @@ await push({ k: 'chat', r: 'msguno001' });
 assert.equal(mostrate.length, 3, 'tre messaggi, tre avvisi: ' + JSON.stringify(mostrate));
 assert.equal(new Set(mostrate.map(m => m.tag)).size, 3, 'ogni avviso con la sua etichetta');
 assert.deepEqual(mostrate.map(m => m.body), ['Primo messaggio', 'Secondo messaggio', 'Terzo messaggio']);
-assert.ok(mostrate.every(m => m.titolo === 'Rita ha scritto a tutti'));
+assert.ok(mostrate.every(m => m.titolo === '💬 Rita, a tutti'), 'il titolo dice il tipo (💬) e chi scrive: ' + mostrate.map(m => m.titolo));
 ok++; console.log('ok tre messaggi di fila: tre avvisi separati');
 
 // il campanello del secondo messaggio arriva dopo: niente doppione, si rimostra lo stesso avviso (stessa etichetta)

@@ -63,17 +63,17 @@ with sync_playwright() as p:
     sw.evaluate("() => { suCampanello({ k: 'novita' }); }"); sw.wait_for_timeout(1500)
     avvisi = sw.evaluate("avvisi")
     for a in avvisi: print('avviso:', a)
-    assert any(a[0] == 'Pagato: Bolletta luce di prova' and '50,00 €' in a[1] and 'Michele' in a[1] for a in avvisi), avvisi
+    assert any(a[0] == '✅ Pagato: Bolletta luce di prova' and '50,00 €' in a[1] and 'Michele' in a[1] for a in avvisi), avvisi
     # 1.5: un avviso per ogni messaggio (prima: «2 messaggi da Michele» in uno, con la stessa etichetta)
-    assert any(a[0] == 'Michele ha scritto a tutti' and a[1] == 'Pagata la luce' for a in avvisi), avvisi
-    assert any(a[0] == 'Michele ti ha scritto' and 'Solo per te' in a[1] and a[2].endswith('?con=Michele') for a in avvisi), avvisi
+    assert any(a[0] == '💬 Michele, a tutti' and a[1] == 'Pagata la luce' for a in avvisi), avvisi
+    assert any(a[0] == '💬 Michele, solo a te' and 'Solo per te' in a[1] and a[2].endswith('?con=Michele') for a in avvisi), avvisi
     # una seconda volta non ripete le stesse cose: rimostra l'ultimo avviso delle novità (stessa etichetta, nessun doppione)
     sw.evaluate("avvisi.length = 0; suCampanello({ k: 'novita' })"); sw.wait_for_timeout(1200)
     print('seconda volta:', sw.evaluate("avvisi"))
-    assert sw.evaluate("avvisi.length === 1 && avvisi[0][0] === 'Pagato: Bolletta luce di prova'")
+    assert sw.evaluate("avvisi.length === 1 && avvisi[0][0] === '✅ Pagato: Bolletta luce di prova'")
     sw.evaluate("avvisi.length = 0; suCampanello({ k: 'promemoria', m: ['2030-01-01T13:00|t'] })"); sw.wait_for_timeout(800)
     print('promemoria dal servizio:', sw.evaluate("avvisi"))
-    assert sw.evaluate("avvisi[0][0] === 'Medicine delle 13:00'")
+    assert sw.evaluate("avvisi[0][0] === '💊 Medicine delle 13:00'")
     sw.close()
     A.evaluate("() => { SY.promessa = null; sincronizza(); }"); A.wait_for_timeout(1500)
     # la chat: il messaggio privato sta nella conversazione con Michele, non in «Tutti»

@@ -26,7 +26,7 @@ const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
 const NOVITA_OGNI_MS = 60 * 1000;       // le novità dello stesso minuto arrivano in un solo avviso (prima 2 minuti)
-const VERSIONE_SERVIZIO = 5;
+const VERSIONE_SERVIZIO = 6;
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -277,7 +277,7 @@ async function gestisci(request, env, ctx) {
     try {
       await env.DB.prepare('CREATE TABLE IF NOT EXISTS esiti (id TEXT PRIMARY KEY, t INTEGER NOT NULL, tipo TEXT, stato INTEGER)').run();
       telefoni = (await env.DB.prepare('SELECT d.id, d.sub IS NOT NULL AS sub, d.agg, d.novita, e.t, e.tipo, e.stato FROM dispositivo d LEFT JOIN esiti e ON e.id = d.id ORDER BY d.agg DESC').all()).results
-        .map(r => ({ id: r.id, sub: !!r.sub, agg: r.agg || null, novita: !!r.novita, esito: r.t ? { t: new Date(r.t).toISOString(), tipo: r.tipo, stato: r.stato } : null }));
+        .map(r => ({ id: r.id, sub: !!r.sub, agg: r.agg || null, novita: !!((r.novita || 0) & 1), chat: !((r.novita || 0) & 2), posta: !((r.novita || 0) & 4), esito: r.t ? { t: new Date(r.t).toISOString(), tipo: r.tipo, stato: r.stato } : null }));
     } catch (e) { telefoni = []; }
     return json({ giro: await leggiConfig(env, 'ultimoCron'), giroApp: await leggiConfig(env, 'ultimoGiro'), versione: VERSIONE_SERVIZIO, copia: await leggiConfig(env, 'ultimaCopia'), sub: !!(d && d.sub), inviato: d ? d.inviato : null, agg: d ? d.agg : null, contatto: !!env.CONTATTO, telefoni });
   }
@@ -305,7 +305,7 @@ async function gestisci(request, env, ctx) {
     await env.DB.prepare(
       `INSERT INTO dispositivo (id, sub, ora, giorni, novita, agg) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
        ON CONFLICT(id) DO UPDATE SET sub = excluded.sub, ora = excluded.ora, giorni = excluded.giorni, novita = excluded.novita, agg = excluded.agg`
-    ).bind(b.id, sub, ora, JSON.stringify(giorni), b.novita ? 1 : 0, new Date().toISOString()).run();
+    ).bind(b.id, sub, ora, JSON.stringify(giorni), tipiAvvisi(b), new Date().toISOString()).run();
     return json({ ok: true, push: !!sub });
   }
 
@@ -490,7 +490,7 @@ async function promemoria(env, daOrologio) {
 async function avvisaNovita(env, mittente) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS novita_attesa (id TEXT PRIMARY KEY, t INTEGER NOT NULL)').run();
   const limite = Date.now() - NOVITA_OGNI_MS;
-  const { results } = await env.DB.prepare('SELECT id, sub, COALESCE(ultimaNovita, 0) u FROM dispositivo WHERE novita = 1 AND sub IS NOT NULL AND id != ?').bind(mittente || '').all();
+  const { results } = await env.DB.prepare('SELECT id, sub, COALESCE(ultimaNovita, 0) u FROM dispositivo WHERE (novita & 1) = 1 AND sub IS NOT NULL AND id != ?').bind(mittente || '').all();
   const subito = results.filter(d => d.u < limite);
   // chi ha appena ricevuto un avviso lo riceve tra poco, con tutte le novità insieme (vedi novitaInSospeso)
   const dopo = results.filter(d => d.u >= limite);
@@ -512,20 +512,26 @@ async function novitaInSospeso(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS novita_attesa (id TEXT PRIMARY KEY, t INTEGER NOT NULL)').run();
   const limite = Date.now() - NOVITA_OGNI_MS;
   const { results } = await env.DB.prepare(
-    'SELECT d.id, d.sub FROM novita_attesa a JOIN dispositivo d ON d.id = a.id WHERE d.sub IS NOT NULL AND d.novita = 1 AND COALESCE(d.ultimaNovita, 0) < ?').bind(limite).all();
+    'SELECT d.id, d.sub FROM novita_attesa a JOIN dispositivo d ON d.id = a.id WHERE d.sub IS NOT NULL AND (d.novita & 1) = 1 AND COALESCE(d.ultimaNovita, 0) < ?').bind(limite).all();
   if (results.length) await suonaNovita(env, results);
   await env.DB.prepare('DELETE FROM novita_attesa WHERE t < ?').bind(Date.now() - 86400000).run();
 }
+
+// Quali avvisi vuole un telefono, nella colonna «novita» (nessun cambio di struttura del database):
+// 1 = le cose segnate dai colleghi; 2 = NON vuole i messaggi; 4 = NON vuole la posta.
+// I telefoni con la versione di prima mandano solo novita sì/no: messaggi e posta restano accesi.
+function tipiAvvisi(b) { return (b.novita ? 1 : 0) | (b.chat === false ? 2 : 0) | (b.posta === false ? 4 : 0); }
 
 // Il campanello per una novità che non ha un orario (messaggio, posta): suona su tutti i telefoni
 // tranne quello di chi l'ha mandata. Ogni messaggio della chat suona (prima: uno ogni 15 secondi,
 // e i messaggi scritti di fila si perdevano). La posta, che arriva a pacchi, al massimo una volta al minuto.
 async function campanello(env, mittente, tipo, rif) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS campanelli (id TEXT PRIMARY KEY, t INTEGER NOT NULL)').run();
-  const { results } = await env.DB.prepare('SELECT d.id, d.sub, c.t FROM dispositivo d LEFT JOIN campanelli c ON c.id = d.id WHERE d.sub IS NOT NULL').all();
+  const { results } = await env.DB.prepare('SELECT d.id, d.sub, d.novita, c.t FROM dispositivo d LEFT JOIN campanelli c ON c.id = d.id WHERE d.sub IS NOT NULL').all();
   const ora = Date.now();
   const pausa = tipo === 'posta' ? 60000 : 0;
-  const lista = results.filter(d => d.id !== mittente && !(pausa && d.t && ora - d.t < pausa));
+  const spento = tipo === 'posta' ? 4 : 2;   // chi ha spento questo tipo di avvisi non lo riceve
+  const lista = results.filter(d => d.id !== mittente && !((d.novita || 0) & spento) && !(pausa && d.t && ora - d.t < pausa));
   if (!lista.length) return;
   const v = await chiaviVapid(env);
   for (const d of lista) {
