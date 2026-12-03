@@ -53,3 +53,5 @@ jobs:
         run: python tests/prova_sicurezza.py
       - name: Correzioni della 1.5
         run: python tests/prova_correzioni_15.py
+      - name: Correzioni della 1.5 (seconda parte)
+        run: python tests/prova_correzioni_15b.py

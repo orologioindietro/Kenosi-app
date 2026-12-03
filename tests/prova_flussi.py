@@ -33,8 +33,12 @@ with sync_playwright() as p:
     print('2a data letta:', pg.inner_text('#dl-scadenza'))
     pg.check('input[name=pag][value="Gas"]', force=True)
     pg.click('summary:has-text("Altre opzioni")'); pg.wait_for_timeout(200)
+    # 1.5: le scelte meno usate stanno dietro «Altro…»: lo si tocca come farebbe una persona
+    pg.locator('.field:has(input[name=avviso]) .chip-altro').click(); pg.wait_for_timeout(200)
+    assert pg.is_visible('label:has(input[name=avviso][value=altro])'), '«Altro…» deve mostrare le altre scelte'
     pg.check('input[name=avviso][value=altro]', force=True)
     pg.fill('input[name=avviso_n]', '4')
+    pg.locator('.field:has(input[name=ric]) .chip-altro').click(); pg.wait_for_timeout(200)
     pg.check('input[name=ric][value=altro]', force=True)
     pg.fill('input[name=ric_n]', '2'); pg.select_option('select[name=ric_u]', 'anni')
     pg.screenshot(path=out + 'f2-pagamento-compilato.png', full_page=True)

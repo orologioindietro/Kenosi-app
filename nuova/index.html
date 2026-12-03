@@ -46,7 +46,7 @@ body.grande #app{zoom:1.14}
 
 .pad{padding:0 16px;display:flex;flex-direction:column;gap:9px}
 .sec{display:flex;align-items:center;gap:8px;margin:20px 2px 2px}
-.sec h2{margin:0;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2)}
+.sec h2{margin:0;font-size:15px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2)}
 .sec.rust h2{color:var(--rust)}
 .sec.amber h2{color:var(--amber)}
 .sec.green h2{color:var(--ok)}
@@ -65,11 +65,11 @@ button.row{cursor:pointer}
 .row-done{opacity:.72}
 .row-main{flex:1;min-width:0;text-decoration:none;color:inherit;display:block}
 .row-title{display:block;font-size:17px;font-weight:650;line-height:1.28;color:var(--ink);overflow-wrap:anywhere}
-.row-meta{display:block;font-size:14px;color:var(--ink2);margin-top:3px;line-height:1.35}
+.row-meta{display:block;font-size:15px;color:var(--ink2);margin-top:3px;line-height:1.35}
 .row-rust .row-meta{color:var(--rustink)}
 .row-amber .row-meta{color:var(--amber)}
 .row-ok .row-meta{color:var(--ok)}
-.row-when{font-size:14px;font-weight:700;color:var(--ink2);flex:none;text-align:right;max-width:38%}
+.row-when{font-size:15px;font-weight:700;color:var(--ink2);flex:none;text-align:right;max-width:38%}
 .t-rust{color:var(--rust)!important}
 .t-green{color:var(--green)!important}
 .check{width:48px;height:48px;flex:none;border-radius:24px;border:1.5px solid var(--btnline);background:var(--card);color:var(--green);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
@@ -117,7 +117,7 @@ button.row{cursor:pointer}
 .chips input:focus-visible+span{outline:3px solid var(--acqua);outline-offset:2px}
 .field{display:flex;flex-direction:column;gap:8px;margin-top:18px}
 .field>label,.field>.lab{font-size:16px;font-weight:750;color:var(--ink)}
-.hint{font-size:14px;color:var(--ink2);line-height:1.45}
+.hint{font-size:15px;color:var(--ink2);line-height:1.45}
 input[type=text],input[type=number],input[type=date],input[type=time],input[type=password],input[type=search],input[type=tel],select,textarea{font:inherit;font-size:17px;padding:12px 13px;border:1px solid var(--btnline);border-radius:12px;background:var(--card);color:var(--ink);width:100%;min-height:52px}
 textarea{min-height:96px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);border-color:var(--acqua)}
@@ -152,7 +152,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);borde
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tile{position:relative;display:flex;flex-direction:column;gap:7px;padding:15px;background:var(--card);border:1px solid var(--line);border-radius:18px;text-decoration:none;color:inherit;min-height:122px}
 .tile b{font-size:17px;line-height:1.2}
-.tile small{font-size:14px;color:var(--ink2);line-height:1.35}
+.tile small{font-size:15px;color:var(--ink2);line-height:1.35}
 .tile.rust{background:var(--rustbg);border-color:var(--rustline)}
 .tile.rust small{color:var(--rustink);font-weight:700}
 .tile.nuovo{border-style:dashed;align-items:center;justify-content:center;color:var(--green);font-weight:800}
@@ -173,7 +173,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);borde
 .empty{font-size:16px;color:var(--ink2);margin:4px 2px 6px}
 .muted{color:var(--ink2)}
 .hidden{display:none!important}
-.syncline{display:block;text-align:center;font-size:14px;color:var(--ink2);margin:16px 0 2px;text-decoration:none}
+.syncline{display:block;text-align:center;font-size:15px;color:var(--ink2);margin:16px 0 2px;text-decoration:none}
 .docimg{width:100%;border-radius:14px;border:1px solid var(--line);background:#fff;display:block}
 
 /* Effie (stessi movimenti del sito) */
@@ -229,7 +229,7 @@ details.altre[open] summary::before{content:"− "}
 .altre-in>.field:first-child{margin-top:4px}
 .nota-card{padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:18px;text-decoration:none;color:inherit;display:block}
 .nota-card .testo{font-size:17px;line-height:1.45;white-space:pre-wrap}
-.nota-card .chi{font-size:14px;color:var(--ink2);margin-top:8px}
+.nota-card .chi{font-size:15px;color:var(--ink2);margin-top:8px}
 
 /* terapia */
 .dose{display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
@@ -250,10 +250,6 @@ details.altre[open] summary::before{content:"− "}
 .grafico svg{display:block;width:100%;height:auto}
 
 /* barra in basso */
-nav.bottom{position:fixed;left:0;right:0;bottom:0;background:rgba(255,253,249,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 4px calc(8px + env(safe-area-inset-bottom));z-index:5}
-nav.bottom .in{display:flex;width:100%;max-width:var(--col)}
-nav.bottom a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--ink2);text-decoration:none;font-size:12.5px;font-weight:700;min-height:54px}
-nav.bottom a.on{color:var(--green)}
 /* «Salvato», «Pagato · Annulla»: sempre nello stesso posto, centrato sopra la barra in basso
    (sopra la tastiera, se è aperta: --tastiera lo calcola avvisa()) */
 #toast{position:fixed;left:12px;right:12px;margin:0 auto;bottom:calc(92px + env(safe-area-inset-bottom) + var(--tastiera,0px));width:max-content;max-width:min(520px,calc(100vw - 24px));background:var(--ink);color:#fff;padding:8px 8px 8px 18px;border-radius:14px;font-size:17px;font-weight:650;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;display:flex;align-items:center;gap:12px;min-height:60px;box-shadow:0 8px 24px rgba(43,27,11,.28)}
@@ -263,8 +259,15 @@ nav.bottom a.on{color:var(--green)}
 #toast button.hidden{display:none}
 body.grande #toast{font-size:19px}
 /* nella chat c'è la riga per scrivere: il messaggio sta sopra di lei */
-body.in-chat #toast{bottom:calc(164px + env(safe-area-inset-bottom) + var(--tastiera,0px))}
-body.grande nav.bottom a{font-size:13px}
+body.in-chat #toast{bottom:calc(var(--barra-tot,calc(var(--barra) + env(safe-area-inset-bottom))) + 84px + var(--tastiera,0px))}
+/* chat: barra fissa in alto con le conversazioni, quando l'intestazione grande è uscita dallo schermo */
+.chat-su{position:fixed;left:0;right:0;top:0;z-index:8;padding:calc(6px + env(safe-area-inset-top)) 16px 6px;background:rgba(246,242,234,.97);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);transform:translateY(-105%);transition:transform .18s;max-width:760px;margin:0 auto}
+.chat-su.vis{transform:none}
+.chat-su-t{display:block;font-size:15px;font-weight:700;text-align:center;color:var(--ink);margin:0 0 4px}
+.chat-su .conv{margin:0 -16px;padding:0 16px 2px}
+/* testo più grande: la pagina è ingrandita (zoom 1,14), ma la barra in basso, la riga per scrivere e le barre fisse
+   restano della loro misura (1,14 × 0,8772 = 1): così niente si accavalla e le scritte della barra entrano intere */
+body.grande nav.bottom,body.grande .scrivi,body.grande .chat-nuovi,body.grande .chat-su{zoom:.8772}
 .lockwrap{min-height:80vh;display:flex;flex-direction:column;justify-content:center}
 body.drag::after{content:"Lascia qui il file";position:fixed;inset:12px;border:3px dashed var(--acqua);border-radius:20px;background:rgba(228,243,251,.94);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:var(--greenink);z-index:20;pointer-events:none}
 .cal12{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
@@ -272,11 +275,13 @@ body.drag::after{content:"Lascia qui il file";position:fixed;inset:12px;border:3
 .cal12 .m b{display:block;font-size:16px;color:var(--ink);margin-top:1px}
 .cal12 .m.si{background:var(--okbg);border-color:var(--okline);color:var(--ok)}
 @media (min-width:900px){.cal12{grid-template-columns:repeat(12,minmax(0,1fr))}}
-.settimana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
-.settimana .g{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 2px;text-align:center;font-size:12px;min-height:84px}
-.settimana .g b{display:block;font-size:14px;margin-bottom:4px}
-.settimana .g.oggi{border-color:var(--green);border-width:2px}
-.settimana .g span{display:block;background:var(--greenbg);color:var(--greenink);border-radius:6px;margin:3px 3px 0;padding:2px 0;font-weight:700;font-size:11px}
+/* raccolta dei rifiuti: una riga per giorno, parole intere */
+.settimana .sg{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;border-bottom:1px solid var(--line2);font-size:17px}
+.settimana .sg:last-child{border-bottom:0}
+.settimana .sg b{flex:0 0 7.5em;font-weight:600}
+.settimana .sg span{flex:1;min-width:0;color:var(--ink2)}
+.settimana .sg.oggi{background:var(--greenbg)}
+.settimana .sg.oggi span{color:var(--ink);font-weight:700}
 .giorno-testa{font-size:15px;font-weight:800;color:var(--ink2);margin:18px 2px 0;text-transform:capitalize}
 
 /* 0.5 — pulsante verde = "segna fatto", marrone = "apri" */
@@ -302,12 +307,9 @@ body.con-velo{overflow:hidden}
 .foto-ospite{display:flex;align-items:center;gap:14px;margin:0 2px 4px}
 .foto-anteprima{display:flex;align-items:center;gap:12px}
 /* barra in basso: Aggiungi al centro, mai sopra i pulsanti */
-nav.bottom a.agg{color:var(--green)}
-nav.bottom a.agg .tondo{width:44px;height:44px;border-radius:22px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;margin-top:-6px;box-shadow:0 4px 12px rgba(74,44,12,.28)}
-nav.bottom a.agg span{margin-top:-2px}
 /* consegne tra operatori */
 .consegna{padding:14px;background:var(--amberbg);border:1px solid var(--amberline);border-radius:18px;display:flex;flex-direction:column;gap:8px}
-.consegna .c-testa{font-size:14px;font-weight:800;color:var(--amber);letter-spacing:.02em}
+.consegna .c-testa{font-size:15px;font-weight:800;color:var(--amber);letter-spacing:.02em}
 .consegna .c-testo{font-size:17px;line-height:1.45;white-space:pre-wrap}
 .consegna .c-rie{font-size:15px;line-height:1.45;color:var(--ink2);white-space:pre-wrap}
 .da-sapere{padding:10px 12px;border-radius:12px;background:var(--amberbg);border:1px solid var(--amberline);color:var(--amber);font-weight:700;font-size:15px;white-space:pre-wrap;margin:6px 2px 0}
@@ -316,9 +318,6 @@ nav.bottom a.agg span{margin-top:-2px}
 .storia{display:flex;flex-direction:column;gap:0}
 .altre-domani{display:block;text-align:center;font-weight:700;padding:10px;text-decoration:none}
 /* 0.6 — la data di una scadenza, grande e colorata: si vede prima di tutto il resto */
-.quando-scade{font-weight:800}
-.quando-scade.rust{color:var(--rust)}
-.quando-scade.amber{color:var(--amber)}
 .row.con-data{padding:10px 12px 10px 10px}
 /* schede dei pagamenti */
 .pagcard{display:flex;align-items:center;gap:12px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;min-height:88px}
@@ -331,8 +330,8 @@ nav.bottom a.agg span{margin-top:-2px}
 .sommario{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .sommario a,.sommario div{display:flex;flex-direction:column;gap:2px;padding:12px 10px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:inherit;min-height:92px}
 .sommario b{font-size:26px;font-weight:850;line-height:1.1}
-.sommario span{font-size:14px;font-weight:700;color:var(--ink2);line-height:1.25}
-.sommario small{font-size:13px;font-weight:700;color:var(--ink2)}
+.sommario span{font-size:15px;font-weight:700;color:var(--ink2);line-height:1.25}
+.sommario small{font-size:15px;font-weight:700;color:var(--ink2)}
 .sommario .rust{background:var(--rustbg);border-color:var(--rustline)}
 .sommario .rust b,.sommario .rust span{color:var(--rust)}
 .sommario .ok b{color:var(--ok)}
@@ -343,7 +342,7 @@ nav.bottom a.agg span{margin-top:-2px}
 .btn-grande{min-height:62px;font-size:19px;border-radius:16px}
 .riga-pagato{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);text-decoration:none;color:inherit}
 .riga-pagato .rp-importo{font-weight:850;font-size:17px;flex:none}
-.mese-testa{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 2px;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
+.mese-testa{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 2px;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
 /* collegamento tra i telefoni */
 .sync-pill{display:inline-flex;align-items:center;gap:8px;margin:0 16px 8px;padding:8px 13px;border-radius:20px;font-size:15px;font-weight:750;text-decoration:none;background:var(--okbg);color:var(--ok);border:1px solid var(--okline);align-self:flex-start}
 .sync-pill::before{content:"";width:10px;height:10px;border-radius:5px;background:currentColor;flex:none}
@@ -363,7 +362,7 @@ input.codice-in{font:700 21px/1.3 ui-monospace,"SF Mono",Menlo,Consolas,monospac
 .rapide button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 /* gruppi di scelte con un titolo (pagamenti) */
 .gruppo-scelte{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-.gruppo-scelte .gs-tit{font-size:14px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;margin-top:6px;display:flex;align-items:center;gap:6px}
+.gruppo-scelte .gs-tit{font-size:15px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;margin-top:6px;display:flex;align-items:center;gap:6px}
 /* chi sta facendo cosa (spesa, lavanderia) */
 .incorso{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:var(--plumbg);border:1px solid #E5CDAF;color:var(--plum)}
 .incorso b{font-size:17px}
@@ -371,7 +370,7 @@ input.codice-in{font:700 21px/1.3 ui-monospace,"SF Mono",Menlo,Consolas,monospac
 .due-grandi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .due-grandi a,.due-grandi button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;min-height:104px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .due-grandi b{font-size:18px;line-height:1.2}
-.due-grandi small{font-size:14px;color:var(--ink2)}
+.due-grandi small{font-size:15px;color:var(--ink2)}
 .due-grandi .dicon{width:46px;height:46px}
 
 
@@ -402,11 +401,9 @@ details.aiuto summary{font-size:15px;color:var(--ink2);min-height:48px;display:f
 .msg.mio{align-self:flex-end;align-items:flex-end}
 .msg.mio .fum{background:var(--green);border-color:var(--green);color:#fff;border-radius:20px 20px 6px 20px}
 .letto{align-self:flex-end;display:flex;align-items:center;gap:4px;font-size:15px;color:var(--ok);font-weight:600;margin:2px 8px 8px}
-.scrivi{position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:8px;align-items:flex-end;padding:8px 12px;background:var(--ground);border-top:1px solid var(--line);max-width:760px;margin:0 auto}
+.scrivi{position:fixed;left:0;right:0;bottom:var(--barra-tot,calc(var(--barra) + env(safe-area-inset-bottom)));z-index:6;display:flex;gap:8px;align-items:flex-end;padding:8px 12px;background:var(--ground);border-top:1px solid var(--line);max-width:760px;margin:0 auto}
 .scrivi textarea{flex:1;min-height:48px;max-height:140px;resize:none;border-radius:24px;padding:12px 16px;font-size:17px;line-height:1.3}
 .scrivi button{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;border-radius:999px;background:var(--green);color:#fff;border:0;font-size:17px;font-weight:700;cursor:pointer;flex:none}
-nav.bottom a{position:relative}
-nav.bottom a .num{position:absolute;top:2px;left:calc(50% + 6px);min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--rust);color:#fff;font-size:13px;font-weight:700;line-height:22px;text-align:center}
 .passo-det{border-bottom:1px solid var(--line2)}
 .passo-det:last-child{border-bottom:0}
 .passo-det summary{list-style:none;cursor:pointer;border-bottom:0}
@@ -464,35 +461,38 @@ a{color:var(--green)}
 .row-title,.cosa .row-title{font-size:17px;font-weight:600;line-height:1.3}
 .row-meta,.cosa .row-meta{font-size:15px;color:var(--ink2);line-height:1.35}
 .row-when{font-size:15px;color:var(--ink2)}
-.row-rust,.cosa.rust,.pagcard.rust{background:var(--rustbg);border-color:var(--rustline)}
-.row-amber,.cosa.amber{background:var(--amberbg);border-color:var(--amberline)}
 .row-ok{background:var(--okbg);border-color:var(--okline)}
-.row-rust .row-meta,.cosa.rust .row-meta{color:var(--ink2)}
-.row-amber .row-meta,.cosa.amber .row-meta{color:var(--ink2)}
+/* in ritardo o in scadenza: niente righe colorate né blocchi pieni (come i Promemoria dell'iPhone);
+   il colore sta solo nella data e nella riga «Scaduto da…», in un tono pacato */
+.row-rust,.cosa.rust,.pagcard.rust,.row-amber,.cosa.amber{background:var(--card);border-color:var(--line)}
+.row-rust .row-meta,.cosa.rust .row-meta,.row-amber .row-meta,.cosa.amber .row-meta{color:var(--ink2);font-weight:400}
+/* se la riga non ha una sua parola di stato («Scaduto da…»), il colore va sulla prima riga di dettaglio */
+.cosa.rust:not(:has(.quando-scade)) .row-meta{color:var(--rust);font-weight:600}
+.cosa.amber:not(:has(.quando-scade)) .row-meta{color:var(--amber);font-weight:600}
 .row-ok .row-meta{color:var(--oktxt)}
 .cosa.adesso{border:1px solid var(--line)}
 a.cosa{text-decoration:none;color:inherit}
 .cosa-link{gap:12px;align-items:center;min-height:56px}
 .dicon{width:56px;height:56px;border-radius:12px;background:var(--greenbg);color:var(--green)}
-.dicon.rust{background:var(--rust);color:#fff}
-.dicon.amber{background:var(--amberblk);color:#3A2800}
+.dicon.rust{background:var(--rustbg);color:var(--rust)}
+.dicon.amber{background:var(--amberbg);color:var(--amber)}
 .dicon.plum{background:var(--plumbg);color:var(--plum)}
 .dicon.verde{background:var(--ok);color:#fff}
 .cosa-ora{width:56px;height:56px;flex:none;border-radius:12px;background:var(--neutro);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700}
-.cosa.rust .cosa-ora{background:var(--rust);color:#fff}
+.cosa.rust .cosa-ora{background:var(--rustbg);color:var(--rust)}
 /* il pulsante nella riga (Pagato, Fatto, Segna, Apri): bordo e parola, non un blocco pieno; resta da 44 px */
 .cosa-az{flex:none;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;min-height:52px;padding:4px 8px;border-radius:12px;border:1.5px solid currentColor;background:var(--card);font-family:inherit;font-size:16px;font-weight:700;line-height:1.1;text-align:center;text-decoration:none;cursor:pointer;white-space:nowrap}
 .cosa-az.ok{color:var(--ok)}
 .cosa-az.p{color:var(--green)}
-.cosa-az.rosso{color:var(--rust)}
+.cosa-az.rosso{color:var(--green)}
 .cosa-az svg{width:18px;height:18px}
 /* il quadratino della data nelle righe («30 nov»): misure fisse, niente che lo deformi */
 .bdata{width:56px;height:56px;flex:none;border-radius:12px;background:var(--neutro);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;line-height:1;text-align:center;overflow:hidden}
 .bdata b{display:block;font-size:21px;font-weight:750;letter-spacing:-.02em}
 .bdata span{display:block;font-size:15px;font-weight:600}
 .bdata small{display:none}
-.bdata.rust{background:var(--rust);color:#fff}
-.bdata.amber{background:var(--amberblk);color:#3A2800}
+.bdata.rust{background:var(--rustbg);color:var(--rust)}
+.bdata.amber{background:var(--amberbg);color:var(--amber)}
 .bdata.oggi{background:var(--green);color:#fff}
 .bdata.grigia{background:var(--line2);color:var(--ink2)}
 .hero .bdata{width:72px;height:72px}
@@ -605,7 +605,7 @@ nav.segm{margin:0 16px 16px}
 .nota-card{border-radius:20px;padding:16px}
 .nota-card .chi{font-size:15px}
 .cal12 .m{font-size:15px;border-radius:12px}.cal12 .m b{font-size:17px}
-.settimana .g{font-size:15px;border-radius:12px}.settimana .g b{font-size:15px}.settimana .g span{font-size:15px}
+
 .sync-pill{font-size:15px;padding:12px 16px}
 .codice{font-size:20px;border-radius:20px}
 .passi li{font-size:15px}
@@ -619,9 +619,6 @@ nav.segm{margin:0 16px 16px}
 .effie-riga p{margin:0;font-size:17px;line-height:1.4}
 .bolla{font-size:17px;border-radius:20px 20px 20px 6px}
 /* barra in basso: cinque sezioni */
-nav.bottom{padding:8px 4px calc(12px + env(safe-area-inset-bottom))}
-nav.bottom a{font-size:15px;font-weight:600;gap:4px;min-height:56px;color:var(--ink2)}
-nav.bottom a.on{color:var(--green);font-weight:700}
 /* avvisi e finestre */
 .finestra{border-radius:20px}
 .finestra h2{font-size:20px}
@@ -644,15 +641,20 @@ nav.bottom a:active .tab-ic{transform:scale(.92)}
 [data-occupato]{opacity:.5;pointer-events:none}
 
 /* barra in basso: scritte piccole che non si toccano, la pagina attiva si vede */
-nav.bottom{padding:6px 0 calc(6px + env(safe-area-inset-bottom));background:rgba(255,253,249,.94)}
-nav.bottom .in{max-width:520px}
-nav.bottom a{flex:1 1 0;min-width:0;gap:3px;min-height:52px;padding:2px 0;font-size:11.5px;font-weight:600;letter-spacing:0;color:#8A7866}
+/* barra in basso: una regola sola (prima quattro strati). È alta --barra più la zona sicura dell'iPhone;
+   la riga per scrivere della chat le sta attaccata sopra. Scritte a 13 px, colore scuro (contrasto alto). */
+:root{--barra:65px}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding:6px 0 calc(6px + env(safe-area-inset-bottom));background:rgba(255,253,249,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+nav.bottom .in{display:flex;width:100%;max-width:520px}
+nav.bottom a{position:relative;flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 0;color:var(--ink2);text-decoration:none;font-size:13px;font-weight:600;letter-spacing:0}
 nav.bottom a .tab-ic{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:32px;border-radius:16px;transition:background .15s,transform .12s}
 nav.bottom a .tab-t{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 nav.bottom a.on{color:var(--green)}
 nav.bottom a.on .tab-ic{background:#E9DCC8}
 nav.bottom a.on .tab-t{font-weight:800}
-nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height:19px;line-height:19px;font-size:11.5px;padding:0 5px;border:2px solid #FFFDF9;box-sizing:content-box}
+nav.bottom a .num{position:absolute;top:-6px;left:calc(50% + 5px);min-width:19px;height:19px;padding:0 5px;border-radius:999px;border:2px solid #FFFDF9;box-sizing:content-box;background:var(--rust);color:#fff;font-size:12px;font-weight:700;line-height:19px;text-align:center}
+/* schermi da 320 px: le scritte restano a 13 ma un filo più strette, così «Scadenze» e «Messaggi» entrano intere */
+@media (max-width:350px){nav.bottom a{letter-spacing:-.3px}nav.bottom a .tab-t{padding:0}nav.bottom a.on .tab-t{font-weight:700}}
 
 /* Oggi: testata e schede più ariose */
 .oggi-testa{padding:calc(10px + env(safe-area-inset-top)) 16px 6px}
@@ -668,15 +670,16 @@ nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height
 .schede a.on{background:var(--card);color:var(--ink);font-weight:800;box-shadow:0 1px 3px rgba(43,27,11,.16)}
 .schede a i{font-style:normal;flex:none;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:rgba(74,44,12,.1);font-size:14px;font-weight:800;line-height:24px;text-align:center;color:var(--ink)}
 .schede a.on i{background:var(--green);color:#fff}
-.schede a i.rosso{background:var(--rust);color:#fff}
-.sotto-titolo{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin:18px 4px 8px}
+.schede a i.rosso{background:rgba(74,44,12,.1);color:var(--ink)}
+.schede a.on i.rosso{background:var(--green);color:#fff}
+.sotto-titolo{font-size:15px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin:18px 4px 8px}
 .sotto-titolo:first-child{margin-top:2px}
 
 /* le righe di Oggi: tutta la riga si tocca; i pulsanti restano solo per «Fatto» e simili */
 .cosa{gap:10px;padding:10px 12px 10px 10px;min-height:68px;border-radius:16px}
 .cosa + .cosa{margin-top:8px}
 .cosa .row-title{font-size:17px;line-height:1.25}
-.cosa .row-meta{font-size:14.5px;line-height:1.3}
+.cosa .row-meta{font-size:15px;line-height:1.3}
 .cosa-link{gap:12px}
 .cosa .dicon,.cosa .cosa-ora{width:48px;height:48px;border-radius:12px}
 .cosa .cosa-ora{font-size:15.5px}
@@ -688,8 +691,8 @@ nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height
 .lista > .row + .row{border-top:1px solid var(--line2)}
 .lista > .row .dicon{width:40px;height:40px;border-radius:10px}
 .lista > .row .row-title{font-size:16px}
-.lista > .row .row-meta{font-size:14px}
-.giorno-testa{margin:20px 4px 8px;font-size:14px}
+.lista > .row .row-meta{font-size:15px}
+.giorno-testa{margin:20px 4px 8px;font-size:15px}
 .seg{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 6px;padding:2px 16px 4px;-webkit-overflow-scrolling:touch}
 .seg::-webkit-scrollbar{display:none}
 .seg a,.seg button{flex:none;min-height:44px;padding:0 16px;font-size:16px}
@@ -700,13 +703,13 @@ nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height
 .conv a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--btnline);background:var(--card);color:var(--ink);text-decoration:none;font-size:16px;font-weight:650}
 .conv a.on{background:var(--green);border-color:var(--green);color:#fff}
 .conv-n{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--rust);color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
-.letto{margin:2px 10px 10px;font-size:13.5px}
+.letto{margin:2px 10px 10px;font-size:15px}
 .letto.no{color:var(--ink2);font-weight:500}
-.msg .ora{font-size:13px}
-.msg .chi{font-size:14px}
-.chat-giorno{font-size:13.5px}
+.msg .ora{font-size:15px}
+.msg .chi{font-size:15px}
+.chat-giorno{font-size:15px}
 /* chat: chi legge i messaggi vecchi non viene riportato giù; se arriva qualcosa, lo dice questo pulsante */
-.chat-nuovi{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(164px + env(safe-area-inset-bottom));z-index:7;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--green);color:#fff;font:inherit;font-size:17px;font-weight:700;box-shadow:0 6px 18px rgba(43,27,11,.3);cursor:pointer}
+.chat-nuovi{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--barra-tot,calc(var(--barra) + env(safe-area-inset-bottom))) + 84px);z-index:7;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--green);color:#fff;font:inherit;font-size:17px;font-weight:700;box-shadow:0 6px 18px rgba(43,27,11,.3);cursor:pointer}
 
 /* scadenza: l'ultima volta segnata, con Annulla; Modifica / Sospendi / Elimina in un gruppo solo */
 .ultima-volta{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:12px 12px 12px 16px;border-radius:16px;background:var(--okbg);border:1px solid var(--okline);color:var(--oktxt)}
@@ -716,6 +719,8 @@ nav.bottom a .num{top:-6px;left:calc(50% + 5px);right:auto;min-width:19px;height
 .uv-testo span{font-size:15px;color:var(--ink2)}
 .uv-annulla{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--rust);background:var(--card);color:var(--rust);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .group.gestisci{margin-top:12px}
+.chips.poche label.in-piu{display:none}
+.chip-altro{min-height:44px;padding:0 16px;border-radius:999px;border:1px dashed var(--btnline);background:none;color:var(--green);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 /* Impostazioni → Notifiche: un tipo per riga, con il segno che compare nella notifica */
 .tipi-avvisi{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .tipi-avvisi .lab{display:block;font-size:15px;font-weight:700;color:var(--ink2);margin-bottom:4px}
@@ -759,10 +764,11 @@ const CATEGORIE = ['Pagamenti', 'Servizi della casa', 'Salute ospiti', 'Personal
 const CATEGORIE_VECCHIE = { 'Bollette e utenze': 'Pagamenti', 'Assicurazioni': 'Pagamenti', 'Quote e adesioni': 'Pagamenti', 'Servizi': 'Servizi della casa', 'Farmaci': 'Salute ospiti' };
 const TIPI_DOC = ['Referto', 'Prescrizione', 'Impegnativa', 'Bolletta', 'Ricevuta', 'Polizza', 'Contratto', "Documento d'identità", 'Esenzione o invalidità', 'Altro'];
 const UNITA_FARMACO = ['compresse', 'capsule', 'bustine', 'gocce', 'ml', 'fiale', 'cerotti', 'dosi', 'applicazioni'];
+// Le prime tre si vedono subito; le altre compaiono toccando «Altro…» (chipsRadio).
 const RICORRENZE = [
-  ['', 'Una volta sola'], ['1-settimane', 'Ogni settimana'], ['1-mesi', 'Ogni mese'],
-  ['2-mesi', 'Ogni 2 mesi'], ['3-mesi', 'Ogni 3 mesi'], ['6-mesi', 'Ogni 6 mesi'],
-  ['1-anni', 'Ogni anno'], ['altro', 'Altro…']
+  ['', 'Una volta sola'], ['1-mesi', 'Ogni mese'], ['1-anni', 'Ogni anno'],
+  ['1-settimane', 'Ogni settimana'], ['2-mesi', 'Ogni 2 mesi'], ['3-mesi', 'Ogni 3 mesi'], ['6-mesi', 'Ogni 6 mesi'],
+  ['altro', 'Ogni… (scegli tu)']
 ];
 const AVVISI = [[0, 'Il giorno stesso'], [1, '1 giorno prima'], [3, '3 giorni prima'], [7, '1 settimana prima'], [30, '1 mese prima']];
 // I pagamenti divisi per sezione: ognuna ha la sua pagina, con "da pagare" e "pagati" separati.
@@ -1678,12 +1684,24 @@ function opzioniOspiti(sel, vuota = '— nessuno —', tutti) {
   return (vuota === null ? '' : '<option value="">' + esc(vuota) + '</option>') + lista.map(o =>
     '<option value="' + o.id + '"' + (o.id === sel ? ' selected' : '') + '>' + esc(o.nome) + '</option>').join('');
 }
-function chipsRadio(nome, opzioni, sel) {
-  return '<div class="chips" role="radiogroup">' + opzioni.map(o => {
+// Un gruppo di scelte. Con tante scelte se ne vedono poche (le prime, più quella già scelta) e
+// «Altro…» apre le altre: niente muri di pulsanti. visibili = quante mostrare subito (0 = tutte).
+function chipsRadio(nome, opzioni, sel, visibili) {
+  const quante = visibili != null ? visibili : opzioni.length > 6 ? 4 : 0;
+  const nasconde = quante > 0 && opzioni.length > quante + 1;
+  return '<div class="chips' + (nasconde ? ' poche' : '') + '" role="radiogroup">' + opzioni.map((o, i) => {
     const val = Array.isArray(o) ? o[0] : o; const lab = Array.isArray(o) ? o[1] : o;
-    return '<label><input type="radio" name="' + nome + '" value="' + esc(val) + '"' + (String(val) === String(sel) ? ' checked' : '') + '><span>' + esc(lab) + '</span></label>';
-  }).join('') + '</div>';
+    const scelta = String(val) === String(sel);
+    return '<label' + (nasconde && i >= quante && !scelta ? ' class="in-piu"' : '') + '><input type="radio" name="' + nome + '" value="' + esc(val) + '"' + (scelta ? ' checked' : '') + '><span>' + esc(lab) + '</span></label>';
+  }).join('') + (nasconde ? '<button type="button" class="chip-altro" data-action="chips-tutte">Altro…</button>' : '') + '</div>';
 }
+azioni['chips-tutte'] = el => {
+  const g = el.closest('.chips');
+  if (g) g.classList.remove('poche');
+  el.remove();
+  const primo = g && g.querySelector('.in-piu input');
+  if (primo) primo.focus();
+};
 function chipsCheck(nome, opzioni, sel = []) {
   return '<div class="chips">' + opzioni.map(o => {
     const val = Array.isArray(o) ? o[0] : o; const lab = Array.isArray(o) ? o[1] : o;
@@ -1709,14 +1727,14 @@ function campoFile(titolo = 'Foto o documento (facoltativo)') {
 }
 function campoRic(ricSel, ricAltro) {
   ricAltro = ricAltro || { ogni: 1, unita: 'settimane' };
-  return '<div class="field"><span class="lab">Si ripete?</span>' + chipsRadio('ric', RICORRENZE, ricSel) +
+  return '<div class="field"><span class="lab">Si ripete?</span>' + chipsRadio('ric', RICORRENZE, ricSel, 3) +
     '<div id="ric-altro" class="inline ' + (ricSel === 'altro' ? '' : 'hidden') + '"><span class="lbl">Ogni</span><input type="number" name="ric_n" min="1" max="365" value="' + esc(ricAltro.ogni) + '" aria-label="Ogni quanti">' +
     selezione('ric_u', [['giorni', 'giorni'], ['settimane', 'settimane'], ['mesi', 'mesi'], ['anni', 'anni']], ricAltro.unita) + '</div></div>';
 }
 // La scadenza in primo piano: riquadro giallo, data grande e scorciatoie da un tocco.
 // Sotto, la data scritta per intero ("venerdì 12 dicembre"): niente dubbi tra giorno e mese.
 function campoData(id, nome, etichetta, valore, opz = {}) {
-  const rapide = opz.passato ? [[0, 'Oggi'], [-1, 'Ieri'], [-2, 'L\'altro ieri']] : [[0, 'Oggi'], [1, 'Domani'], [7, 'Tra una settimana'], ['mese', 'Tra un mese']];
+  const rapide = opz.passato ? [[0, 'Oggi'], [-1, 'Ieri'], [-2, 'L\'altro ieri']] : [[0, 'Oggi'], [1, 'Domani'], [7, 'Tra una settimana']];
   return '<div class="field campo-data"><label for="f-' + id + '">' + ic('cal', 22, 2.2) + ' ' + esc(etichetta) + '</label>' +
     (opz.senzaRapide ? '' : '<div class="rapide">' + rapide.map(([g, t]) => '<button type="button" class="' + (valore && dataRapida(g) === valore ? 'on' : '') + '" data-action="data-rapida" data-per="f-' + id + '" data-g="' + g + '">' + t + '</button>').join('') + '</div>') +
     '<input type="date" id="f-' + id + '" name="' + nome + '" value="' + esc(valore || '') + '" data-data-letta="dl-' + id + '"' + (opz.max ? ' max="' + esc(opz.max) + '"' : '') + '>' +
@@ -1732,7 +1750,7 @@ function dataRapida(g) {
 function campoAvviso(sel) {
   const noti = AVVISI.map(a => a[0]);
   const altro = sel != null && sel !== '' && !noti.includes(Number(sel));
-  return '<div class="field"><span class="lab">Avvisami</span>' + chipsRadio('avviso', AVVISI.concat([['altro', 'Altro…']]), altro ? 'altro' : sel) +
+  return '<div class="field"><span class="lab">Avvisami</span>' + chipsRadio('avviso', AVVISI.concat([['altro', 'Quanti giorni prima… (scegli tu)']]), altro ? 'altro' : sel, 3) +
     '<div id="box-avviso" class="inline ' + (altro ? '' : 'hidden') + '"><input type="number" name="avviso_n" min="0" max="365" inputmode="numeric" value="' + esc(altro ? sel : 4) + '" aria-label="Quanti giorni prima"><span class="lbl">giorni prima</span></div></div>';
 }
 function leggiAvviso(fd) {
@@ -1832,6 +1850,13 @@ function posizionaToast() {
   document.documentElement.style.setProperty('--tastiera', (sotto > 80 ? Math.round(sotto - 60) : 0) + 'px');
 }
 if (window.visualViewport) { visualViewport.addEventListener('resize', posizionaToast); visualViewport.addEventListener('scroll', posizionaToast); }
+// Il messaggio si chiude quando si cambia pagina (se era già lì da un attimo): così il suo «Annulla»
+// non resta sopra un modulo che ha il proprio «Annulla». Quello appena mostrato da un «Salva» resta.
+let toastDa = 0;
+function chiudiToastVecchio() {
+  const t = document.getElementById('toast');
+  if (t && t.classList.contains('show') && Date.now() - toastDa > 1000) { t.classList.remove('show'); toastAnnulla = null; clearTimeout(toastTimer); }
+}
 function avvisa(msg, annulla) {
   const t = document.getElementById('toast');
   // dopo «Salva» la tastiera non serve più: chiudendola, il messaggio compare al suo posto e non a metà schermo
@@ -1843,6 +1868,7 @@ function avvisa(msg, annulla) {
   toastAnnulla = annulla || null;
   b.classList.toggle('hidden', !annulla);
   t.classList.add('show');
+  toastDa = Date.now();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.classList.remove('show'); toastAnnulla = null; }, annulla ? 7000 : 2800);
 }
@@ -1995,7 +2021,7 @@ function coseDiOggi() {
     const meta = [v.importo != null ? euro(v.importo) : null, rit ? (ePagamento(v) ? 'scadeva ' : 'era per ') + fmt(v.prossima) : null,
       v.domiciliato ? 'addebito in banca: controlla che ci sia' : inc || (v.responsabile && v.responsabile !== 'Entrambi' ? v.responsabile : null), o && !v.nome.includes(o.nome) ? o.nome : null, ...etichetteAuto(v)].filter(Boolean).join(' · ');
     void meta;
-    cose.push({ html: rigaVoce(v), cls: rit ? 'rust' : '' });
+    cose.push({ html: rigaVoce(v), cls: rit ? 'rust' : '', titolo: v.nome });
   }
   for (const v of visitePreviste().filter(v => v.data <= t)) {
     const o = ospite(v.ospiteId);
@@ -2231,14 +2257,14 @@ function riepilogoTurno() {
   }
   const dati = slots.reduce((a, s) => a + s.dati, 0);
   if (slots.length) righe.push('Medicine fin qui: ' + plur(dati, 'data', 'date') + (nonDate.length ? ', ' + nonDate.length + ' non date' : '') + (senzaEsito.length ? ', ' + senzaEsito.length + ' ancora da segnare' : '') + '.');
-  if (nonDate.length) righe.push('Non date: ' + nonDate.join('; ') + '.');
-  if (senzaEsito.length) righe.push('Da segnare: ' + senzaEsito.join('; ') + '.');
+  const punti = (titolo, l) => { l = l.map(x => String(x || '').trim()).filter(Boolean); if (l.length) righe.push(titolo + ':\n' + l.map(x => '• ' + x).join('\n')); };
+  punti('Non date', nonDate);
+  punti('Da segnare', senzaEsito);
   const bisogno = sommDelGiorno(t).filter(x => x.bisogno && x.esito === 'dato');
-  if (bisogno.length) righe.push('Al bisogno: ' + bisogno.map(x => ((farmaco(x.farmacoId) || {}).nome || x.nome || 'farmaco') + ' a ' + primoNome(x.ospiteId) + ' alle ' + fmtOra(x.ora)).join('; ') + '.');
-  const restano = coseDiOggi().adesso.filter(c => !c.medicine).map(c => c.titolo);
-  if (restano.length) righe.push('Ancora da fare: ' + restano.slice(0, 6).join('; ') + (restano.length > 6 ? '…' : '') + '.');
-  const guasti = guastiAperti();
-  if (guasti.length) righe.push('Guasti aperti: ' + guasti.map(g => g.cosa + (g.urgente ? ' (urgente)' : '')).join('; ') + '.');
+  punti('Al bisogno', bisogno.map(x => ((farmaco(x.farmacoId) || {}).nome || x.nome || 'farmaco') + ' a ' + primoNome(x.ospiteId) + ' alle ' + fmtOra(x.ora)));
+  const restano = coseDiOggi().adesso.filter(c => !c.medicine).map(c => c.titolo).filter(Boolean);
+  punti('Ancora da fare', restano.slice(0, 6).concat(restano.length > 6 ? ['e altre ' + (restano.length - 6)] : []));
+  punti('Guasti aperti', guastiAperti().map(g => g.cosa + (g.urgente ? ' (urgente)' : '')));
   const visite = S.visite.filter(v => v.data === t);
   if (visite.length) righe.push('Visite di oggi: ' + visite.map(v => (v.tipo || 'visita') + ' di ' + primoNome(v.ospiteId) + (v.stato === 'fatta' ? ' (fatta)' : v.stato === 'annullata' ? ' (annullata)' : ' (da segnare)')).join('; ') + '.');
   return righe.join('\n');
@@ -2332,7 +2358,7 @@ function vAggiungiElenco() {
   h += '<form class="box" data-form="modello" novalidate><h3>Nuova voce</h3>' +
     campo('mnome', 'Come si chiama?', testo('mnome', 'nome', '', 'maxlength="60" autocomplete="off" placeholder="es. Bombola del gas"')) +
     '<div class="field"><span class="lab">Che cos\'è?</span>' + chipsRadio('cosa', [['scadenza', 'Una cosa da fare'], ['pagamento', 'Un pagamento']], 'scadenza') + '</div>' +
-    '<div class="field"><span class="lab">Si ripete?</span>' + chipsRadio('ric', RICORRENZE.filter(r => r[0] !== 'altro'), '') + '</div>' +
+    '<div class="field"><span class="lab">Si ripete?</span>' + chipsRadio('ric', RICORRENZE.filter(r => r[0] !== 'altro'), '', 3) + '</div>' +
     '<div class="field"><span class="lab">Icona</span><div class="chips">' + ICONE_SERVIZIO.map(i => '<label><input type="radio" name="icona" value="' + i + '"' + (i === 'cal' ? ' checked' : '') + '><span aria-label="' + i + '">' + ic(i, 22) + '</span></label>').join('') + '</div></div>' +
     '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('plus', 21) + ' Metti nell\'elenco</button></div></form>';
   return h + '</main>' + barra('aggiungi');
@@ -2482,8 +2508,12 @@ azioni['prova-togli'] = async () => {
 function vMail() {
   if (collegato() && confArrivi() && !ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
   let h = testata('Dalla mail', { indietro: true, sub: 'Le bollette arrivano come sempre nella posta della cooperativa. L\'app le legge e le mette in ordine qui.' }) + '<main class="pad">';
-  const da = coseArrivi();
+  // «Da controllare» conta le stesse cose di Oggi e Scadenze; le bollette che non sono arrivate stanno a parte
+  const tutte = coseArrivi();
+  const da = tutte.filter(c => c.href && c.href.indexOf('#/arrivo/') === 0);
+  const mancano = tutte.filter(c => !da.includes(c));
   h += sezione('Da controllare', da.length || null, da.length ? 'amber' : '') + (da.length ? da.map(cosaOggi).join('') : '<p class="vuoto-lista">Niente da controllare.</p>');
+  if (mancano.length) h += sezione('Bollette che non sono arrivate', mancano.length) + mancano.map(cosaOggi).join('');
   const nuove = S.voci.filter(v => eAuto(v) && v.attiva !== false && !v.proposta && !v.scartata && !(v.auto && v.auto.storico) && v.creato && giorniTra(giornoDi(v.creato), oggi()) <= 14)
     .sort((a, b) => (b.creato || '').localeCompare(a.creato || ''));
   h += sezione('Messe tra le scadenze, da sola', nuove.length || null) + (nuove.length ? nuove.map(v => rigaVoce(v)).join('') : '<p class="vuoto-lista">Niente negli ultimi 14 giorni.</p>');
@@ -4656,7 +4686,8 @@ function vRifiuti(sv) {
   if (stasera.length) h += '<div class="row ' + (fatto ? 'row-ok' : 'row-amber') + '"><span class="dicon">' + ic('trash', 21) + '</span><span class="row-main"><span class="row-title">Stasera porta fuori: ' + esc(stasera.join(', ')) + '</span><span class="row-meta">' + (fatto ? 'Fatto' : 'Domani mattina passa la raccolta') + '</span></span>' +
     (fatto ? '' : '<button class="check" data-action="rifiuti-fuori" data-servizio="' + sv.id + '" aria-label="Messo fuori">' + ic('check', 22, 2.6) + '</button>') + '</div>';
   else h += '<p class="empty">Stasera non c\'è niente da mettere fuori.</p>';
-  h += sezione('Quando passa la raccolta') + '<div class="settimana">' + ORDINE_SETTIMANA.map(g => '<div class="g ' + (g === new Date().getDay() ? 'oggi' : '') + '"><b>' + GIORNI_BREVI[g] + '</b>' + (cal[g] || []).map(t => '<span>' + esc(t) + '</span>').join('') + '</div>').join('') + '</div>';
+  // una riga per giorno, con le parole intere (prima: sette colonne strette, «Umid», «Plast»…); oggi in evidenza
+  h += sezione('Quando passa la raccolta') + '<div class="group settimana">' + ORDINE_SETTIMANA.map(g => '<div class="sg' + (g === new Date().getDay() ? ' oggi' : '') + '"><b>' + GIORNI_L[g].charAt(0).toUpperCase() + GIORNI_L[g].slice(1) + (g === new Date().getDay() ? ' (oggi)' : '') + '</b><span>' + esc((cal[g] || []).join(', ') || '—') + '</span></div>').join('') + '</div>';
   h += '<a class="btn btn-sm" href="#/rifiuti-calendario">' + ic('edit', 20) + ' Modifica il calendario</a>';
   h += storicoServizio(sv, 6);
   return h + '</main>' + barra('casa');
@@ -5790,12 +5821,17 @@ function vMessaggi() {
   const con = convAperta();
   const l = messaggiDi(con);
   const altri = con === 'tutti' ? UTENTI.filter(n => n !== io) : [con];
+  const chips = conversazioni().map(c => {
+    const n = nonLetti(c).length;
+    return '<a href="#/messaggi' + (c === 'tutti' ? '' : '?con=' + encodeURIComponent(c)) + '"' + (c === con ? ' class="on" aria-current="page"' : '') + '>' +
+      (c === 'tutti' ? ic('users', 18) + 'Tutti' : esc(c)) + (n ? '<span class="conv-n">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</a>';
+  }).join('');
+  // Scorrendo, l'intestazione grande esce dallo schermo: al suo posto scende una barra fissa con le
+  // conversazioni (Tutti, Rita, Michele…), così si sa sempre dove si è e si cambia con un tocco.
   let h = testata('Messaggi', { sub: con === 'tutti' ? 'A tutti: ' + elencoNomi(UTENTI) : 'Solo tra te e ' + con }) + '<div class="pad-x">' + segmMessaggi('chat') +
-    '<nav class="conv" aria-label="A chi">' + conversazioni().map(c => {
-      const n = nonLetti(c).length;
-      return '<a href="#/messaggi' + (c === 'tutti' ? '' : '?con=' + encodeURIComponent(c)) + '"' + (c === con ? ' class="on" aria-current="page"' : '') + '>' +
-        (c === 'tutti' ? ic('users', 18) + 'Tutti' : esc(c)) + (n ? '<span class="conv-n">' + (n > 9 ? '9+' : n) + '</span>' : '') + '</a>';
-    }).join('') + '</nav></div><main class="chat" id="chat">';
+    '<nav class="conv" id="conv-grande" aria-label="A chi">' + chips + '</nav></div>' +
+    '<div class="chat-su" id="chat-su" inert><span class="chat-su-t">' + esc(con === 'tutti' ? 'Messaggi a tutti' : 'Con ' + con) + '</span><nav class="conv" aria-label="A chi">' + chips + '</nav></div>' +
+    '<main class="chat" id="chat">';
   if (!collegato()) h += banner('amber', 'Questo telefono non è collegato agli altri: i messaggi restano qui. <a href="#/collega">Collegalo</a>.', 'info');
   if (!l.length) h += '<p class="vuoto-lista">' + (con === 'tutti' ? 'Ancora nessun messaggio a tutti. Scrivi qui sotto: lo leggono ' + esc(elencoNomi(altri)) + '.' : 'Ancora nessun messaggio con ' + esc(con) + '. Quello che scrivi qui lo legge solo ' + esc(con) + '.') + '</p>';
   const ultimoMio = l.slice().reverse().find(m => m.da === io);
@@ -5851,7 +5887,7 @@ function dopoChat(apertura) {
   const n = messaggiDi(con).length;
   const nuovi = n > CHAT.visti && !apertura;
   if (apertura || CHAT.inFondo) {
-    const fine = () => window.scrollTo(0, document.documentElement.scrollHeight);
+    const fine = () => { window.scrollTo(0, document.documentElement.scrollHeight); barraChat(); };
     fine();
     requestAnimationFrame(fine);
     CHAT.visti = n;
@@ -5861,8 +5897,16 @@ function dopoChat(apertura) {
     if (b) b.classList.remove('hidden');
   }
 }
+function barraChat() {
+  const su = document.getElementById('chat-su'), g = document.getElementById('conv-grande');
+  if (!su || !g) return;
+  const vis = g.getBoundingClientRect().bottom < 8;
+  su.classList.toggle('vis', vis);
+  if (vis) su.removeAttribute('inert'); else su.setAttribute('inert', '');
+}
 window.addEventListener('scroll', () => {
   if ((rotta().parti[0] || '') !== 'messaggi') return;
+  barraChat();
   CHAT.inFondo = chatInFondo();
   if (CHAT.inFondo) {
     const b = document.getElementById('chat-nuovi');
@@ -7709,7 +7753,10 @@ function render() {
   const uguale = !eraSporco && html === ultimoHtml && location.hash === ultimaRotta && app.firstChild && !app.querySelector('form[data-form]');
   const nuovaPagina = location.hash !== ultimaRotta;
   if (!uguale) { app.innerHTML = html; ultimoHtml = html; vestiDate(app); }
-  if (nuovaPagina) { window.scrollTo(0, 0); ultimaRotta = location.hash; }
+  if (nuovaPagina) { window.scrollTo(0, 0); ultimaRotta = location.hash; chiudiToastVecchio(); }
+  // l'altezza vera della barra in basso (zona sicura compresa): la riga per scrivere della chat ci sta attaccata
+  const nb = app.querySelector('nav.bottom');
+  if (nb) document.documentElement.style.setProperty('--barra-tot', nb.offsetHeight + 'px');
   if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat(nuovaPagina);
   if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Impostazioni' }[parti[0] || 'oggi'] || titoloPagina;
   if (fileInSospeso) {

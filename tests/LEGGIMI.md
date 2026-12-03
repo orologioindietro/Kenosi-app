@@ -19,6 +19,7 @@ python tests/prova_flussi.py                                    # Aggiungi, paga
 python tests/prova_accesso_chat_drive.py                        # Face ID virtuale, account, chat, posta di prova, Drive simulato
 python tests/prova_sicurezza.py                                 # protezione obbligatoria, codice, fatture nuove, cancellazione
 python tests/prova_correzioni_15.py                             # 1.5: schede di Oggi, annulla «pagato», date, chat, «Salvato», Collegamenti
+python tests/prova_correzioni_15b.py                            # 1.5: niente rosso in Oggi, «Altro…», testo 15/13, fine turno, posta, rifiuti, chat
 python tests/prova_due_telefoni.py                              # due telefoni, testo degli avvisi, chat privata, cambio del codice (servizio locale appena avviato)
 ```
 
