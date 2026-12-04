@@ -130,6 +130,14 @@ await prova('cancella tutti i dati: servizio vuoto, codice tolto, data visibile 
   assert.equal((await call('GET', '/api/cambi?da=0', undefined, T2)).s, 401, 'il codice di prima non apre più niente');
   const n = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM record) + (SELECT COUNT(*) FROM file) + (SELECT COUNT(*) FROM arrivi) + (SELECT COUNT(*) FROM copie) + (SELECT COUNT(*) FROM dispositivo) AS n").first();
   assert.equal(n.n, 0, 'servizio vuoto');
+  // un telefono rimasto indietro (o l'app 0.7) riprova di continuo con il token di prima: non deve chiudere fuori la casa
+  for (let i = 0; i < 30; i++) assert.equal((await call('GET', '/api/cambi?da=0', undefined, T2, '10.9.9.9')).s, 401);
+  assert.equal((await call('GET', '/api/cambi?da=0', undefined, SBAGLIATO, '10.9.9.9')).s, 401, 'il token di prima non conta come tentativo sbagliato');
+  // chi invece prova codici a caso viene fermato come prima
+  for (let i = 0; i < 20; i++) await call('GET', '/api/cambi?da=0', undefined, (i + 10).toString(16).padStart(2, '0').repeat(32), '10.9.9.8');
+  assert.equal((await call('GET', '/api/cambi?da=0', undefined, SBAGLIATO, '10.9.9.8')).s, 429, 'i codici a caso contano');
+  const st2 = await call('GET', '/api/stato');
+  assert.ok(typeof st2.j.ora === 'string' && st2.j.ora > st2.j.azzerato, 'il servizio dice la sua ora');
 });
 await Promise.all(fondo);
 console.log(ok + ' prove superate');

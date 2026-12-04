@@ -87,6 +87,27 @@ async function autorizzato(request, env) {
   return !!atteso && uguali(await sha256Hex(token), atteso);
 }
 
+// I token di prima (di prima di un cambio del codice o di una cancellazione di tutti i dati): un telefono
+// rimasto indietro, o l'app 0.7, li riprova di continuo. Non sono tentativi di indovinare il codice:
+// se contassero, in pochi minuti tutta la casa (stesso indirizzo) resterebbe chiusa fuori per 15 minuti.
+async function tokenVecchio(request, env) {
+  const token = request.headers.get('X-Kenosis-Token') || '';
+  if (!/^[0-9a-f]{64}$/.test(token)) return false;
+  let l = [];
+  try { l = JSON.parse((await leggiConfig(env, 'tokenVecchi')) || '[]'); } catch (e) { l = []; }
+  const h = await sha256Hex(token);
+  return Array.isArray(l) && l.some(x => uguali(h, x));
+}
+// Da mettere nello stesso batch che cambia o cancella il token: aggiunge quello di adesso ai «token di prima».
+async function segnaTokenVecchio(env) {
+  const attuale = await leggiConfig(env, 'token');
+  let l = [];
+  try { l = JSON.parse((await leggiConfig(env, 'tokenVecchi')) || '[]'); } catch (e) { l = []; }
+  if (!Array.isArray(l)) l = [];
+  if (attuale && !l.includes(attuale)) l.push(attuale);
+  return env.DB.prepare("INSERT INTO config (k, v) VALUES ('tokenVecchi', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(l.slice(-20)));
+}
+
 async function gestisci(request, env, ctx) {
   const url = new URL(request.url);
   const p = url.pathname.replace(/\/+$/, '');
@@ -98,7 +119,7 @@ async function gestisci(request, env, ctx) {
   if (p === '/api/stato' && m === 'GET') {
     const sale = await leggiConfig(env, 'sale');
     // azzerato = quando qualcuno ha cancellato tutti i dati: i telefoni collegati prima lo leggono e cancellano anche i loro
-    return json({ pronto: !!sale, sale, versione: VERSIONE_SERVIZIO, azzerato: await leggiConfig(env, 'azzerato') });
+    return json({ pronto: !!sale, sale, versione: VERSIONE_SERVIZIO, azzerato: await leggiConfig(env, 'azzerato'), ora: new Date().toISOString() });
   }
 
   if (p === '/api/crea' && m === 'POST') {
@@ -146,7 +167,10 @@ async function gestisci(request, env, ctx) {
   // ------------------------------------------------------ con autorizzazione
   if (!p.startsWith('/api/')) return json({ errore: 'non trovato' }, 404);
   if (await troppiTentativi(env, request)) return json({ errore: 'troppi tentativi: riprova tra un quarto d\'ora' }, 429);
-  if (!(await autorizzato(request, env))) { await segnaTentativo(env, request); return json({ errore: 'password non valida' }, 401); }
+  if (!(await autorizzato(request, env))) {
+    if (!(await tokenVecchio(request, env))) await segnaTentativo(env, request);
+    return json({ errore: 'password non valida' }, 401);
+  }
 
   ctx.waitUntil(giroSeFermo(env));
 
@@ -183,6 +207,7 @@ async function gestisci(request, env, ctx) {
     const hash = await sha256Hex(b.token);
     // D1 esegue il batch come una transazione: o tutto o niente
     await env.DB.batch([
+      await segnaTokenVecchio(env),
       env.DB.prepare('DELETE FROM record'),
       env.DB.prepare('INSERT INTO record (id, agg, ver, dati) SELECT id, agg, ?2 + ROW_NUMBER() OVER (ORDER BY id), dati FROM ruota_record WHERE lotto = ?1').bind(b.lotto, b.verAttesa),
       env.DB.prepare('DELETE FROM file'),
@@ -213,11 +238,11 @@ async function gestisci(request, env, ctx) {
     await env.DB.batch(['campanelli (id TEXT PRIMARY KEY, t INTEGER NOT NULL)', 'esiti (id TEXT PRIMARY KEY, t INTEGER NOT NULL, tipo TEXT, stato INTEGER)', 'novita_attesa (id TEXT PRIMARY KEY, t INTEGER NOT NULL)']
       .map(t => env.DB.prepare('CREATE TABLE IF NOT EXISTS ' + t)));
     const quando = new Date().toISOString();
-    await env.DB.batch([
+    await env.DB.batch([await segnaTokenVecchio(env)].concat([
       'DELETE FROM record', 'DELETE FROM file', 'DELETE FROM arrivi', 'DELETE FROM copie', 'DELETE FROM chiusi', 'DELETE FROM dispositivo',
       'DELETE FROM campanelli', 'DELETE FROM esiti', 'DELETE FROM novita_attesa', 'DELETE FROM ruota_record', 'DELETE FROM ruota_file',
       "DELETE FROM config WHERE k IN ('sale', 'token', 'arrivi', 'arriviContatto', 'ultimaCopia', 'ultimoCambioCodice')"
-    ].map(q => env.DB.prepare(q)).concat([env.DB.prepare("INSERT INTO config (k, v) VALUES ('azzerato', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(quando)]));
+    ].map(q => env.DB.prepare(q))).concat([env.DB.prepare("INSERT INTO config (k, v) VALUES ('azzerato', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(quando)]));
     return json({ ok: true, azzerato: quando });
   }
 
@@ -241,7 +266,9 @@ async function gestisci(request, env, ctx) {
   if (p === '/api/cambi' && m === 'GET') {
     const da = Math.max(0, parseInt(url.searchParams.get('da') || '0', 10) || 0);
     const { results } = await env.DB.prepare('SELECT id, agg, ver, dati FROM record WHERE ver > ? ORDER BY ver LIMIT 300').bind(da).all();
-    return json({ record: results, ultimo: results.length ? results[results.length - 1].ver : da, altri: results.length === 300 });
+    // ora: l'ora del servizio, che il telefono tiene come «ultima volta che ero collegato a questo spazio»
+    // (serve a capire, dopo una cancellazione di tutti i dati, se il telefono era collegato prima o dopo)
+    return json({ record: results, ultimo: results.length ? results[results.length - 1].ver : da, altri: results.length === 300, ora: new Date().toISOString() });
   }
 
   if (p === '/api/invia' && m === 'POST') {

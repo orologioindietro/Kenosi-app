@@ -77,7 +77,7 @@ with sync_playwright() as p:
     A.fill('#f-parola2', ' il cane di  ZIA lina ')   # maiuscole e spazi in più non contano
     A.click('form[data-form=mio-parola] [type=submit]'); A.wait_for_timeout(2500)
     bene('diario creato: si vedono «Le mie cose da fare» e «Il mio diario»', 'Le mie cose da fare' in testo(A) and 'Il mio diario' in testo(A))
-    bene('sul telefono resta la chiave, non la parola', A.evaluate("(() => { const k = S.kv.chiaviMie.Rita.k; return k instanceof CryptoKey && k.extractable === false && !JSON.stringify(S.kv).includes('zia'); })()"))
+    bene('sul telefono resta la chiave, non la parola', A.evaluate("(() => { const k = Object.values(S.kv.chiaviMie.Rita)[0].k; return k instanceof CryptoKey && k.extractable === false && !JSON.stringify(S.kv).includes('zia'); })()"))
 
     # --- Aggiungi → Solo per me
     vai(A, '#/aggiungi')
@@ -159,17 +159,57 @@ with sync_playwright() as p:
     bene('a 320: la lista non esce dallo schermo', R2.evaluate("document.documentElement.scrollWidth") <= 320)
     R2.screenshot(path=SCHERMATE + 'mio_lista_320.png', full_page=True)
 
-    # --- ho dimenticato la parola: si ricomincia (con il PIN), e sparisce dappertutto
-    vai(A, '#/fatto?miei=1')
-    A.click('details.altre summary:has-text("dimenticato")'); A.wait_for_timeout(200)
-    A.click('button[data-action=mio-ricomincia]'); A.wait_for_timeout(500)
-    A.click('.finestra .fin-bottoni button:has-text("ricomincia")'); A.wait_for_timeout(600)
-    A.fill('#fin-campo', '1234'); A.click('.finestra .fin-bottoni button:has-text("Continua")'); A.wait_for_timeout(1500)
-    bene('ricominciato: si sceglie una parola nuova', A.locator('form[data-form=mio-parola]').count() == 1 and A.evaluate("S.comuni.filter(x => x.chi === 'Rita' && (x.tipo === 'mio' || x.tipo === 'parola-personale')).length") == 0)
-    sync(A); sync(R2, 2000); vai(R2, '#/oggi'); vai(R2, '#/fatto?miei=1')
-    bene('anche sul secondo telefono di Rita non c\'è più niente', R2.locator('form[data-form=mio-parola]').count() == 1 and SEGRETO_DIARIO not in testo(R2))
+    # --- ho dimenticato la parola (sul secondo telefono, che è chiuso): si sceglie una parola nuova,
+    # le pagine di prima NON si cancellano, e gli altri telefoni di Rita continuano come prima
+    R2.set_viewport_size({'width': 390, 'height': 844})
+    R2.click('button[data-action=mio-chiudi]'); R2.wait_for_timeout(800)
+    R2.click('details.altre summary:has-text("dimenticato")'); R2.wait_for_timeout(200)
+    R2.click('a:has-text("Scegli una parola nuova")'); R2.wait_for_timeout(800)
+    bene('«Scegli una parola nuova» avvisa che le pagine di prima restano', R2.locator('form[data-form=mio-parola]').count() == 1 and 'restano chiuse' in testo(R2))
+    R2.fill('#f-parola', 'rondine sul balcone'); R2.fill('#f-parola2', 'rondine sul balcone')
+    R2.click('form[data-form=mio-parola] [type=submit]'); R2.wait_for_timeout(2500)
+    bene('parola nuova: le pagine di prima ci sono ancora, chiuse', 'pagine chiuse con un' in testo(R2) and R2.evaluate("S.comuni.filter(x => x.tipo === 'mio' && x.chi === 'Rita').length") == 2)
+    R2.screenshot(path=SCHERMATE + 'mio_chiuse_390.png', full_page=True)
+    vai(R2, '#/mio?genere=diario'); R2.fill('#f-testo', 'Pagina con la parola nuova'); R2.click('form[data-form=mio] [type=submit]'); R2.wait_for_timeout(1200)
+    sync(R2); sync(A, 2000); vai(A, '#/fatto?miei=1')
+    A.fill('#f-parola', 'pane caldo al mattino'); A.click('form[data-form=mio-apri] [type=submit]'); A.wait_for_timeout(2500)
+    bene('il primo telefono apre ancora le sue pagine con la sua parola', SEGRETO_DIARIO in testo(A))
+    bene('…e scrive ancora con la sua (la parola nuova dell\'altro telefono non gli toglie niente)', A.evaluate("parolaAttiva() && chiaveDi(parolaAttiva().id) && miei().length") == 2)
+    # sul secondo telefono torna in mente la parola di prima: le pagine si riaprono
+    vai(R2, '#/fatto?miei=1')
+    R2.click('details.altre summary:has-text("pagine chiuse")'); R2.wait_for_timeout(200)
+    R2.fill('details.altre #f-parola', 'Pane caldo al mattino'); R2.click('details.altre form[data-form=mio-apri] [type=submit]'); R2.wait_for_timeout(2500)
+    t = testo(R2)
+    bene('ricordata la parola di prima: si vede tutto (anche la pagina nuova)', SEGRETO_DIARIO in t and 'Pagina con la parola nuova' in t and 'pagine chiuse con un' not in t)
 
-    errori = ea + em + er + ep
+    # --- Michele non può più cancellare le pagine di Rita «dimenticando la parola» al posto suo:
+    # sul suo telefono entra come Rita, sceglie una parola nuova, ma le pagine di Rita restano e lei le legge
+    M.evaluate("async () => { const a = accesso(); await setKV('accesso', Object.assign({}, a, { chi: 'Rita', pin: Object.assign({}, a.pin, { Rita: await nuovoPin('1234') }) })); await setKV('utente', 'Rita'); render(); }")
+    M.wait_for_timeout(500); vai(M, '#/fatto?miei=1')
+    if M.locator('form[data-form=mio-apri]').count():
+        M.click('details.altre summary:has-text("dimenticato")'); M.wait_for_timeout(200); M.click('a:has-text("Scegli una parola nuova")'); M.wait_for_timeout(800)
+    M.fill('#f-parola', 'parola di michele per rita'); M.fill('#f-parola2', 'parola di michele per rita'); M.click('form[data-form=mio-parola] [type=submit]'); M.wait_for_timeout(2500)
+    bene('«Michele come Rita» non legge le pagine di Rita', SEGRETO_DIARIO not in testo(M))
+    sync(M); sync(A, 2000); vai(A, '#/oggi'); vai(A, '#/fatto?miei=1')
+    bene('…e le pagine di Rita restano, e lei le legge ancora', SEGRETO_DIARIO in testo(A) and A.evaluate("S.comuni.filter(x => x.tipo === 'mio' && x.chi === 'Rita').length") >= 3)
+
+    # --- due telefoni della stessa persona senza rete: tutti e due creano il diario con la stessa parola.
+    # Poi, con la rete, niente si perde: la pagina dell'altro telefono si apre scrivendo la parola.
+    V1, ev1 = telefono(b, 'V1'); entraConCodice(V1, 'Vincenzo', CODICE); sync(V1)
+    V2, ev2 = telefono(b, 'V2'); entraConCodice(V2, 'Vincenzo', CODICE); sync(V2)
+    V2.context.set_offline(True)
+    for (pg, scritta) in [(V1, 'Pagina scritta sul primo'), (V2, 'Pagina scritta sul secondo')]:
+        vai(pg, '#/fatto?miei=1')
+        pg.fill('#f-parola', 'mare di san gregorio'); pg.fill('#f-parola2', 'mare di san gregorio'); pg.click('form[data-form=mio-parola] [type=submit]'); pg.wait_for_timeout(2500)
+        vai(pg, '#/mio?genere=diario'); pg.fill('#f-testo', scritta); pg.click('form[data-form=mio] [type=submit]'); pg.wait_for_timeout(1200)
+        if pg is V1: sync(V1)
+    V2.context.set_offline(False); sync(V2, 2000); sync(V1, 2000); vai(V1, '#/oggi'); vai(V1, '#/fatto?miei=1')
+    bene('due diari creati senza rete: sul primo telefono la pagina dell\'altro è «chiusa con un\'altra parola»', 'Pagina scritta sul primo' in testo(V1) and 'pagina chiusa con un' in testo(V1))
+    V1.click('details.altre summary:has-text("pagina chiusa")'); V1.wait_for_timeout(200)
+    V1.fill('details.altre #f-parola', 'mare di san gregorio'); V1.click('details.altre form[data-form=mio-apri] [type=submit]'); V1.wait_for_timeout(2500)
+    bene('…scritta la stessa parola, si vedono tutte e due', 'Pagina scritta sul primo' in testo(V1) and 'Pagina scritta sul secondo' in testo(V1))
+
+    errori = ea + em + er + ep + ev1 + ev2
     bene('nessun errore nelle pagine', not errori)
     b.close()
 print(len(ok), 'prove superate')

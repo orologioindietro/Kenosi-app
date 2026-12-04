@@ -102,6 +102,9 @@ with sync_playwright() as p:
     A.fill('#f-parola', 'cancella'); A.click('#azzera-vai'); A.wait_for_timeout(500)
     A.fill('#fin-campo', '9999'); A.click('.finestra .fin-bottoni button:has-text("Continua")'); A.wait_for_timeout(2500)
     bene('PIN sbagliato: il servizio ha ancora i dati', sql('SELECT COUNT(*) n FROM record')[0]['n'] >= 2 and stato()['pronto'])
+    # (Michele ha l'orologio avanti di 10 minuti: conta l'ora del servizio, si svuoterà lo stesso)
+    bene('Michele ha l\'ora del servizio dell\'ultimo collegamento', bool(M.evaluate("conn().oraServizio")))
+    M.evaluate("async () => { const c = conn(); c.ultimaSync = new Date(Date.now() + 600000).toISOString(); c.collegatoIl = c.ultimaSync; await setKV('sync', c); }")
     # PIN giusto: si cancella
     A.click('#azzera-vai'); A.wait_for_timeout(500)
     A.fill('#fin-campo', '1234'); A.click('.finestra .fin-bottoni button:has-text("Continua")')
@@ -112,8 +115,9 @@ with sync_playwright() as p:
     bene('Rita vede «Tutti i dati sono stati cancellati»', 'Tutti i dati sono stati cancellati' in A.inner_text('main'))
     A.screenshot(path=SCHERMATE + 'azzera_fatto_rita_390.png')
 
-    # --- il telefono di Michele: al prossimo giro il servizio dice «codice non valido» e si svuota da solo
-    M.evaluate("sincronizza()")
+    # --- il telefono di Michele: al prossimo giro il servizio dice «codice non valido» e si svuota da solo,
+    # anche se il suo orologio va avanti di 10 minuti (conta l'ora del servizio)
+    M.evaluate("conn() && sincronizza()")
     M.wait_for_selector('button.persona', timeout=20000); M.wait_for_timeout(800)
     bene('telefono di Michele vuoto', M.evaluate("!S.kv.sync && S.voci.length === 0 && S.messaggi.length === 0"))
     bene('Michele vede «Un collega ha cancellato tutti i dati»', 'Un collega ha cancellato tutti i dati' in M.inner_text('main'))
@@ -125,8 +129,9 @@ with sync_playwright() as p:
     r = A.evaluate("([u, c]) => collegaDispositivo(u, c, true, c)", [SRV, NUOVO])
     A.evaluate("sincronizza()"); A.wait_for_timeout(1200)
     bene('si riparte con un codice nuovo', stato()['pronto'] and A.evaluate("!!S.kv.sync && S.voci.length === 0"))
-    A.evaluate("async () => { azzeratoControllato = 0; await controllaAzzerato(); }"); A.wait_for_timeout(1000)
-    bene('il telefono ricollegato dopo la cancellazione non si svuota di nuovo', A.evaluate("!!S.kv.sync"))
+    # anche con l'orologio del telefono indietro di un'ora: conta l'ora del servizio dell'ultimo collegamento
+    A.evaluate("async () => { const c = conn(); c.ultimaSync = new Date(Date.now() - 3600000).toISOString(); c.collegatoIl = c.ultimaSync; await setKV('sync', c); azzeratoControllato = 0; await controllaAzzerato(); }"); A.wait_for_timeout(1000)
+    bene('il telefono ricollegato dopo la cancellazione non si svuota di nuovo (anche con l\'orologio indietro)', A.evaluate("!!S.kv.sync && S.kv.sync.oraServizio > " + json.dumps(s['azzerato'])))
 
     # --- 320 × 568: la pagina si legge e il pulsante non esce dallo schermo
     P, ep = telefono(b, 'P', 320, 568)

@@ -83,4 +83,25 @@ await push({ k: 'chat', r: 'msgqua004' });
 assert.equal(mostrate.length, 1);
 assert.equal(mostrate[0].tag, 'kenosis-msg-msgqua004');
 ok++; console.log('ok un messaggio successivo ha il suo avviso');
+
+// Le scelte del telefono (Impostazioni → Notifiche) valgono anche qui: un campanello della chat
+// trova anche una cosa segnata, ma se «Cose segnate» è spenta non la mostra.
+const fatto = (id, nome) => ({ s: 'eventi', o: { id, tipo: 'fatto', chi: 'Rita', nome, data: '2026-12-03', creato: new Date().toISOString() } });
+record.push({ id: 'evtcin005', ver: 5, dati: await cifra(fatto('evtcin005', 'Pulizie della cucina'), 'evtcin005') });
+record.push({ id: 'msgcin005', ver: 6, dati: await cifra(msg('msgcin005', 'Quinto messaggio', 0), 'msgcin005') });
+dati.kv.set('sync', { id: 'sync', v: { url: 'https://servizio.prova', ultimo: 0, novita: false } });
+mostrate.length = 0;
+await push({ k: 'chat', r: 'msgcin005' });
+assert.deepEqual(mostrate.map(m => m.titolo), ['💬 Rita, a tutti'], 'con «Cose segnate» spenta, solo il messaggio: ' + JSON.stringify(mostrate));
+ok++; console.log('ok «Cose segnate» spenta: il campanello della chat non mostra le cose fatte');
+
+// e al contrario: messaggi spenti, cose segnate accese
+record.push({ id: 'msgsei006', ver: 7, dati: await cifra(msg('msgsei006', 'Sesto messaggio', 0), 'msgsei006') });
+record.push({ id: 'evtsei006', ver: 8, dati: await cifra(fatto('evtsei006', 'Spesa fatta'), 'evtsei006') });
+dati.kv.set('sync', { id: 'sync', v: { url: 'https://servizio.prova', ultimo: 0, novita: true, avvisiChat: false } });
+mostrate.length = 0;
+await push({ k: 'novita' });
+assert.equal(mostrate.length, 1, JSON.stringify(mostrate));
+assert.ok(mostrate[0].titolo.startsWith('✅ ') && !mostrate.some(m => m.titolo.startsWith('💬')), 'con i messaggi spenti, niente 💬: ' + JSON.stringify(mostrate));
+ok++; console.log('ok messaggi spenti: niente avvisi della chat');
 console.log(ok + ' prove superate');

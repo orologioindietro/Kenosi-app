@@ -289,6 +289,12 @@ async function novitaDalServizio(db, rif, tipo) {
     x.chi = autore;
     fatti.push(x);
   }
+  // Le scelte di questo telefono (Impostazioni → Notifiche): il servizio manda il campanello solo per i tipi
+  // accesi, ma un campanello della chat trova anche le cose segnate e la posta: qui si mostrano solo quelle volute.
+  const vuoleChat = sync.avvisiChat !== false, vuoleFatti = !!sync.novita, vuolePosta = sync.avvisiPosta !== false;
+  if (!vuoleChat) chat.length = 0;
+  if (!vuoleFatti) fatti.length = 0;
+  if (!vuolePosta) posta.length = 0;
   let fatto = false;
   if (chat.length) {
     // Un avviso per ogni messaggio, ognuno con la sua etichetta: prima avevano tutti la stessa

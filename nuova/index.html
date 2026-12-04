@@ -288,7 +288,7 @@ body.drag::after{content:"Lascia qui il file";position:fixed;inset:12px;border:3
 .btn-ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .btn-danger-pieno{background:var(--rust);border-color:var(--rust);color:#fff}
 /* finestre di domanda (al posto di OK/Annulla del browser) */
-.velo{position:fixed;inset:0;background:rgba(43,27,11,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+.velo{position:fixed;inset:0;background:rgba(43,27,11,.45);z-index:45;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 @media (min-width:700px){.velo{align-items:center}}
 .finestra{background:var(--card);border-radius:22px;width:100%;max-width:480px;max-height:calc(100vh - 24px);overflow:auto;padding:22px 18px 16px;box-shadow:0 18px 48px rgba(43,27,11,.3)}
 .finestra h2{margin:0 0 8px;font-size:22px;line-height:1.25}
@@ -390,7 +390,11 @@ details.aiuto{margin-top:16px;text-align:center}
 details.aiuto summary{font-size:15px;color:var(--ink2);min-height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .box.conto{display:flex;align-items:center;gap:12px}
 .pad-x{padding:0 16px}
-.chat{display:flex;flex-direction:column;gap:4px;padding:0 16px calc(170px + env(safe-area-inset-bottom))}
+/* sotto l'ultimo messaggio: solo lo spazio della riga per scrivere e della barra (misurate davvero), più un respiro.
+   Con «Testo più grande» la pagina è ingrandita 1,14 volte: le misure vanno divise, se no lo spazio cresce */
+.chat{display:flex;flex-direction:column;gap:4px;padding:0 16px calc((var(--barra-tot, 70px) + var(--scrivi-h, 66px) + 14px) / var(--zoom-app, 1))}
+body.in-chat #app{padding-bottom:0}
+body.grande{--zoom-app:1.14}
 .chat .vuoto-lista,.chat .banner{margin:8px 0}
 .chat-giorno{align-self:center;margin:16px 0 8px;font-size:15px;font-weight:600;color:var(--ink2);background:var(--neutro);border-radius:999px;padding:4px 12px}
 .chat-giorno::first-letter{text-transform:uppercase}
@@ -2674,7 +2678,11 @@ function vFormVoce(q) {
   if (libera) h += '<div class="field"><div class="chips"><label><input type="checkbox" name="epag" data-mostra="box-pag box-dom"><span>È un pagamento</span></label></div></div>';
   if (puoPag) h += '<div id="box-pag" class="' + (pag ? '' : 'hidden') + '"><div class="field"><span class="lab">Di che tipo?</span>' + chipsPagamento(pagSel) + '</div>' +
     campo('importo', 'Quanto? (se lo sai)', testo('importo', 'importo', v && v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 450,00"')) + '</div>';
-  h += campoRic(ricSel, ricAltro);
+  // Modifica di una bolletta: come quando la si crea, niente «Si ripete?» (arriva per email). Se però era già
+  // stata messa come fissa (prima della 1.5), «Si ripete?» resta, così si può passare a «Una volta sola».
+  const bol = puoPag && eBolletta(pagSel), bolFissa = bol && v && v.ric;
+  h += '<div id="box-ric" class="' + (bol && !bolFissa ? 'hidden' : '') + '">' + campoRic(ricSel, ricAltro) + '</div>' +
+    (puoPag ? bannerBolletta(bol, bolFissa ? ' <b>Questa era stata messa come fissa:</b> se arriva per email, scegli «Una volta sola».' : '') : '');
   let altre = '';
   if (puoPag) altre += '<div class="field' + (pag ? '' : ' hidden') + '" id="box-dom"><div class="chips"><label><input type="checkbox" name="domiciliato"' + (v && v.domiciliato ? ' checked' : '') + '><span>Si paga da solo (addebito in banca)</span></label></div><span class="hint">Così nessuno lo paga a mano per sbaglio.</span></div>';
   if (!pag) altre += '<div class="field"><label for="f-categoria">Che genere di cosa?</label>' + selezione('categoria', CATEGORIE, cat) + '</div>' +
@@ -4363,6 +4371,8 @@ function chipsPagamento(sel) {
   return '<div class="gruppo-scelte">' + GRUPPI_PAG.map(g => '<div class="gs-tit">' + ic(g.icona, 16) + ' ' + esc(g.nome) + '</div>' +
     chipsRadio('pag', g.tipi.map(t => [t, t === 'Altro' ? 'Altro…' : t]), personale && g.k === 'altro' ? 'Altro' : sel)).join('') + '</div>';
 }
+// Le bollette non sono scadenze fisse: arrivano per email, ognuna con la sua data e il suo importo.
+const bannerBolletta = (vis, extra) => '<div id="box-bolletta" class="banner green' + (vis ? '' : ' hidden') + '" style="margin-top:8px">' + ic('mail', 22) + '<div><b>Una bolletta non ha una data fissa.</b> Ogni bolletta che arriva per email diventa da sola una scadenza, con la sua data e il suo importo; se una non arriva quando dovrebbe, te lo dico io. Qui scrivi solo questa, se ce l\'hai in mano.' + (extra || '') + '</div></div>';
 function vAvvisoPagamento(q) {
   const sv = servizioDiTipo('pagamenti');
   const g = gruppoDi(q.get('g'));
@@ -4376,7 +4386,7 @@ function vAvvisoPagamento(q) {
     '<div id="box-altro-pag" class="' + (sel === 'Altro' ? '' : 'hidden') + '"><input type="text" name="altro" maxlength="60" placeholder="es. Condominio" aria-label="Di cosa è il pagamento"></div><p class="err" id="err-pag"></p></div>' +
     campo('chi_emette', 'Da chi arriva? (facoltativo)', testo('chi_emette', 'emittente', sel === 'Lavanderia' ? (servizioDiTipo('lavanderia') || {}).fornitore || '' : '', 'maxlength="60" placeholder="es. Enel, Generali, Studio Bianchi"')) +
     '<div id="box-ric" class="' + (eBolletta(sel) ? 'hidden' : '') + '">' + campoRic('', null) + '</div>' +
-    '<div id="box-bolletta" class="banner green' + (eBolletta(sel) ? '' : ' hidden') + '" style="margin-top:8px">' + ic('mail', 22) + '<div><b>Una bolletta non ha una data fissa.</b> Ogni bolletta che arriva per email diventa da sola una scadenza, con la sua data e il suo importo; se una non arriva quando dovrebbe, te lo dico io. Qui scrivi solo questa, se ce l\'hai in mano.</div></div>' +
+    bannerBolletta(eBolletta(sel)) +
     altreOpzioni('<div class="field"><label for="f-ospite">Riguarda un ospite?</label><select name="ospite" id="f-ospite">' + opzioniOspiti(q.get('ospite') || '') + '</select></div>' +
       '<div class="field"><div class="chips"><label><input type="checkbox" name="domiciliato"><span>Si paga da solo (addebito in banca)</span></label></div></div>' +
       '<div class="field"><span class="lab">Chi lo paga?</span>' + chipsRadio('responsabile', RESPONSABILI, 'Entrambi') + '</div>' + campoAvviso(3), 'Altre opzioni: addebito, chi lo paga, avviso') +
@@ -5118,16 +5128,23 @@ moduli.nota = async form => {
 // della comunità quando vanno al servizio. Senza la parola nessuno le apre: né i colleghi, né chi
 // gestisce l'app, né il servizio. Sul telefono resta la chiave (non estraibile), mai la parola.
 // Stanno nella raccolta «comuni» che c'è già: nessun cambio alla struttura del database.
-const MIO = { chi: null, dec: new Map(), giro: null };
+// Una persona può avere più parole (scelta di nuovo dopo averla dimenticata, o su due telefoni senza rete):
+// nessuna pagina viene mai cancellata per questo; si scrive con la più recente tra quelle aperte qui,
+// e le pagine chiuse con un'altra parola si riaprono scrivendo quella parola.
+const MIO = { chi: null, firma: '', dec: new Map(), giro: null };
 const paroleMie = () => (S.comuni || []).filter(x => x.tipo === 'parola-personale' && x.chi === utente()).sort((a, b) => (a.creato || '').localeCompare(b.creato || '') || a.id.localeCompare(b.id));
-const parolaMia = () => paroleMie()[0] || null;
 const recMiei = () => (S.comuni || []).filter(x => x.tipo === 'mio' && x.chi === utente());
-function chiaveMia() {
-  const p = parolaMia();
-  if (!p) return null;
-  const k = (S.kv.chiaviMie || {})[utente()];
-  return k && k.id === p.id && k.sale === p.sale && k.k ? k.k : null;
+// le chiavi aperte su questo telefono per chi lo sta usando: { id della parola: { sale, k } }
+function chiaviAperte() {
+  const t = (S.kv.chiaviMie || {})[utente()] || {};
+  return t.k && t.id ? { [t.id]: { sale: t.sale, k: t.k } } : t;   // forma delle prime prove della 1.5
 }
+function chiaveDi(pid) {
+  const p = paroleMie().find(x => x.id === pid), a = chiaviAperte()[pid];
+  return p && a && a.sale === p.sale && a.k ? a.k : null;   // sale diverso: la parola è stata cambiata altrove
+}
+function parolaAttiva() { const l = paroleMie().filter(p => chiaveDi(p.id)); return l.length ? l[l.length - 1] : null; }
+function chiaveMia() { const p = parolaAttiva(); return p ? chiaveDi(p.id) : null; }
 // maiuscole, spazi in più e accenti scritti in modo diverso non contano (sul telefono la prima lettera va da sola maiuscola)
 const normParola = t => String(t || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
 async function chiaveDaParola(parola, sale) {
@@ -5141,7 +5158,7 @@ async function parolaGiusta(p, parola) {
 }
 async function ricordaChiave(p, k) {
   const tutte = Object.assign({}, S.kv.chiaviMie || {});
-  tutte[utente()] = { id: p.id, sale: p.sale, k };
+  tutte[utente()] = Object.assign({}, chiaviAperte(), { [p.id]: { sale: p.sale, k } });
   try { await setKV('chiaviMie', tutte); } catch (e) { S.kv.chiaviMie = tutte; /* resta finché l'app è aperta */ }
 }
 async function dimenticaChiave() {
@@ -5150,7 +5167,11 @@ async function dimenticaChiave() {
   try { await setKV('chiaviMie', tutte); } catch (e) { S.kv.chiaviMie = tutte; }
   MIO.dec.clear();
 }
-function controllaChiMio() { if (MIO.chi !== utente()) { MIO.chi = utente(); MIO.dec.clear(); } }
+// se cambia chi usa il telefono, o quali parole sono aperte qui, quello che era aperto in memoria si rifà
+function controllaChiMio() {
+  const firma = utente() + '|' + paroleMie().map(p => p.id + ':' + p.sale + ':' + (chiaveDi(p.id) ? 1 : 0)).join(',');
+  if (MIO.firma !== firma) { MIO.firma = firma; MIO.chi = utente(); MIO.dec.clear(); }
+}
 // Le cose solo mie, già aperte (in memoria, mai scritte in chiaro sul telefono).
 function miei() {
   controllaChiMio();
@@ -5161,17 +5182,17 @@ function miei() {
   }
   return out;
 }
-const mieiChiusi = () => recMiei().filter(r => { const d = MIO.dec.get(r.id); return d && d.agg === r.agg && !d.o; }).length;
+const mieiChiusi = () => { controllaChiMio(); return recMiei().filter(r => { const d = MIO.dec.get(r.id); return !d || d.agg !== r.agg || !d.o; }).length; };
 // Apre quelle nuove (scritte qui o arrivate dagli altri miei telefoni); se cambia qualcosa, ridisegna.
 async function aggiornaMiei() {
-  const k = chiaveMia();
-  if (!k || MIO.giro) return;
+  if (!chiaveMia() || MIO.giro) return;
   controllaChiMio();
   const da = recMiei().filter(r => { const d = MIO.dec.get(r.id); return !d || d.agg !== r.agg; });
   if (!da.length) return;
   MIO.giro = (async () => {
     for (const r of da) {
-      try { MIO.dec.set(r.id, { agg: r.agg, o: await CIFRA.apriOggetto(k, r.dati, r.id) }); }
+      const k = chiaveDi(r.chiave);
+      try { MIO.dec.set(r.id, { agg: r.agg, o: k ? await CIFRA.apriOggetto(k, r.dati, r.id) : null }); }
       catch (e) { MIO.dec.set(r.id, { agg: r.agg, o: null }); }   // chiusa con un'altra parola
     }
   })();
@@ -5179,7 +5200,7 @@ async function aggiornaMiei() {
   if (!formSporco && /^#\/(oggi|fatto|diario|mio)\b/.test(location.hash || '#/oggi')) render();
 }
 async function salvaMio(o, id) {
-  const k = chiaveMia(), p = parolaMia();
+  const p = parolaAttiva(), k = chiaveMia();
   if (!k || !p) throw new Error('chiuso');
   id = id || uid();
   const vecchio = trova('comuni', id);
@@ -5208,24 +5229,25 @@ const campoParola = (id, etichetta, hint) => campo(id, etichetta, '<input type="
 const vediParola = () => '<div class="field"><div class="chips"><label><input type="checkbox" name="vedi-parola"><span>Mostra quello che scrivo</span></label></div></div>';
 
 function vMiei(q) {
-  const k = chiaveMia(), p = parolaMia();
+  const k = chiaveMia(), ci = paroleMie().length > 0, nuova = q.get('nuova') === '1';
   let h = testata('Diario', { sub: 'Le tue pagine e le tue cose da fare: le vedi solo tu', aggiungi: k ? '#/aggiungi?da=miei' : null }) + '<main class="pad">';
   h += segmMessaggi('diario') + segMiei('miei');
-  if (!p) {
+  if (!ci || (nuova && !k)) {
+    if (nuova) h += banner('amber', 'Le pagine scritte con la parola di prima restano chiuse, non si cancellano: se ti torna in mente, le riapri.', 'warn');
     h += banner('mio', '<b>Qui scrivi cose solo tue.</b> Le leggi solo tu, anche sugli altri telefoni dove entri come ' + esc(utente()) + '. Nessun altro può aprirle: né i colleghi, né chi gestisce l\'app, né il servizio.', 'lock');
     h += '<form data-form="mio-parola" novalidate style="margin-top:16px">' +
       campoParola('parola', 'Scegli una parola segreta', 'Almeno 8 lettere. Meglio una piccola frase che ricordi solo tu, per esempio «il cane di zia Lina». Maiuscole e spazi in più non contano.') +
       campoParola('parola2', 'Riscrivila uguale') + vediParola() + '<div style="height:6px"></div>' +
       banner('amber', '<b>Scrivila su un foglio e tienilo a casa.</b> Se la dimentichi, queste pagine non si possono più aprire: nessuno può recuperarle.', 'warn') +
-      '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('lock', 22) + ' Crea il mio diario</button></div></form>';
+      '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('lock', 22) + (nuova ? ' Scegli questa parola' : ' Crea il mio diario') + '</button></div></form>';
     return h + '</main>' + barra('diario');
   }
   if (!k) {
     h += banner('mio', 'Le tue pagine sono chiuse con la tua parola segreta. Su questo telefono te la chiedo una volta sola.', 'lock');
     h += '<form data-form="mio-apri" novalidate style="margin-top:16px">' + campoParola('parola', 'La tua parola segreta') + vediParola() +
       '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('lock', 22) + ' Apri</button></div></form>' +
-      '<details class="altre" style="margin-top:24px"><summary>Ho dimenticato la parola</summary><div class="altre-in"><p class="hint" style="margin-top:0">Senza la parola le tue pagine non si aprono, da nessun telefono. Puoi solo ricominciare da capo: le pagine chiuse si cancellano e scegli una parola nuova.</p>' +
-      '<button class="btn btn-sm btn-danger" type="button" data-action="mio-ricomincia">Ricomincia da capo</button></div></details>';
+      '<details class="altre" style="margin-top:24px"><summary>Ho dimenticato la parola</summary><div class="altre-in"><p class="hint" style="margin-top:0">Senza la parola le pagine scritte finora non si aprono, da nessun telefono: nessuno può recuperarla. Puoi scegliere una parola nuova per le prossime pagine; quelle di prima restano chiuse (non si cancellano) e, se ti torna in mente la parola, le riapri.</p>' +
+      '<a class="btn btn-sm" href="#/fatto?miei=1&amp;nuova=1">Scegli una parola nuova</a></div></details>';
     return h + '</main>' + barra('diario');
   }
   const tutte = miei();
@@ -5248,7 +5270,9 @@ function vMiei(q) {
   h += '<p class="empty hidden" id="nessun-risultato">Nessuna pagina trovata.</p>';
   h += '<a class="btn btn-sm" style="margin-top:10px" href="#/mio?genere=diario">' + ic('plus', 20) + ' Una pagina del diario</a>';
   const chiuse = mieiChiusi();
-  if (chiuse) h += '<p class="hint" style="margin-top:14px">' + plur(chiuse, 'pagina è chiusa', 'pagine sono chiuse') + ' con una parola di prima e non si apre.</p>';
+  if (chiuse) h += '<details class="altre" style="margin-top:16px"><summary>' + plur(chiuse, 'pagina chiusa', 'pagine chiuse') + ' con un\'altra parola</summary><div class="altre-in">' +
+    '<p class="hint" style="margin-top:0">Sono state scritte con un\'altra parola: quella di prima, o la stessa scelta su un altro tuo telefono senza rete. Scrivila qui e si riaprono.</p>' +
+    '<form data-form="mio-apri" novalidate>' + campoParola('parola', 'L\'altra parola') + '<div class="actions"><button class="btn btn-sm" type="submit">Apri</button></div></form></div></details>';
   h += '<div class="group" style="margin-top:28px">' +
     '<button class="gi" type="button" data-action="mio-chiudi">' + ic('lock', 22) + '<span class="row-main"><span class="row-title">Chiudi a chiave su questo telefono</span><span class="row-meta">La prossima volta ti chiedo la parola</span></span></button>' +
     '<a class="gi" href="#/mio-parola">' + ic('edit', 22) + '<span class="row-main"><span class="row-title">Cambia la parola segreta</span></span>' + ic('chev', 20) + '</a></div>';
@@ -5296,7 +5320,8 @@ function controllaParolaNuova(fd) {
 moduli['mio-parola'] = async form => {
   const parola = controllaParolaNuova(new FormData(form));
   if (!parola) return;
-  if (parolaMia()) { render(); return; }   // creata nel frattempo da un altro tuo telefono
+  const nuova = new URLSearchParams((location.hash.split('?')[1]) || '').get('nuova') === '1';
+  if (paroleMie().length && !nuova) { render(); return; }   // creata nel frattempo da un altro tuo telefono
   avvisa('Preparo il tuo diario…');
   const id = uid(), sale = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16)));
   const k = await chiaveDaParola(parola, sale);
@@ -5304,23 +5329,25 @@ moduli['mio-parola'] = async form => {
   await salva('comuni', p);
   await ricordaChiave(p, k);
   formSporco = false;
-  avvisa('Il tuo diario è pronto');
-  render();
+  avvisa(nuova ? 'Parola nuova pronta' : 'Il tuo diario è pronto');
+  if (nuova) vai('#/fatto?miei=1', true); else render();
 };
+// Si prova la parola con tutte le parole di questa persona non ancora aperte qui: si aprono tutte quelle giuste.
 moduli['mio-apri'] = async form => {
-  const p = parolaMia();
-  if (!p) { render(); return; }
+  const da = paroleMie().filter(p => !chiaveDi(p.id));
+  if (!da.length) { render(); return; }
   avvisa('Apro…');
-  const k = await parolaGiusta(p, new FormData(form).get('parola'));
-  if (!k) { errore('err-parola', 'Non è la parola giusta. Maiuscole e spazi non contano.'); return; }
-  await ricordaChiave(p, k);
+  const parola = new FormData(form).get('parola');
+  let aperte = 0;
+  for (const p of da) { const k = await parolaGiusta(p, parola); if (k) { await ricordaChiave(p, k); aperte++; } }
+  if (!aperte) { errore('err-parola', 'Non è la parola giusta. Maiuscole e spazi non contano.'); return; }
   formSporco = false;
   await aggiornaMiei();
   avvisa('Aperto');
   render();
 };
 moduli['mio-cambia'] = async form => {
-  const fd = new FormData(form), p = parolaMia();
+  const fd = new FormData(form), p = parolaAttiva();
   if (!p) return;
   avvisa('Controllo…');
   const vecchia = await parolaGiusta(p, fd.get('vecchia'));
@@ -5331,10 +5358,15 @@ moduli['mio-cambia'] = async form => {
   const sale = CIFRA.hex(crypto.getRandomValues(new Uint8Array(16)));
   const k = await chiaveDaParola(parola, sale);
   // prima tutte le pagine, poi la parola: se qualcosa si interrompe, la parola vecchia apre ancora quelle non rifatte
+  // tutte le pagine che questo telefono sa aprire (anche con altre parole aperte qui) passano alla parola nuova
   const aperte = [];
-  for (const r of recMiei()) { try { aperte.push([r, await CIFRA.apriOggetto(vecchia, r.dati, r.id)]); } catch (e) { /* già chiusa con un'altra parola */ } }
+  for (const r of recMiei()) {
+    const kr = r.chiave === p.id ? vecchia : chiaveDi(r.chiave);
+    if (!kr) continue;
+    try { aperte.push([r, await CIFRA.apriOggetto(kr, r.dati, r.id)]); } catch (e) { /* chiusa con un'altra parola */ }
+  }
   const nuova = Object.assign({}, p, { sale, verifica: await CIFRA.oggetto(k, { ok: 'kenosis-solo-mio' }, p.id), cambiata: adesso() });
-  for (const [r, o] of aperte) await salva('comuni', Object.assign({}, r, { dati: await CIFRA.oggetto(k, o, r.id) }));
+  for (const [r, o] of aperte) await salva('comuni', Object.assign({}, r, { chiave: p.id, dati: await CIFRA.oggetto(k, o, r.id) }));
   await salva('comuni', nuova);
   await ricordaChiave(nuova, k);
   MIO.dec.clear();
@@ -5370,17 +5402,6 @@ azioni['mio-elimina'] = async el => {
   await eliminaConAnnulla([['comuni', r]], 'Eliminata', () => indietro());
 };
 azioni['mio-chiudi'] = async () => { await dimenticaChiave(); avvisa('Chiuso: qui ti chiederò la parola'); render(); };
-azioni['mio-ricomincia'] = async () => {
-  const n = recMiei().length;
-  if (!(await conferma('Ricominciare da capo?', (n ? 'Si cancellano ' + plur(n, 'pagina chiusa', 'pagine chiuse') + ' con la parola dimenticata, su tutti i tuoi telefoni. ' : '') + 'Poi scegli una parola nuova.', 'Sì, ricomincia', { pericolo: true }))) return;
-  if (!(await verificaPersona('Per ricominciare il tuo diario personale.'))) return;
-  for (const r of recMiei()) await togli('comuni', r.id);
-  for (const p of paroleMie()) await togli('comuni', p.id);
-  await dimenticaChiave();
-  dopoModifica();
-  avvisa('Fatto: scegli una parola nuova');
-  render();
-};
 
 /* ======================================================== Archivio */
 
@@ -6209,6 +6230,13 @@ function dopoChat(apertura) {
     const b = document.getElementById('chat-nuovi');
     if (b) b.classList.remove('hidden');
   }
+  // la pagina è stata ridisegnata (è arrivato un messaggio) mentre leggevi più su: la barra con le chat resta
+  barraChat();
+}
+// l'altezza vera della riga per scrivere (cresce mentre scrivi): sotto l'ultimo messaggio resta solo quello spazio
+function misuraScrivi() {
+  const sc = document.querySelector('.scrivi');
+  if (sc) document.documentElement.style.setProperty('--scrivi-h', sc.offsetHeight + 'px');
 }
 function barraChat() {
   const su = document.getElementById('chat-su'), g = document.getElementById('conv-grande');
@@ -6673,7 +6701,8 @@ moduli.azzera = async form => {
   if (vuoleCopia && !AZZ.copia) {
     if (!S.kv.syncCodice) { avvisa('Il codice non è salvato su questo telefono: scegli «Nessuna copia» o cancella da un altro telefono'); return; }
     const fatta = await esportaCopia({ codice: S.kv.syncCodice });
-    if (fatta) { AZZ.copia = true; formSporco = false; render(); }
+    // il riquadro verde «Ultima copia salvata» dice già tutto: il messaggio in basso coprirebbe il pulsante per cancellare
+    if (fatta) { AZZ.copia = true; formSporco = false; render(); document.getElementById('toast').classList.remove('show'); }
     return;
   }
   if (String(fd.get('parola') || '').trim().toUpperCase() !== 'CANCELLA') { errore('err-parola', 'Scrivi CANCELLA, tutto attaccato.'); return; }
@@ -6688,7 +6717,7 @@ moduli.azzera = async form => {
 // Cancella tutto da questo telefono (anche l'accesso e il collegamento) e riparte dalla prima schermata.
 async function svuotaQuestoTelefono(perche, quando) {
   for (const st of STORES) { try { await DB.clear(st); } catch (e) { /* avanti */ } }
-  try { sessionStorage.setItem('kenosis-azzerato', JSON.stringify({ perche, quando: quando || adesso() })); } catch (e) { /* niente */ }
+  try { localStorage.setItem('kenosis-azzerato', JSON.stringify({ perche, quando: quando || adesso() })); } catch (e) { /* niente */ }
   location.replace(location.pathname);
 }
 // Sugli altri telefoni il servizio risponde «codice non valido». Se è perché qualcuno ha cancellato tutto
@@ -6700,13 +6729,17 @@ async function controllaAzzerato() {
   azzeratoControllato = Date.now();
   try {
     const r = await fetch(c.url.replace(/\/+$/, '') + '/api/stato', { signal: AbortSignal.timeout(10000) }).then(x => x.json());
-    if (r && r.azzerato && (!c.collegatoIl || c.collegatoIl < r.azzerato)) await svuotaQuestoTelefono('altri', r.azzerato);
+    // Si confronta con l'ultima volta che questo telefono ha parlato con il servizio, in ora del servizio:
+    // l'orologio del telefono può essere avanti o indietro. Solo i telefoni di prima della 1.5 non ce l'hanno.
+    const rif = c.oraServizio || [c.collegatoIl, c.ultimaSync].filter(Boolean).sort().pop() || '';
+    if (r && r.azzerato && rif < r.azzerato) await svuotaQuestoTelefono('altri', r.azzerato);
   } catch (e) { /* si riprova al prossimo giro */ }
 }
 // Dopo la cancellazione, sulla prima schermata: cosa è successo e cosa fare.
 function avvisoAzzerato() {
   let a = null;
-  try { a = JSON.parse(sessionStorage.getItem('kenosis-azzerato') || 'null'); } catch (e) { a = null; }
+  try { a = JSON.parse(localStorage.getItem('kenosis-azzerato') || 'null'); } catch (e) { a = null; }
+  if (a && collegato()) a = null;
   if (!a) return '';
   return banner('green', a.perche === 'io' ? '<b>Tutti i dati sono stati cancellati</b>, anche dal servizio. Per ripartire: scegli il tuo nome e crea un codice nuovo, poi dallo ai colleghi.'
     : '<b>Un collega ha cancellato tutti i dati il ' + esc(fmtLungo(giornoDi(a.quando))) + '</b>, anche da questo telefono. Per ripartire serve il codice nuovo della comunità.', 'check');
@@ -6978,14 +7011,17 @@ async function sincronizzaOra() {
     // Sullo stesso telefono anche l'app di sempre fa avanzare il segno di lettura, ma salta messaggi e
     // persone (non li conosce): si riparte da dove questa versione si era fermata l'ultima volta.
     let da = Math.min(c.ultimo || 0, S.kv.cursore11 == null ? 0 : S.kv.cursore11);
+    let oraServizio = '';
     for (let giro = 0; giro < 100; giro++) {
       const r = await api('GET', '/api/cambi?da=' + da);
       for (const rec of r.record) if (await applicaRemoto(rec)) cambiato = true;
       da = r.ultimo;
+      if (typeof r.ora === 'string') oraServizio = r.ora;
       if (!r.altri) break;
     }
     c.ultimo = Math.max(da, c.ultimo || 0);
     c.ultimaSync = adesso();
+    if (oraServizio) c.oraServizio = oraServizio;   // l'ora del servizio, non quella del telefono (vedi controllaAzzerato)
     await setKV('sync', c);
     await setKV('cursore11', c.ultimo);
     SY.stato = 'ok';
@@ -6995,6 +7031,8 @@ async function sincronizzaOra() {
     // gli orari dei promemoria si ricalcolano quando arriva qualcosa (dopoModifica) o ogni 10 minuti:
     // con un controllo ogni 5 secondi, farlo ogni volta sarebbe lavoro inutile per il telefono
     if (Date.now() - (SY.dispQuando || 0) > 10 * 60 * 1000) { SY.dispQuando = Date.now(); aggiornaDispositivo().catch(() => {}); }
+    // «Chi riceve gli avvisi»: se è cambiato il nome di chi usa il telefono, si aggiorna subito (scrive solo se cambia)
+    else if (typeof SY.push === 'boolean') descriviTelefono(SY.push).catch(() => {});
     await caricaFileMancanti();
     if (SY.fileInAttesa) SY.errore = plur(SY.fileInAttesa, 'file non ancora inviato', 'file non ancora inviati') + ': riprovo più tardi';
   } catch (e) {
@@ -7127,7 +7165,7 @@ async function aggiornaDispositivo(forza) {
 // così in «Collegamenti» tutti vedono «Rita · iPhone · avvisi sì» (il servizio vede solo codici).
 async function descriviTelefono(avvisi) {
   const c = conn();
-  if (!c || !c.dispositivo) return;
+  if (!c || !c.dispositivo || !utente()) return;   // senza il nome sarebbe «· iPhone»: si descrive quando c'è
   const id = ('tel' + c.dispositivo).replace(/[^a-z0-9]/gi, '').slice(0, 40);
   const ua = navigator.userAgent;
   const d = { id, tipo: 'telefono', dispositivo: c.dispositivo, chi: utente(), modello: /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'Computer',
@@ -7372,7 +7410,9 @@ async function collegaDispositivo(url, codice, crea, grezzo) {
   await setKV('syncChiave', chiave);
   await setKV('syncToken', token);
   await setKV('syncCodice', codice);
-  await setKV('sync', { url, ultimo: 0, dispositivo: uid(), ora: '08:30', novita: true, ultimaSync: null, collegatoIl: adesso() });
+  // oraServizio: l'ora del servizio al collegamento (dalla risposta di /api/stato), per riconoscere una cancellazione di tutti i dati
+  await setKV('sync', { url, ultimo: 0, dispositivo: uid(), ora: '08:30', novita: true, ultimaSync: null, collegatoIl: adesso(), oraServizio: typeof st.ora === 'string' ? st.ora : undefined });
+  try { localStorage.removeItem('kenosis-azzerato'); } catch (e) { /* niente */ }
   await DB.clear('coda');
   if (ciSonoDati && !invia) {
     for (const s of STORES_CONDIVISI) await DB.clear(s);
@@ -7828,14 +7868,21 @@ function vArrivoPec(v) {
 /* ---------------------------------------------------------- un arrivo da controllare */
 // Una bolletta arrivata per email, quando c'è ancora la stessa bolletta messa a mano come scadenza fissa
 // (es. «Luce, ogni 2 mesi»): si propone di chiudere quella, così non si paga due volte e non restano date finte.
-function bollettaFissaDi(v, pag) {
-  if (!eBolletta(pag)) return null;
-  return S.voci.find(x => x !== v && !eAuto(x) && x.pag === pag && x.ric && x.attiva !== false && !x.proposta && !x.scartata) || null;
+// Le scadenze fisse messe a mano per lo stesso tipo di bolletta (es. «Luce» ogni 2 mesi).
+function bolletteFisseDi(v, pag) {
+  if (!eBolletta(pag)) return [];
+  return S.voci.filter(x => x !== v && !eAuto(x) && x.pag === pag && x.ric && x.attiva !== false && !x.proposta && !x.scartata);
 }
 function sostituisciFissa(v, pag) {
-  const f = bollettaFissaDi(v, pag);
-  if (!f) return '';
-  return '<div class="field"><div class="chips"><label><input type="checkbox" name="sostituisci" value="' + esc(f.id) + '" checked><span>Chiudi la scadenza fissa «' + esc(f.nome) + '» (' + esc(descRic(f.ric)) + '): da ora questa bolletta arriva per email</span></label></div></div>';
+  const l = bolletteFisseDi(v, pag);
+  if (!l.length) return '';
+  const desc = f => '«' + esc(f.nome) + '» (' + esc(descRic(f.ric)) + ')';
+  if (l.length === 1) return '<div class="field"><div class="chips"><label><input type="checkbox" name="sostituisci" value="' + esc(l[0].id) + '" checked><span>Chiudi la scadenza fissa ' + desc(l[0]) + ': da ora questa bolletta arriva per email</span></label></div></div>';
+  // più contratti dello stesso tipo (es. due telefoni): non si sceglie a caso, lo dice chi guarda
+  return '<div class="field"><span class="lab">Questa bolletta sostituisce una scadenza fissa?</span><div class="chips">' +
+    l.map(f => '<label><input type="radio" name="sostituisci" value="' + esc(f.id) + '"><span>Sì, ' + desc(f) + '</span></label>').join('') +
+    '<label><input type="radio" name="sostituisci" value="" checked><span>No, nessuna</span></label></div>' +
+    '<span class="hint">Ci sono ' + l.length + ' scadenze fisse di questo tipo: scegli quella giusta, o lascia «No».</span></div>';
 }
 function vArrivo(id) {
   const v = voce(id);
@@ -8147,6 +8194,7 @@ function render() {
   // l'altezza vera della barra in basso (zona sicura compresa): la riga per scrivere della chat ci sta attaccata
   const nb = app.querySelector('nav.bottom');
   if (nb) document.documentElement.style.setProperty('--barra-tot', nb.offsetHeight + 'px');
+  misuraScrivi();
   if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat(nuovaPagina);
   if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Impostazioni' }[parti[0] || 'oggi'] || titoloPagina;
   if (fileInSospeso) {
@@ -8292,7 +8340,7 @@ document.addEventListener('submit', async e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.closest('form[data-form]') && t.id !== 'cerca') formSporco = true;
-  if (t.name === 'testo' && t.closest('.scrivi')) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+  if (t.name === 'testo' && t.closest('.scrivi')) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; misuraScrivi(); }
   if (t.id === 'cerca') { SY_CERCA[location.hash.split('?')[0]] = t.value; filtraRicerca(t.value); return; }
   const err = t.closest('.field') && t.closest('.field').querySelector('.err');
   if (err) err.textContent = '';

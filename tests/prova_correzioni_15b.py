@@ -111,6 +111,13 @@ with sync_playwright() as p:
               return { buco: Math.round(n.top - s.bottom), su: su.classList.contains('vis') && su.getBoundingClientRect().top >= -1, conv: su.querySelectorAll('.conv a').length,
                        tagliate: [...document.querySelectorAll('nav.bottom .tab-t')].filter(t => t.scrollWidth > t.clientWidth + .5).length }; }""")
             assert abs(m['buco']) <= 1 and m['su'] and m['conv'] >= 2 and m['tagliate'] == 0, (w, grande, m)
+            # in fondo: tra l'ultimo messaggio e la riga per scrivere solo un piccolo respiro (prima restavano ~155 px vuoti)
+            spazio = q.evaluate("() => Math.round(document.querySelector('.scrivi').getBoundingClientRect().top - [...document.querySelectorAll('#chat .bolla, #chat .msg, #chat > *')].filter(e => e.offsetHeight).pop().getBoundingClientRect().bottom)")
+            assert 0 <= spazio <= 40, ('spazio sotto l\'ultimo messaggio', w, grande, spazio)
+            # arriva un messaggio mentre leggi più su: la pagina si ridisegna, la barra con le chat deve restare
+            q.evaluate("window.scrollTo(0, document.documentElement.scrollHeight / 2)"); q.wait_for_timeout(300)
+            q.evaluate("async () => { await salva('messaggi', { id: uid(), tipo: 'msg', da: 'Rita', testo: 'Arrivato adesso', quando: new Date().toISOString(), creato: adesso() }); render(); }"); q.wait_for_timeout(500)
+            assert q.evaluate("document.getElementById('chat-su').classList.contains('vis') && !document.getElementById('chat-su').hasAttribute('inert')"), ('barra sparita dopo un messaggio', w, grande)
             q.evaluate("window.scrollTo(0, 0)"); q.wait_for_timeout(300)
             assert not q.evaluate("document.getElementById('chat-su').classList.contains('vis')"), 'in cima la barra fissa non serve'
             q.context.close()
@@ -138,6 +145,28 @@ with sync_playwright() as p:
     assert q.evaluate("id => voce(id).attiva !== false", ids[1]), '«Annulla» rimette la scadenza fissa'
     q.context.close()
     bene('bollette: niente data fissa, quella messa a mano si chiude quando arriva per email')
+
+    # 11) bollette, due casi in più: (a) con due contratti dello stesso tipo non se ne chiude uno a caso;
+    #     (b) anche in «Modifica» una bolletta non ha «Si ripete?» (una vecchia bolletta fissa sì, per poterla togliere)
+    q = pagina(390, 844)
+    ids = q.evaluate("""async () => {
+      const p = S.voci.find(v => v.proposta && !v.scartata && v.auto && v.auto.tipo !== 'pec' && v.auto.tipo !== 'nota');
+      p.pag = 'Telefono e internet'; if (p.importo == null) p.importo = 30; if (!p.prossima) p.prossima = piuGiorni(oggi(), 20); await salva('voci', p);
+      const f = n => ({ id: uid(), nome: n, pag: 'Telefono e internet', categoria: 'Pagamenti', chiusura: 'pagato', ric: { ogni: 1, unita: 'mesi' }, prossima: piuGiorni(oggi(), 10), importo: 30, attiva: true, creato: adesso() });
+      const a = f('Telefono ufficio'), b = f('Internet casa'); await salva('voci', a); await salva('voci', b);
+      const sola = { id: uid(), nome: 'Bolletta gas di dicembre', pag: 'Gas', categoria: 'Pagamenti', chiusura: 'pagato', prossima: piuGiorni(oggi(), 5), importo: 90, attiva: true, creato: adesso() };
+      await salva('voci', sola); dopoModifica(); return [p.id, a.id, b.id, sola.id]; }""")
+    vai(q, '#/arrivo/' + ids[0])
+    scelta = q.evaluate("[...document.querySelectorAll('input[name=sostituisci]')].map(i => [i.type, i.value, i.checked])")
+    assert len(scelta) >= 3 and all(t == 'radio' for t, _, _ in scelta) and scelta[-1] == ['radio', '', True], scelta
+    q.click('form[data-form=arrivo] button[type=submit]'); q.wait_for_timeout(500)
+    assert q.evaluate("ids => voce(ids[1]).attiva !== false && voce(ids[2]).attiva !== false", ids), 'senza scelta non se ne chiude nessuna'
+    vai(q, '#/nuova-voce?id=' + ids[3])
+    assert not q.is_visible('#box-ric') and q.is_visible('#box-bolletta'), 'in Modifica una bolletta non ha «Si ripete?»'
+    vai(q, '#/nuova-voce?id=' + ids[1])
+    assert q.is_visible('#box-ric') and 'era stata messa come fissa' in q.inner_text('#box-bolletta'), 'una vecchia bolletta fissa: «Si ripete?» resta, con la spiegazione'
+    q.context.close()
+    bene('bollette: con due contratti uguali si sceglie; in Modifica niente «Si ripete?»')
 
     print(ok, 'prove superate', '| errori della pagina:', errori)
     b.close()
