@@ -91,7 +91,7 @@ await prova('tre messaggi di fila: tre avvisi, ognuno col suo messaggio', async 
     assert.equal(aRita.length, 3, 'Rita deve ricevere 3 avvisi, non ' + aRita.length);
     assert.equal(inviati.filter(x => x.url.endsWith('/telmio1')).length, 0, 'chi scrive non riceve il suo avviso');
     const st = await call('GET', '/api/avvisi-stato?id=telrita1', undefined, T2);
-    assert.equal(st.j.versione, 7);
+    assert.equal(st.j.versione, 8);
     assert.ok(Array.isArray(st.j.telefoni) && st.j.telefoni.some(t => t.id === 'telrita1' && t.sub === true), 'lo stato degli avvisi elenca i telefoni con l\'iscrizione');
   } finally { globalThis.fetch = fetchVero; }
 });
@@ -112,6 +112,33 @@ await prova('avvisi per tipo: chi spegne i messaggi non li riceve, i telefoni ve
     const st = await call('GET', '/api/avvisi-stato?id=telzitto1', undefined, T2);
     const z = st.j.telefoni.find(t => t.id === 'telzitto1');
     assert.deepEqual([z.novita, z.chat, z.posta], [true, false, true]);
+  } finally { globalThis.fetch = fetchVero; }
+});
+// 1.6 — il campanello viaggia con il messaggio: una sola chiamata, subito. Prima il telefono suonava
+// dopo aver scaricato le novità, e se l'iPhone si bloccava a metà il campanello partiva ore dopo o mai.
+await prova('1.6: il campanello parte con il messaggio, urgente, solo per i messaggi di quell\'invio', async () => {
+  await Promise.all(fondo); fondo.length = 0;
+  const inviati = [];
+  const fetchVero = globalThis.fetch;
+  globalThis.fetch = async (url, opz) => { if (String(url).startsWith('https://push.prova/')) { inviati.push({ url: String(url), h: (opz && opz.headers) || {} }); return new Response(null, { status: 201 }); } return fetchVero(url, opz); };
+  try {
+    const r = await call('POST', '/api/invia', { dispositivo: 'telmio1', avvisa: false, campanello: ['msgsei0006', 'nonce0000x', 'x'], record: [{ id: 'msgsei0006', agg: '2026-12-04T19:00:00.000Z', dati: 'cifrato' }, { id: 'lettomio01', agg: '2026-12-04T19:00:00.000Z', dati: 'cifrato' }] }, T2);
+    assert.equal(r.s, 200);
+    assert.equal(r.j.campanelli, 1, 'suona solo il messaggio che è davvero in questo invio');
+    await Promise.all(fondo); fondo.length = 0;
+    assert.ok(inviati.some(x => x.url.endsWith('/telrita1')), 'Rita riceve il campanello');
+    assert.ok(!inviati.some(x => x.url.endsWith('/telmio1')), 'chi scrive non riceve il suo avviso');
+    assert.ok(!inviati.some(x => x.url.endsWith('/telzitto1')), 'chi ha spento i messaggi non lo riceve');
+    assert.equal(inviati.filter(x => x.url.endsWith('/telrita1')).length, 1, 'un avviso per messaggio, non per il «letto»');
+    assert.ok(inviati.every(x => x.h.Urgency === 'high'), 'gli avvisi sono urgenti: l\'iPhone non li trattiene');
+    // il messaggio è già sul servizio quando il campanello suona: il telefono di Rita lo trova subito
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM record WHERE id = 'msgsei0006'").get().n, 1);
+    // un invio senza campanello (le app di prima, le cose di servizio) non suona
+    inviati.length = 0;
+    const r2 = await call('POST', '/api/invia', { dispositivo: 'telmio1', avvisa: false, record: [{ id: 'lettomio01', agg: '2026-12-04T19:00:01.000Z', dati: 'cifrato' }] }, T2);
+    assert.equal(r2.j.campanelli, 0);
+    await Promise.all(fondo); fondo.length = 0;
+    assert.equal(inviati.length, 0);
   } finally { globalThis.fetch = fetchVero; }
 });
 // 1.5 — emergenza: «Cancella tutti i dati». Senza la conferma non fa niente; con la conferma svuota tutto,
