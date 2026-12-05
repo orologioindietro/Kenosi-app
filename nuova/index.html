@@ -756,7 +756,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.5 (prova)';
+const VERSIONE = '1.5.1';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
@@ -6201,16 +6201,55 @@ moduli.messaggio = async form => {
   render();
   suonaCampanello(m.id);
 };
-// Il messaggio parte, poi il servizio fa suonare gli altri telefoni. Con il codice del messaggio
-// (non il testo): ogni messaggio ha il suo avviso, anche quando se ne scrivono tanti di fila.
+// 1.6 — Il campanello viaggia con il messaggio. Prima: il telefono inviava, scaricava le novità degli altri
+// e solo dopo chiedeva al servizio di suonare. Se l'iPhone si bloccava in quel momento, il campanello partiva
+// alla riapertura dell'app (anche ore dopo) o mai. Adesso il messaggio parte subito, da solo, con il campanello
+// nella stessa chiamata; se non ce la fa resta «da suonare» (anche dopo un riavvio) e parte al primo invio.
 async function suonaCampanello(rif) {
   if (!collegato()) return;
+  await setKV('campanelli', (S.kv.campanelli || []).filter(x => x !== rif).concat([rif]).slice(-50));
+  inviaMessaggiSubito().catch(() => {});
+}
+// Quali dei messaggi di questo invio devono suonare (e non stanno già suonando da un'altra chiamata).
+function campanelliPer(rids) {
+  const attesi = new Set(S.kv.campanelli || []);
+  const l = rids.filter(id => attesi.has(id) && !SY.suonando.has(id));
+  l.forEach(id => SY.suonando.add(id));
+  return l;
+}
+async function campanelliSuonati(l, risposta) {
+  l.forEach(id => SY.suonando.delete(id));
+  if (!l.length) return;
+  // servizio di prima (versione 7): non conosce il campanello dentro l'invio, si suona a parte come prima
+  if (!risposta || typeof risposta.campanelli !== 'number') {
+    for (const rif of l) { try { await api('POST', '/api/campanello', { dispositivo: conn().dispositivo, rif }, { attesa: 10000, keepalive: true }); } catch (e) { /* il messaggio è arrivato lo stesso */ } }
+  }
+  await setKV('campanelli', (S.kv.campanelli || []).filter(x => !l.includes(x)));
+}
+// I messaggi della chat in coda partono subito, senza aspettare il giro completo (che scarica anche le novità).
+async function inviaMessaggiSubito() {
+  if (!collegato() || !navigator.onLine || !(S.kv.campanelli || []).length) return;
+  const coda = (await DB.all('coda')).filter(q => q.s === 'messaggi' && !q.x && /^[a-z0-9]{6,40}$/i.test(q.rid || ''));
+  const pacchi = [];
+  for (const q of coda.slice(0, 20)) {
+    const o = (S.messaggi || []).find(x => x.id === q.rid);
+    if (o) pacchi.push({ q, r: { id: q.rid, agg: o.agg || adesso(), dati: await CIFRA.oggetto(S.kv.syncChiave, { s: 'messaggi', o: perInvio('messaggi', o) }, q.rid) } });
+  }
+  // campanelli rimasti senza il loro messaggio in coda (già partito senza suonare): suonano a parte
+  const inCoda = new Set(pacchi.map(p => p.q.rid));
+  const orfani = campanelliPer((S.kv.campanelli || []).filter(id => !inCoda.has(id)));
+  if (orfani.length) await campanelliSuonati(orfani, null);
+  if (!pacchi.length) return;
+  const suona = campanelliPer(pacchi.map(p => p.q.rid));
+  if (!suona.length) return;   // stanno già partendo con un'altra chiamata
+  let r = null;
   try {
-    await new Promise(ok => setTimeout(ok, 300));
-    await sincronizza();
-    if (SY.inCoda) await sincronizza();
-    await api('POST', '/api/campanello', { dispositivo: conn().dispositivo, rif }, { attesa: 10000 });
-  } catch (e) { /* servizio non ancora aggiornato: il messaggio arriva lo stesso, senza suono */ }
+    r = await api('POST', '/api/invia', { dispositivo: conn().dispositivo, avvisa: false, campanello: suona, record: pacchi.map(p => p.r) }, { attesa: 15000, keepalive: true });
+  } catch (e) { suona.forEach(id => SY.suonando.delete(id)); return; }   // resta da suonare: riparte con il prossimo invio
+  for (const p of pacchi) { const ancora = await DB.get('coda', p.q.id); if (ancora && ancora.n === p.q.n) await DB.del('coda', p.q.id); }
+  await campanelliSuonati(suona, r);
+  await contaCoda(); aggiornaStatoSync();
+  programmaSync(300);   // poi il giro normale, con calma: scarica le risposte
 }
 // La chat va in fondo solo quando si apre, o quando arriva un messaggio mentre si è già in fondo.
 // Se stai leggendo più su, resta dove sei e compare «Nuovi messaggi ↓».
@@ -6807,7 +6846,7 @@ azioni['prova-servizio'] = async () => {
 // che nasce dalla password e non esce mai. Il servizio online vede solo testo
 // illeggibile, più i giorni in cui mandare il promemoria (senza dire cosa).
 
-const SY = { inCorso: false, stato: '', errore: '', inCoda: 0, push: null, timer: null, ancora: false, scaricando: new Set() };
+const SY = { inCorso: false, stato: '', errore: '', inCoda: 0, push: null, timer: null, ancora: false, scaricando: new Set(), suonando: new Set() };
 const MAX_FILE_SYNC = 1400 * 1024;
 const INDIRIZZO_SERVIZIO = 'https://kenosis-sync.cs-effata.workers.dev';   // già scritto, basta la password
 const conn = () => S.kv.sync || null;
@@ -6865,7 +6904,7 @@ async function api(metodo, percorso, corpo, opz = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), opz.attesa || 30000);
   let r;
-  try { r = await fetch(base + percorso, { method: metodo, headers: h, body, signal: ctrl.signal, cache: 'no-store' }); }
+  try { r = await fetch(base + percorso, { method: metodo, headers: h, body, signal: ctrl.signal, cache: 'no-store', keepalive: !!(opz.keepalive && body && body.length < 60000) }); }
   finally { clearTimeout(t); }
   const dataServ = Date.parse(r.headers.get('Date') || '');
   if (!isNaN(dataServ)) SY.scarto = Date.now() - dataServ;
@@ -7000,7 +7039,12 @@ async function sincronizzaOra() {
       // avvisa: i colleghi ricevono un avviso solo per le cose segnate davvero (non per letture, chat e impostazioni:
       // la chat suona già da sé)
       const avvisa = parte.some(p => !p.q.x && !STORES_NUOVI.includes(p.q.s));
-      await api('POST', '/api/invia', { dispositivo: conn().dispositivo, avvisa, record: parte.map(p => p.r) });
+      // 1.6: i messaggi che devono ancora suonare portano con sé il loro campanello
+      const suona = campanelliPer(parte.filter(p => p.q.s === 'messaggi' && !p.q.x).map(p => p.q.rid));
+      let risposta;
+      try { risposta = await api('POST', '/api/invia', Object.assign({ dispositivo: conn().dispositivo, avvisa, record: parte.map(p => p.r) }, suona.length ? { campanello: suona } : {})); }
+      catch (e) { suona.forEach(id => SY.suonando.delete(id)); throw e; }
+      await campanelliSuonati(suona, risposta);
       for (const p of parte) {
         if (p.q.x && p.q.s === 'documenti') api('DELETE', '/api/file/' + p.q.rid).catch(() => {});
         const ancora = await DB.get('coda', p.q.id);
@@ -8574,7 +8618,7 @@ window.addEventListener('pageshow', () => { if (collegato()) programmaSync(150);
 document.addEventListener('visibilitychange', () => {
   if (!collegato()) return;
   if (!document.hidden) programmaSync(100);
-  else if (SY.inCoda) sincronizza();   // si chiude l'app: prima invia quello che manca
+  else { if ((S.kv.campanelli || []).length) inviaMessaggiSubito().catch(() => {}); if (SY.inCoda) sincronizza(); }   // si chiude l'app: prima invia quello che manca
 });
 </script>
 </body>

@@ -26,7 +26,7 @@ const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
 const NOVITA_OGNI_MS = 60 * 1000;       // le novità dello stesso minuto arrivano in un solo avviso (prima 2 minuti)
-const VERSIONE_SERVIZIO = 7;
+const VERSIONE_SERVIZIO = 8;   // 8: il campanello della chat viaggia con il messaggio (/api/invia)
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -290,7 +290,15 @@ async function gestisci(request, env, ctx) {
       // avvisa: false = solo cose di servizio (letture, impostazioni): non si sveglia nessuno
       if (b.avvisa !== false && ID_OK.test(b.dispositivo || '')) ctx.waitUntil(avvisaNovita(env, b.dispositivo));
     }
-    return json({ ok: true, ricevuti: lista.length });
+    // Il campanello della chat arriva insieme al messaggio: suona appena il messaggio è salvato,
+    // senza aspettare una seconda chiamata che l'iPhone, bloccato subito dopo «Invia», non farebbe più.
+    // Solo per i messaggi di questo stesso invio (codici casuali, già cifrati: qui non si legge niente).
+    const suona = Array.isArray(b.campanello) ? [...new Set(b.campanello)].filter(x => ID_OK.test(x || '') && lista.some(r => r.id === x)).slice(0, 20) : [];
+    if (suona.length) {
+      const da = ID_OK.test(b.dispositivo || '') ? b.dispositivo : null;
+      ctx.waitUntil((async () => { for (const rif of suona) await campanello(env, da, 'chat', rif); })());
+    }
+    return json({ ok: true, ricevuti: lista.length, campanelli: suona.length });
   }
 
   const mf = p.match(/^\/api\/file\/([a-z0-9]{6,40})$/i);
@@ -442,7 +450,8 @@ async function inviaPush(env, sub, v, dati) {
   const corpo = b64urlTesto(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 3600 - 60, sub: env.CONTATTO || 'mailto:cs.effata@gmail.com' }));
   const chiave = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const firma = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chiave, new TextEncoder().encode(header + '.' + corpo)));
-  const h = { TTL: '43200', Urgency: dati && (dati.k === 'chat' || dati.k === 'promemoria') ? 'high' : 'normal', Authorization: 'vapid t=' + header + '.' + corpo + '.' + b64url(firma) + ', k=' + v.pub };
+  // Urgency high per tutti gli avvisi: con «normal» l'iPhone può trattenerli e consegnarli più tardi, a pacchi.
+  const h = { TTL: '43200', Urgency: 'high', Authorization: 'vapid t=' + header + '.' + corpo + '.' + b64url(firma) + ', k=' + v.pub };
   let body = null;
   if (dati && sub.keys && sub.keys.p256dh && sub.keys.auth) {
     try { body = await cifraPush(sub.keys, JSON.stringify(dati)); } catch (e) { body = null; }
