@@ -91,7 +91,7 @@ await prova('tre messaggi di fila: tre avvisi, ognuno col suo messaggio', async 
     assert.equal(aRita.length, 3, 'Rita deve ricevere 3 avvisi, non ' + aRita.length);
     assert.equal(inviati.filter(x => x.url.endsWith('/telmio1')).length, 0, 'chi scrive non riceve il suo avviso');
     const st = await call('GET', '/api/avvisi-stato?id=telrita1', undefined, T2);
-    assert.equal(st.j.versione, 8);
+    assert.equal(st.j.versione, 9);
     assert.ok(Array.isArray(st.j.telefoni) && st.j.telefoni.some(t => t.id === 'telrita1' && t.sub === true), 'lo stato degli avvisi elenca i telefoni con l\'iscrizione');
   } finally { globalThis.fetch = fetchVero; }
 });
@@ -149,13 +149,18 @@ await prova('cancella tutti i dati: servizio vuoto, codice tolto, data visibile 
   assert.equal((await call('POST', '/api/azzera', { conferma: 'si' }, T2)).s, 400, 'senza la parola: niente');
   const prima = await call('GET', '/api/cambi?da=0', undefined, T2);
   assert.ok(prima.j.record.length > 0, 'prima ci sono dati');
+  // 9: le copie della notte restano dopo «Cancella tutto»
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS copie (giorno TEXT NOT NULL, id TEXT NOT NULL, agg TEXT, ver INTEGER, dati TEXT, PRIMARY KEY (giorno, id))').run();
+  await env.DB.prepare("INSERT OR REPLACE INTO copie (giorno, id, agg, ver, dati) VALUES ('2026-12-01', 'copiaprova1', '', 1, 'cifrato')").run();
+  const copiePrima = (await env.DB.prepare('SELECT COUNT(*) AS n FROM copie').first()).n;
   const r = await call('POST', '/api/azzera', { conferma: 'CANCELLA' }, T2);
   assert.equal(r.s, 200);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM copie').first()).n, copiePrima, 'le copie della notte restano');
   const st = await call('GET', '/api/stato');
   assert.equal(st.j.pronto, false);
   assert.equal(st.j.azzerato, r.j.azzerato);
   assert.equal((await call('GET', '/api/cambi?da=0', undefined, T2)).s, 401, 'il codice di prima non apre più niente');
-  const n = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM record) + (SELECT COUNT(*) FROM file) + (SELECT COUNT(*) FROM arrivi) + (SELECT COUNT(*) FROM copie) + (SELECT COUNT(*) FROM dispositivo) AS n").first();
+  const n = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM record) + (SELECT COUNT(*) FROM file) + (SELECT COUNT(*) FROM arrivi) + (SELECT COUNT(*) FROM dispositivo) AS n").first();
   assert.equal(n.n, 0, 'servizio vuoto');
   // un telefono rimasto indietro (o l'app 0.7) riprova di continuo con il token di prima: non deve chiudere fuori la casa
   for (let i = 0; i < 30; i++) assert.equal((await call('GET', '/api/cambi?da=0', undefined, T2, '10.9.9.9')).s, 401);

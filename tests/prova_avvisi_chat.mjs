@@ -46,10 +46,12 @@ const mostrate = [];
 const ascolta = {};
 const self = {
   addEventListener: (t, f) => { ascolta[t] = f; },
-  registration: { showNotification: async (titolo, opz) => { mostrate.push({ titolo, tag: opz.tag, body: opz.body }); } },
+  registration: { showNotification: async (titolo, opz) => { mostrate.push({ titolo, tag: opz.tag, body: opz.body, quando: Date.now() }); }, getNotifications: async () => [] },
   clients: { matchAll: async () => [], claim: async () => {} }, skipWaiting: () => {}, location: { origin: 'https://prova' }
 };
+let lento = 0;   // millisecondi: un servizio che risponde tardi
 const fetch = async (url) => {
+  if (lento) { await new Promise(r => setTimeout(r, lento)); return new Response(JSON.stringify({ record: [], ultimo: 0, altri: false })); }
   const u = new URL(url);
   if (u.pathname === '/api/cambi') { const da = Number(u.searchParams.get('da')); const l = record.filter(r => r.ver > da); return new Response(JSON.stringify({ record: l, ultimo: l.length ? l[l.length - 1].ver : da, altri: false })); }
   if (u.pathname === '/api/arrivi-conta') return new Response(JSON.stringify({ n: 0 }));
@@ -104,4 +106,15 @@ await push({ k: 'novita' });
 assert.equal(mostrate.length, 1, JSON.stringify(mostrate));
 assert.ok(mostrate[0].titolo.startsWith('✅ ') && !mostrate.some(m => m.titolo.startsWith('💬')), 'con i messaggi spenti, niente 💬: ' + JSON.stringify(mostrate));
 ok++; console.log('ok messaggi spenti: niente avvisi della chat');
+// 1.6: il servizio risponde dopo 6 secondi. iOS vuole un avviso per ogni campanello, e presto:
+// dopo 4 secondi deve partire comunque l'avviso generico del tipo giusto (prima si aspettava fino a 32 secondi).
+dati.kv.set('sync', { id: 'sync', v: { url: 'https://servizio.prova', ultimo: 0 } });
+lento = 6000; mostrate.length = 0;
+const t0 = Date.now();
+await push({ k: 'chat', r: 'msglento07' });
+assert.equal(mostrate.length, 1, JSON.stringify(mostrate));
+assert.ok(mostrate[0].titolo.includes('Nuovo messaggio'), mostrate[0].titolo);
+assert.ok(mostrate[0].quando - t0 < 4600, 'avviso generico entro 4 secondi e mezzo: ' + (mostrate[0].quando - t0) + ' ms');
+lento = 0;
+ok++; console.log('ok servizio lento: l\'avviso generico parte dopo 4 secondi (' + (mostrate[0].quando - t0) + ' ms)');
 console.log(ok + ' prove superate');

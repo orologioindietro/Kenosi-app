@@ -4,7 +4,7 @@
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-nuova-v7';
+const CACHE = 'kenosis-nuova-v8';
 const FILE = ['./', './index.html', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -105,8 +105,29 @@ async function mostra(db, lista, mostrati) {
 self.addEventListener('push', e => {
   let d = null;
   try { d = e.data ? e.data.json() : null; } catch (x) { d = null; }
-  e.waitUntil(suCampanello(d));
+  e.waitUntil(suPush(d));
 });
+// 1.6: iOS vuole un avviso per ogni campanello, e presto: se un campanello finisce senza avviso, dopo qualche
+// volta toglie l'iscrizione e il telefono non riceve più niente. Se i dettagli tardano (rete lenta, servizio che
+// non risponde) dopo 4 secondi parte l'avviso generico del tipo giusto; se poi i dettagli arrivano, prendono il suo posto.
+async function suPush(d) {
+  const k = d && d.k;
+  const etichetta = 'kenosis-attesa-' + (k || 'novita') + '-' + Date.now();
+  const lavoro = suCampanello(d).catch(() => false);
+  const primo = await Promise.race([lavoro, new Promise(r => setTimeout(() => r('tempo'), 4000))]);
+  if (primo === true) return;
+  await mostraGenerico(k, etichetta);
+  if (primo === 'tempo' && await lavoro) {
+    try { (await self.registration.getNotifications({ tag: etichetta })).forEach(n => n.close()); } catch (x) { /* resta anche il generico */ }
+  }
+}
+function mostraGenerico(k, tag) {
+  // il telefono non è riuscito a leggere i dettagli (senza rete, servizio lento, app mai aperta): almeno il motivo
+  const t = { chat: [SEGNO.msg + ' Nuovo messaggio', 'Apri Kenosis per leggerlo.', './#/messaggi'], novita: [SEGNO.fatti + ' Un collega ha segnato qualcosa', 'Apri Kenosis per vedere cosa.', './'],
+    posta: [SEGNO.posta + ' Dalla posta: fattura o PEC', 'Apri Kenosis per controllarla.', './#/scadenze?vista=posta'], prova: [SEGNO.prova + ' Avviso di prova', 'È arrivato dal servizio: gli avvisi funzionano.', './'],
+    promemoria: [SEGNO.poco + ' Promemoria', 'C\'è qualcosa in programma adesso: apri Kenosis.', './#/oggi'] }[k] || ['Novità in Kenosis', 'Apri l\'app per vederle.', './'];
+  return self.registration.showNotification(t[0], { body: t[1], icon: '../icon-192.png', badge: '../icon-192.png', tag, data: { url: t[2] } });
+}
 // d = il motivo, mandato dal servizio dentro l'avviso: { k: 'promemoria' | 'chat' | 'novita' | 'posta' | 'prova', m: ['2026-12-02T20:00|t', …] }
 async function suCampanello(d) {
   const k = d && d.k;
@@ -119,14 +140,8 @@ async function suCampanello(d) {
       if (!fatto && d && Array.isArray(d.m)) fatto = await mostraDalServizio(db, d.m, mostrati);
     }
     if (!fatto) fatto = await novitaDalServizio(db, d && d.r, k);
-  } catch (err) { /* sotto, comunque una notifica */ }
-  if (!fatto) {
-    // il telefono non è riuscito a leggere i dettagli (senza rete, o app mai aperta): almeno il motivo
-    const t = { chat: [SEGNO.msg + ' Nuovo messaggio', 'Apri Kenosis per leggerlo.', './#/messaggi'], novita: [SEGNO.fatti + ' Un collega ha segnato qualcosa', 'Apri Kenosis per vedere cosa.', './'],
-      posta: [SEGNO.posta + ' Dalla posta: fattura o PEC', 'Apri Kenosis per controllarla.', './#/mail'], prova: [SEGNO.prova + ' Avviso di prova', 'È arrivato dal servizio: gli avvisi funzionano.', './'],
-      promemoria: [SEGNO.poco + ' Promemoria', 'C\'è qualcosa in programma adesso: apri Kenosis.', './#/oggi'] }[k] || ['Novità in Kenosis', 'Apri l\'app per vederle.', './'];
-    await self.registration.showNotification(t[0], { body: t[1], icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-' + (k || 'novita') + '-' + Date.now(), data: { url: t[2] } });
-  }
+  } catch (err) { /* l'avviso generico lo mostra suPush */ }
+  return fatto;
 }
 // Il promemoria che il servizio ha mandato ma che questo telefono non aveva in lista
 // (succede con le medicine, che suonano su tutti i telefoni): il testo si scrive da qui.
@@ -248,8 +263,9 @@ async function novitaDalServizio(db, rif, tipo) {
   const tutti = [];
   let da = partenza;
   try {
-    for (let g = 0; g < 4; g++) {
-      const r = await fetch(sync.url + '/api/cambi?da=' + da, { headers: h, cache: 'no-store', signal: conTempo(8000) });
+    // 1.6: al massimo 2 pagine, 3,5 secondi l'una: l'avviso non può aspettare (il resto lo scarica l'app quando si apre)
+    for (let g = 0; g < 2; g++) {
+      const r = await fetch(sync.url + '/api/cambi?da=' + da, { headers: h, cache: 'no-store', signal: conTempo(3500) });
       if (!r.ok) break;
       const j = await r.json();
       for (const rec of j.record || []) {
@@ -343,7 +359,7 @@ async function novitaDalServizio(db, rif, tipo) {
     const pec = u.auto && u.auto.tipo === 'pec';
     await mostraERicorda(db, 'posta', SEGNO.posta + ' ' + (posta.length === 1 ? (pec ? 'Arrivata una PEC' : 'Arrivata una fattura') : 'Dalla posta: ' + plurale(posta.length, 'cosa nuova', 'cose nuove')), {
       body: discreti ? 'Apri Kenosis per controllarla.' : posta.length === 1 ? [corto(forn, 60), u.importo != null ? euro(u.importo) : '', 'da controllare'].filter(Boolean).join(' · ') : posta.slice(-4).map(x => corto((x.auto && x.auto.fornitore) || x.nome || '', 40) + (x.importo != null ? ' · ' + euro(x.importo) : '')).join('\n'),
-      icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + u.id, data: { url: './#/mail' }
+      icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + u.id, data: { url: './#/scadenze?vista=posta' }
     });
     fatto = true;
   }
@@ -351,12 +367,12 @@ async function novitaDalServizio(db, rif, tipo) {
   // niente di nuovo da raccontare (un avviso precedente aveva già preso tutto): si rimostra l'ultimo dello stesso tipo
   if (tipo === 'novita' && await rimostra(db, 'novita')) return true;
   try {
-    const r = await fetch(sync.url + '/api/arrivi-conta', { headers: h, cache: 'no-store', signal: conTempo(6000) });
+    const r = await fetch(sync.url + '/api/arrivi-conta', { headers: h, cache: 'no-store', signal: conTempo(3500) });
     const n = r.ok ? (await r.json()).n || 0 : 0;
     if (n > 0) {
       await self.registration.showNotification(SEGNO.posta + ' ' + (n === 1 ? 'Dalla posta: una cosa nuova' : 'Dalla posta: ' + n + ' cose nuove'), {
         body: 'Fattura o PEC: apri Kenosis per controllarla.',
-        icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + n, data: { url: './#/mail' }
+        icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + n, data: { url: './#/scadenze?vista=posta' }
       });
       return true;
     }

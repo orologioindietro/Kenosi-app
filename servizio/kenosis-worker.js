@@ -26,7 +26,7 @@ const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
 const NOVITA_OGNI_MS = 60 * 1000;       // le novità dello stesso minuto arrivano in un solo avviso (prima 2 minuti)
-const VERSIONE_SERVIZIO = 8;   // 8: il campanello della chat viaggia con il messaggio (/api/invia)
+const VERSIONE_SERVIZIO = 9;   // 8: il campanello della chat viaggia con il messaggio (/api/invia); 9: «Cancella tutto» lascia le copie della notte (7 giorni)
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -239,9 +239,11 @@ async function gestisci(request, env, ctx) {
       .map(t => env.DB.prepare('CREATE TABLE IF NOT EXISTS ' + t)));
     const quando = new Date().toISOString();
     await env.DB.batch([await segnaTokenVecchio(env)].concat([
-      'DELETE FROM record', 'DELETE FROM file', 'DELETE FROM arrivi', 'DELETE FROM copie', 'DELETE FROM chiusi', 'DELETE FROM dispositivo',
+      // 9: le copie della notte restano (chiuse con il codice di prima, spariscono da sole dopo 7 giorni):
+      // un «Cancella tutto» per sbaglio, o fatto da chi non doveva, non è più definitivo
+      'DELETE FROM record', 'DELETE FROM file', 'DELETE FROM arrivi', 'DELETE FROM chiusi', 'DELETE FROM dispositivo',
       'DELETE FROM campanelli', 'DELETE FROM esiti', 'DELETE FROM novita_attesa', 'DELETE FROM ruota_record', 'DELETE FROM ruota_file',
-      "DELETE FROM config WHERE k IN ('sale', 'token', 'arrivi', 'arriviContatto', 'ultimaCopia', 'ultimoCambioCodice')"
+      "DELETE FROM config WHERE k IN ('sale', 'token', 'arrivi', 'arriviContatto', 'ultimoCambioCodice')"
     ].map(q => env.DB.prepare(q))).concat([env.DB.prepare("INSERT INTO config (k, v) VALUES ('azzerato', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(quando)]));
     return json({ ok: true, azzerato: quando });
   }

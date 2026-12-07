@@ -1,6 +1,7 @@
 # Pubblica il servizio Kenosis su Cloudflare quando cambia il suo codice.
 # Serve il segreto CLOUDFLARE_API_TOKEN (Settings → Secrets and variables → Actions).
 # Senza segreto non fa niente. Si può anche lanciare a mano: Actions → «Servizio Cloudflare» → Run workflow.
+# 1.6: si pubblica solo se le prove del servizio sono verdi, anche quando lo si lancia a mano.
 name: Servizio Cloudflare
 on:
   push:
@@ -13,7 +14,20 @@ on:
 permissions:
   contents: read
 jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Servizio (Worker su SQLite)
+        run: node --no-warnings tests/prova_servizio.mjs
+      - name: Avvisi cifrati (RFC 8291)
+        run: node tests/prova_avvisi_cifrati.mjs servizio/kenosis-worker.js
   pubblica:
+    needs: prove
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
