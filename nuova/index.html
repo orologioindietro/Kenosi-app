@@ -449,6 +449,8 @@ a{color:var(--green)}
 .pill.pieno{background:var(--green);border-color:var(--green);color:#fff}
 .icon-btn{width:48px;height:48px;border-radius:999px;border-color:var(--line)}
 .icon-btn.iniziale{background:var(--greenbg);border:0;color:var(--green);font-weight:700;font-size:17px}
+.oggi-testa .riga-data{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.oggi-testa .altro{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0;padding:0 16px;border:1.5px solid var(--line);border-radius:20px;background:var(--card);color:var(--green);font-weight:700;font-size:16px;text-decoration:none;flex:none}
 .txt-btn{min-height:48px;font-size:15px;border-radius:999px;color:var(--green);border-color:var(--btnline)}
 /* sezioni */
 .pad{padding:0 16px;gap:8px}
@@ -487,7 +489,8 @@ a.cosa{text-decoration:none;color:inherit}
 .banner.mio{background:#F3EEF9;border-color:#DCD0EE;color:#4A3A78}
 .cosa.mio.scaduta .row-meta{color:var(--rust)}
 .cosa-ora{width:56px;height:56px;flex:none;border-radius:12px;background:var(--neutro);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700}
-.cosa.rust .cosa-ora{background:var(--rustbg);color:var(--rust)}
+/* 1.6: il ritardo è la cosa più visibile: quadratino rosso pieno, ora in bianco (prima rosa chiaro, 1,1:1 sul bianco) */
+.cosa.rust .cosa-ora{background:var(--rust);color:#fff}
 /* il pulsante nella riga (Pagato, Fatto, Segna, Apri): bordo e parola, non un blocco pieno; resta da 44 px */
 .cosa-az{flex:none;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;min-height:52px;padding:4px 8px;border-radius:12px;border:1.5px solid currentColor;background:var(--card);font-family:inherit;font-size:16px;font-weight:700;line-height:1.1;text-align:center;text-decoration:none;cursor:pointer;white-space:nowrap}
 .cosa-az.ok{color:var(--ok)}
@@ -499,7 +502,7 @@ a.cosa{text-decoration:none;color:inherit}
 .bdata b{display:block;font-size:21px;font-weight:750;letter-spacing:-.02em}
 .bdata span{display:block;font-size:15px;font-weight:600}
 .bdata small{display:none}
-.bdata.rust{background:var(--rustbg);color:var(--rust)}
+.bdata.rust{background:var(--rust);color:#fff}
 .bdata.amber{background:var(--amberbg);color:var(--amber)}
 .bdata.oggi{background:var(--green);color:#fff}
 .bdata.grigia{background:var(--line2);color:var(--ink2)}
@@ -508,6 +511,14 @@ a.cosa{text-decoration:none;color:inherit}
 .quando-scade{display:block;font-size:15px;font-weight:600;margin-top:2px}
 .quando-scade svg{vertical-align:-3px}
 .quando-scade.rust{color:var(--rust)}.quando-scade.amber{color:var(--amber)}
+.row-meta .rit{color:var(--rust);font-weight:700}
+.cosa.rust .dicon.rust{background:var(--rust);color:#fff}
+.link-su{display:inline-flex;align-items:center;min-height:44px;color:var(--green);font-weight:700;font-size:15px;text-underline-offset:3px;white-space:nowrap}
+.segm a i.n-posta{font-style:normal;display:inline-block;min-width:22px;height:22px;padding:0 6px;margin-left:4px;border-radius:11px;background:var(--amber);color:#fff;font-size:14px;font-weight:800;line-height:22px;text-align:center}
+.tag-imp{display:inline-block;padding:0 6px;margin-right:4px;border-radius:6px;background:var(--amberbg);border:1px solid var(--amberline);color:var(--amber);font-size:15px;font-weight:800;letter-spacing:.01em;vertical-align:0}
+/* 1.6: terapia cambiata o nuova da meno di 7 giorni */
+.cambio-ter,.dose .quanto.cambio-ter,.row-meta.cambio-ter{color:var(--amber);font-weight:700;background:var(--amberbg);border-radius:6px;padding:2px 6px;margin-top:4px;display:inline-block}
+.cambio-ter svg{vertical-align:-3px;margin-right:2px}
 .row.con-data{padding:12px}
 .chip-stato{font-size:15px;border-radius:8px;padding:4px 8px}
 .check{width:48px;height:48px;border-radius:999px;border:2px solid var(--btnline)}
@@ -579,6 +590,7 @@ nav.segm{margin:0 16px 16px}
 .segm a.on{background:var(--card);box-shadow:0 1px 3px rgba(43,27,11,.18);font-weight:700}
 .segm.due a{min-height:56px}
 .segm.due a span{font-weight:600;color:var(--ink2)}
+.segm a:has(> i.n-posta){flex-direction:row;gap:4px}
 .segm.due a.on span{color:var(--ink)}
 .vuoto-lista{margin:0;padding:24px 16px;text-align:center;color:var(--ink2);background:var(--card);border:1px dashed var(--line);border-radius:20px}
 /* riquadri */
@@ -742,6 +754,24 @@ nav.bottom a .num{position:absolute;top:-6px;left:calc(50% + 5px);min-width:19px
 .riga-evento{cursor:pointer}
 /* parole lunghe («Accompagnamenti», «Manutenzioni») nei riquadri stretti: vanno a capo invece di uscire */
 .riq b,.tile b,.scelta .row-title,.row-title,.cosa .row-title,.due-grandi b,.sommario span,.kv .v,.hero .h-importo{overflow-wrap:anywhere;min-width:0}
+/* 1.6: su un telefono stretto con il testo grande il pulsante della riga («Pagato», «Fatto», «Segna») va sotto il testo,
+   allineato al testo: prima il testo restava in una colonna di 80 px, una parola per riga, e la prima scadenza non si vedeva intera */
+@media (max-width: 360px) {
+  body.grande .cosa{flex-wrap:wrap;row-gap:6px;padding:10px 12px}
+  body.grande .cosa .cosa-link{flex:1 1 100%;min-width:0}
+  body.grande .cosa .cosa-az{margin-left:60px;flex-direction:row;gap:6px;min-height:44px;padding:6px 14px}
+  body.grande .segm{margin-bottom:10px}
+  body.grande .riq b,body.grande .due-grandi b{-webkit-hyphens:auto;hyphens:auto}
+  body.grande .riq b{font-size:17px}
+  body.grande .row:has(> .cosa-az){flex-wrap:wrap;row-gap:6px}
+  body.grande .row:has(> .cosa-az) .row-main{flex:1 1 calc(100% - 80px);min-width:0}
+  body.grande .row > .cosa-az{margin-left:64px;flex-direction:row;gap:6px;min-height:44px;padding:6px 14px}
+  body.grande .link-su{display:none}
+  body.grande .stepper{flex-wrap:wrap}
+  body.grande .stepper .nome{flex:1 1 100%;min-width:0}
+  body.grande .segm a{white-space:nowrap;font-size:14px;min-height:44px}
+  body.grande main .sec:first-of-type{margin-top:4px}
+}
 </style>
 </head>
 <body>
@@ -756,7 +786,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.5.1';
+const VERSIONE = '1.6';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
@@ -1331,6 +1361,29 @@ function descOrari(f) {
 // Quanto si dà ogni volta, in numeri: è lo stesso numero che toglie le medicine dalla scorta.
 function quantoOgniVolta(f) { return f.qta != null ? quantita(f.qta, f.unita) : ''; }
 // La terapia in una riga, da leggere accanto alla prescrizione.
+// 1.6: per 7 giorni, sotto un farmaco cambiato o nuovo, una riga con la parola: chi non era alla visita
+// non deve dare la dose di prima. I dati c'erano già (f.storia, f.versioneDa).
+function cambioRecente(f, d) {
+  if (!f || f.eliminato) return '';
+  const da = giornoDi(f.versioneDa || f.creato || '');
+  d = d || oggi();
+  if (!da || d < da || giorniTra(da, d) >= 7) return '';
+  const prima = Array.isArray(f.storia) && f.storia.length ? f.storia[f.storia.length - 1] : null;
+  return prima ? 'Cambiata il ' + fmtD(da) + ': ' + diffTerapia(Object.assign({}, f, prima), f) : 'Nuova dal ' + fmtD(da);
+}
+// Cosa è cambiato tra due versioni della terapia, in poche parole: «prima 1 compressa, ora 2 compresse».
+function diffTerapia(a, b) {
+  const pezzi = [];
+  const q = v => quantoOgniVolta(v) || '—';
+  if (q(a) !== q(b)) pezzi.push('prima ' + q(a) + ', ora ' + q(b));
+  const or = v => (v.orari || []).map(fmtOra).join(', ');
+  if (a.giorni !== 'bisogno' && b.giorni !== 'bisogno' && or(a) !== or(b)) pezzi.push('prima alle ' + (or(a) || '—') + ', ora alle ' + (or(b) || '—'));
+  if (JSON.stringify(a.giorni || null) !== JSON.stringify(b.giorni || null)) pezzi.push('prima ' + descGiorni(a).toLowerCase() + ', ora ' + descGiorni(b).toLowerCase());
+  if ((a.dose || '') !== (b.dose || '')) pezzi.push(a.dose ? 'prima «' + a.dose + '»' : 'ora «' + b.dose + '»');
+  if ((a.al || '') !== (b.al || '') && b.al) pezzi.push('fino al ' + fmtD(b.al));
+  return pezzi.join('; ') || 'prima: ' + descTerapia(a);
+}
+const rigaCambio = (f, d) => { const c = cambioRecente(f, d); return c ? '<div class="quanto cambio-ter">' + ic('warn', 16, 2.4) + esc(c) + '</div>' : ''; };
 function descTerapia(v) {
   if (v.giorni === 'bisogno') {
     const lim = [v.maxGiorno ? 'massimo ' + plur(Number(v.maxGiorno), 'volta', 'volte') + ' al giorno' : null, v.oreTra ? 'almeno ' + plur(Number(v.oreTra), 'ora', 'ore') + ' tra una e l\'altra' : null].filter(Boolean).join(', ');
@@ -1513,11 +1566,15 @@ const suIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 const installata = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
 // Gli avvisi delle medicine funzionano davvero su questo telefono?
 function bannerNotifiche() {
-  if (!S.farmaci.length) return '';
+  // 1.6: anche senza medicine, se il telefono è collegato (i messaggi della chat arrivano con gli avvisi)
+  if (!S.farmaci.length && !collegato()) return '';
   if (suIPhone() && !installata()) return '<div class="banner amber mx">' + ic('info', 19) + '<div><b>Su iPhone gli avvisi arrivano solo se Kenosis è nella schermata Home.</b> Tocca Condividi, poi «Aggiungi alla schermata Home», e apri l\'app da lì.</div></div>';
   if (!('Notification' in window)) return '';
-  if (Notification.permission === 'denied') return '<div class="banner rust mx">' + ic('warn', 19) + '<div><b>Gli avvisi delle medicine sono bloccati su questo telefono.</b> Vanno riattivati dalle impostazioni del telefono (Notifiche).</div></div>';
-  if (Notification.permission !== 'granted') return '<div class="banner rust mx">' + ic('warn', 19) + '<div><b>Gli avvisi delle medicine sono spenti su questo telefono.</b><div style="margin-top:8px"><button class="txt-btn" style="min-height:44px" data-action="attiva-notifiche">Accendili</button></div></div></div>';
+  if (Notification.permission === 'denied') return '<div class="banner rust mx">' + ic('warn', 19) + '<div><b>Gli avvisi (medicine e messaggi) sono bloccati su questo telefono.</b> Vanno riattivati dalle impostazioni del telefono (Notifiche).</div></div>';
+  if (Notification.permission !== 'granted') return '<div class="banner rust mx">' + ic('warn', 19) + '<div><b>Gli avvisi (medicine e messaggi) sono spenti su questo telefono.</b><div style="margin-top:8px"><button class="txt-btn" style="min-height:44px" data-action="attiva-notifiche">Accendili</button></div></div></div>';
+  // 1.6: il permesso c'è ma il servizio non ha l'indirizzo del telefono (com'era mx4ilkq…): gli avvisi non arrivano.
+  // Una riga sola, che porta alla pagina Avvisi con «Sistema gli avvisi».
+  if (collegato() && SY.push === false) return '<a class="striscia rust" href="#/avvisi" data-striscia="avvisi">' + ic('warn', 22) + '<span><b>Avvisi spenti</b> · tocca qui</span></a>';
   return '';
 }
 // In cima a Oggi al massimo un avviso alla volta: il più importante.
@@ -1621,7 +1678,7 @@ function rigaVoce(v, opz = {}) {
   }
   const rossa = q.cls === 'rust' && !chiusa && !v.domiciliato;
   return '<div class="cosa ' + (rossa ? 'rust' : '') + (chiusa ? ' row-done' : '') + '"><a class="cosa-link" href="#/voce/' + v.id + '">' + bloccoData(v.prossima, chiusa ? 'grigia' : undefined) +
-    '<span class="row-main"><span class="row-title">' + esc(v.nome) + '</span><span class="quando-scade ' + (chiusa ? '' : q.cls) + '">' + (rossa ? ic('warn', 16, 2.4) + ' ' : '') + esc(statoT) + '</span>' +
+    '<span class="row-main"><span class="row-title">' + esc(v.nome) + '</span><span class="quando-scade ' + (chiusa ? '' : q.cls) + '">' + (v.importante && !chiusa ? '<b class="tag-imp">Importante</b> ' : '') + (rossa ? ic('warn', 16, 2.4) + ' ' : '') + esc(statoT) + '</span>' +
     (pezzi.length ? '<span class="row-meta">' + esc(pezzi.join(' · ')) + '</span>' : '') + chipIncarico(v) + '</span></a>' + az + '</div>';
 }
 // Un pagamento ha la stessa riga di tutte le altre scadenze.
@@ -1641,7 +1698,8 @@ function rigaFarmaco(f, opz = {}) {
   return '<a class="row ' + (f.sospeso ? 'row-done' : urgente ? 'row-rust' : attenzione ? 'row-amber' : '') + '" href="#/farmaco/' + f.id + '">' +
     '<span class="dicon plum">' + ic('pill', 21) + '</span>' +
     '<span class="row-main"><span class="row-title">' + esc(f.nome) + (opz.ospite !== false && o ? ' — ' + esc(o.nome) : '') + '</span>' +
-    '<span class="row-meta">' + esc((f.dose ? f.dose + ' · ' : '') + (parti.join(' · ') || '')) + '</span></span>' + ic('chev', 20) + '</a>';
+    '<span class="row-meta">' + esc((f.dose ? f.dose + ' · ' : '') + (parti.join(' · ') || '')) + '</span>' +
+    (cambioRecente(f) ? '<span class="row-meta cambio-ter">' + ic('warn', 16, 2.4) + esc(cambioRecente(f)) + '</span>' : '') + '</span>' + ic('chev', 20) + '</a>';
 }
 function rigaDoc(d) {
   const o = ospite(d.ospiteId);
@@ -1865,7 +1923,7 @@ function chiudiToastVecchio() {
   const t = document.getElementById('toast');
   if (t && t.classList.contains('show') && Date.now() - toastDa > 1000) { t.classList.remove('show'); toastAnnulla = null; clearTimeout(toastTimer); }
 }
-function avvisa(msg, annulla) {
+function avvisa(msg, annulla, etichetta) {
   const t = document.getElementById('toast');
   // dopo «Salva» la tastiera non serve più: chiudendola, il messaggio compare al suo posto e non a metà schermo
   const a = document.activeElement;
@@ -1874,6 +1932,7 @@ function avvisa(msg, annulla) {
   document.getElementById('toast-t').textContent = msg;
   const b = document.getElementById('toast-b');
   toastAnnulla = annulla || null;
+  b.textContent = etichetta || 'Annulla';   // 1.6: «Annulla pagato», «Annulla fatto»…: si sa cosa si annulla
   b.classList.toggle('hidden', !annulla);
   t.classList.add('show');
   toastDa = Date.now();
@@ -2022,14 +2081,15 @@ function coseDiOggi() {
     cose.push({ ora: s.ora, titolo: 'Medicine delle ' + fmtOra(s.ora), meta: plur(s.mancano, 'da dare', 'da dare') + (nomi ? ' · ' + nomi : '') + (inRitardo ? ' · ' + descRitardo(rit) : ''),
       href: giroHref(s), azione: { href: giroHref(s), testo: 'Apri', tipo: 'p' }, medicine: true, icona: 'pill', cls: inRitardo ? 'rust' : '' });
   }
-  for (const v of attive().filter(v => v.prossima <= t)) {
+  // 1.6: le cose «Importante» entrano in Oggi una settimana prima
+  for (const v of attive().filter(v => v.prossima <= t || (v.importante && dataValida(v.prossima) && giorniTra(t, v.prossima) <= 7))) {
     const rit = v.prossima < t;
     const o = ospite(v.ospiteId);
     const inc = v.incarico && v.incarico.chi ? (v.incarico.chi === utente() ? 'te ne occupi tu' : 'se ne occupa ' + v.incarico.chi) : null;
     const meta = [v.importo != null ? euro(v.importo) : null, rit ? (ePagamento(v) ? 'scadeva ' : 'era per ') + fmt(v.prossima) : null,
       v.domiciliato ? 'addebito in banca: controlla che ci sia' : inc || (v.responsabile && v.responsabile !== 'Entrambi' ? v.responsabile : null), o && !v.nome.includes(o.nome) ? o.nome : null, ...etichetteAuto(v)].filter(Boolean).join(' · ');
     void meta;
-    cose.push({ html: rigaVoce(v), cls: rit ? 'rust' : '', titolo: v.nome });
+    cose.push({ html: rigaVoce(v), cls: rit ? 'rust' : '', titolo: v.nome, importante: !!v.importante });
   }
   for (const v of visitePreviste().filter(v => v.data <= t)) {
     const o = ospite(v.ospiteId);
@@ -2061,7 +2121,7 @@ function coseDiOggi() {
   if (daPosta.length > 2) {
     const sol = daPosta.filter(c => c.cls === 'rust').length;
     cose.push({ icona: 'mail', titolo: plur(daPosta.length, 'cosa arrivata', 'cose arrivate') + ' per posta', meta: 'Fatture e PEC da controllare' + (sol ? ' · ' + plur(sol, 'sollecito', 'solleciti') : ''),
-      href: '#/mail', freccia: true, cls: sol ? 'rust' : 'amber' });
+      href: '#/scadenze?vista=posta', freccia: true, cls: sol ? 'rust' : 'amber' });
     cose.push(...arrivi.filter(c => !daPosta.includes(c)));
   } else cose.push(...arrivi);
   const adesso = cose.filter(c => !c.ora || c.ora <= ora);
@@ -2072,6 +2132,8 @@ function coseDiOggi() {
   if (adesso.length && !adesso[0].cls) adesso[0].cls = 'adesso';
   return { adesso, dopo, tutte: cose.length };
 }
+// 1.6 (controllo): dopo le medicine, prima le cose scadute, poi le «Importante», poi il resto
+const rangoAdesso = c => c.cls === 'rust' ? 0 : c.importante ? 1 : 2;
 function fatteOggi() {
   const t = oggi();
   return vociFatto('', '').filter(x => x.data === t && x.f !== 'note' && !x.registro).length;
@@ -2091,7 +2153,8 @@ function strisciaOggi() {
 // I prossimi 7 giorni: scadenze, visite, uscite, in ordine di data.
 function righeInArrivo(t) {
   const out = [];
-  for (const v of attive().filter(v => v.prossima > t && giorniTra(t, v.prossima) <= 7 && v.tipo !== 'misura')) out.push({ k: v.prossima, h: rigaVoce(v) });
+  // 1.6: le cose «Importante» sono già in Adesso: qui non si ripetono
+  for (const v of attive().filter(v => v.prossima > t && giorniTra(t, v.prossima) <= 7 && v.tipo !== 'misura' && !v.importante)) out.push({ k: v.prossima, h: rigaVoce(v) });
   for (const v of visitePreviste().filter(v => v.data > t && giorniTra(t, v.data) <= 7)) {
     const o = ospite(v.ospiteId);
     out.push({ k: v.data + (v.ora || ''), h: cosaOggi({ data: v.data, titolo: 'Visita: ' + (v.tipo || '') + (o ? ' — ' + o.nome : ''), stato: fmtGiorno(v.data) + (v.ora ? ' alle ' + fmtOra(v.ora) : ''), statoCls: giorniTra(t, v.data) <= 1 ? 'amber' : '',
@@ -2120,18 +2183,24 @@ function vOggi(q) {
     rigaMsg = [cosaOggi({ icona: 'chat', titolo: nl.length === 1 ? u.da + (privato(u) ? ' ti ha scritto' : ' ha scritto a tutti') : plur(nl.length, 'messaggio nuovo', 'messaggi nuovi'),
       meta: u.testo.length > 80 ? u.testo.slice(0, 78) + '…' : u.testo, href: hrefMsg, freccia: true })];
   }
-  const listaAdesso = rigaMsg.concat(consegne.map(cardConsegna))
+  // 1.6: prima le consegne da leggere, poi le medicine (in ritardo o da dare), poi le dosi dei giorni prima
+  // senza esito, poi il resto; i messaggi per ultimi (il numero c'è già sulla casella Messaggi).
+  // Prima i messaggi stavano in cima e, con il testo grande su un telefono piccolo, spingevano giù le medicine.
+  const listaAdesso = consegne.map(cardConsegna)
+    .concat(adesso.filter(c => c.medicine).map(cosaOggi))
     .concat(chiarire.map(s => cosaOggi({ icona: 'pill', titolo: 'Medicine di ' + fmtGiorno(s.data).toLowerCase() + ' alle ' + fmtOra(s.ora), stato: plur(s.mancano, 'senza esito', 'senza esito'), statoCls: 'rust',
       meta: nomiMancanti(s) + ' · chiedi al collega', href: giroHref(s), azione: { href: giroHref(s), testo: 'Apri', tipo: 'p' }, cls: 'rust' })))
-    .concat(adesso.map(cosaOggi)).concat(mieDaFare(t).map(cosaMia));
+    .concat(adesso.filter(c => !c.medicine).sort((a, b) => rangoAdesso(a) - rangoAdesso(b)).map(cosaOggi)).concat(mieDaFare(t).map(cosaMia)).concat(rigaMsg);
   const listaDopo = dopo.map(cosaOggi);
   const listaArrivo = righeInArrivo(t).concat(mieDaFare(piuGiorni(t, 7)).filter(o => o.entro > t).map(cosaMia));
   const listaFatto = vociFatto('', '').filter(x => x.data === t && !x.registro).sort((a, b) => (b.ord || '').localeCompare(a.ord || '')).map(it => rigaDiario(it));
   const doppi = bannerDoppi();
   const giorno = fmtTitolo(t);
   titoloPagina = 'Oggi';
-  let h = '<header class="oggi-testa"><div class="kicker">' + esc(giorno.charAt(0).toUpperCase() + giorno.slice(1)) + '</div><div class="riga"><h1>Oggi</h1><div class="dx">' +
-    '<a class="icon-btn iniziale" href="#/impostazioni" aria-label="Impostazioni e notifiche">' + esc((utente() || '?').charAt(0)) + '</a>' +
+  // 1.6: niente tondo con l'iniziale (chi lo vede non capisce cosa c'è dentro): «Altro» scritto, sulla riga della
+  // data, così la testata non cresce di una riga e «Aggiungi» non esce dallo schermo a 320 px con il testo grande
+  let h = '<header class="oggi-testa"><div class="riga-data"><div class="kicker">' + esc(giorno.charAt(0).toUpperCase() + giorno.slice(1)) + '</div>' +
+    '<a class="altro" href="#/impostazioni" aria-label="Altro: impostazioni, avvisi, copie">Altro</a></div><div class="riga"><h1>Oggi</h1><div class="dx">' +
     '<a class="pill pieno" href="#/aggiungi">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a></div></div></header>';
   h += strisciaOggi();
   const ritardo = listaAdesso.filter(x => x.indexOf('<div class="cosa rust') === 0).length;
@@ -2163,20 +2232,7 @@ function coseDelGiorno(d, senzaScadenze) {
   for (const e of trasportiPrevisti().filter(e => e.data === d)) cose.push({ ora: e.ora, titolo: 'Uscita: ' + (e.dove || ''), meta: (ospite(e.ospiteId) || {}).nome || '', href: '#/trasporto?id=' + e.id });
   return cose.sort((a, b) => (a.ora || '00').localeCompare(b.ora || '00'));
 }
-function vProssimi() {
-  let h = testata('I prossimi giorni', { indietro: true, sub: 'Quello che c\'è nelle prossime due settimane' }) + '<main class="pad">';
-  let qualcosa = false;
-  for (let i = 1; i <= 14; i++) {
-    const d = piuGiorni(oggi(), i);
-    const cose = coseDelGiorno(d);
-    if (!cose.length) continue;
-    qualcosa = true;
-    h += '<div class="giorno-testa">' + esc(fmtGiorno(d)) + '</div>' + cose.map(cosaOggi).join('');
-  }
-  if (!qualcosa) h += '<p class="empty">Niente in programma nelle prossime due settimane.</p>';
-  h += '<a class="btn btn-sm" style="margin-top:16px" href="#/scadenze">' + ic('cal', 22) + ' Tutte le scadenze</a>';
-  return h + '</main>' + barra('oggi');
-}
+// 1.6: la pagina «I prossimi giorni» (#/prossimi) non aveva più nessun pulsante: il suo indirizzo porta a Oggi → Più tardi.
 
 azioni['fatto-veloce'] = async el => {
   const v = voce(el.dataset.id);
@@ -2188,7 +2244,7 @@ azioni['fatto-veloce'] = async el => {
   await salva('voci', v);
   dopoModifica();
   render();
-  avvisa('Fatto: ' + v.nome, async () => { await togli('eventi', e.id); await salva('voci', prima); dopoModifica(); render(); });
+  avvisa('Fatto: ' + v.nome, async () => { await togli('eventi', e.id); await salva('voci', prima); dopoModifica(); render(); }, 'Annulla fatto');
 };
 azioni['paga-veloce'] = async el => {
   const v = voce(el.dataset.id);
@@ -2217,7 +2273,7 @@ azioni['paga-veloce'] = async el => {
   await salva('voci', f);
   dopoModifica();
   render();
-  avvisa((f.domiciliato ? 'Controllato: ' : 'Pagato: ') + f.nome + (f.ric && f.attiva !== false ? ' · prossimo ' + fmt(f.prossima) : ''), async () => { await togli('eventi', e.id); await salva('voci', prima); dopoModifica(); render(); });
+  avvisa((f.domiciliato ? 'Controllato: ' : 'Pagato: ') + f.nome + (f.ric && f.attiva !== false ? ' · prossimo ' + fmt(f.prossima) : ''), async () => { await togli('eventi', e.id); await salva('voci', prima); dopoModifica(); render(); }, f.domiciliato ? 'Annulla controllato' : 'Annulla pagato');
 };
 azioni['rifiuti-fuori'] = async el => {
   const r = rifiutiStasera(oggi());
@@ -2275,6 +2331,15 @@ function riepilogoTurno() {
   punti('Guasti aperti', guastiAperti().map(g => g.cosa + (g.urgente ? ' (urgente)' : '')));
   const visite = S.visite.filter(v => v.data === t);
   if (visite.length) righe.push('Visite di oggi: ' + visite.map(v => (v.tipo || 'visita') + ' di ' + primoNome(v.ospiteId) + (v.stato === 'fatta' ? ' (fatta)' : v.stato === 'annullata' ? ' (annullata)' : ' (da segnare)')).join('; ') + '.');
+  // 1.6: le cose delicate che prima mancavano. Da quando: le ultime consegne (o le ultime 24 ore).
+  const ultima = S.eventi.filter(e => e.tipo === 'consegna').sort(recenti)[0];
+  const da = (ultima && ultima.creato) || new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  punti('Giorni prima, senza esito', dosiDaChiarire().map(s => 'medicine di ' + fmtGiorno(s.data).toLowerCase() + ' alle ' + fmtOra(s.ora) + ': ' + nomiMancanti(s)));
+  punti('Terapie cambiate', S.farmaci.filter(f => !f.eliminato && cambioRecente(f, t) && (f.versioneDa || f.creato || '') > da)
+    .map(f => f.nome + ' (' + primoNome(f.ospiteId) + '): ' + cambioRecente(f, t).replace(/^Cambiata il [^:]+: /, '').replace(/^Nuova dal .*$/, 'nuova: ' + descTerapia(f))));
+  punti('Note del turno', S.eventi.filter(e => e.tipo === 'nota' && (e.creato || '') > da).sort((a, b) => (a.creato || '').localeCompare(b.creato || '')).map(e => e.testo));
+  const domani = piuGiorni(t, 1);
+  punti('Domani', coseDelGiorno(domani, true).map(c => (/digiun/i.test((c.meta || '') + ' ' + (c.titolo || '')) ? 'A DIGIUNO — ' : '') + (c.ora ? fmtOra(c.ora) + ' ' : '') + c.titolo + (c.meta ? ' (' + c.meta + ')' : '')));
   return righe.join('\n');
 }
 function vConsegne() {
@@ -2283,7 +2348,7 @@ function vConsegne() {
   let h = testata('Fine turno', { indietro: true, sub: 'Le consegne per ' + (altri.join(' e ') || 'chi arriva dopo') }) + '<main class="pad">';
   h += '<div class="box"><h3>Il riepilogo lo prepara l\'app</h3><p class="hint" style="margin:0;white-space:pre-wrap">' + esc(rie || 'Oggi non c\'è niente da segnalare.') + '</p></div>';
   h += '<form data-form="consegna" novalidate>' +
-    campo('testo', 'Cosa deve sapere chi arriva?', '<textarea id="f-testo" name="testo" maxlength="2000" style="min-height:140px" placeholder="es. Giovanni ha mangiato poco; la figlia di Maria richiama domani; manca il latte"></textarea>', 'Se non c\'è altro, puoi lasciare solo il riepilogo.') +
+    campo('testo', 'Cosa deve sapere chi arriva?', '<textarea id="f-testo" name="testo" maxlength="2000" style="min-height:140px" placeholder="es. Giovanni ha mangiato poco; la figlia di Maria richiama domani; manca il latte"></textarea>', 'Scrivi le cose che il riepilogo non sa: come stanno gli ospiti, cosa è successo nel turno, cosa resta da fare.') +
     '<div class="field"><label for="f-ospite">Riguarda soprattutto un ospite? (facoltativo)</label><select name="ospite" id="f-ospite">' + opzioniOspiti('') + '</select></div>' +
     '<input type="hidden" name="riepilogo" value="' + esc(rie) + '">' + bottoniFine('Lascia le consegne') + '</form>';
   const ultime = S.eventi.filter(e => e.tipo === 'consegna').sort(recenti).slice(0, 5);
@@ -2425,29 +2490,20 @@ function statoScript() {
   if (!confArrivi()) return 'Da accendere in Impostazioni';
   return ARR.contatto && ARR.contatto.quando ? 'Posta controllata ' + tempoFa(ARR.contatto.quando) : 'Lettura della posta accesa';
 }
-function rigaMail() {
-  const da = proposte().length, manc = bolletteMancanti().length;
-  const stato = da ? plur(da, 'cosa da controllare', 'cose da controllare') : manc ? plur(manc, 'bolletta non arrivata', 'bollette non arrivate') : 'Niente di nuovo';
-  const cls = da || manc ? 'amber' : '';
-  return '<a class="cosa ' + cls + '" href="#/mail" style="margin-bottom:16px"><span class="dicon ' + cls + '">' + ic('mail', 26) + '</span><span class="row-main"><span class="row-title">Dalla mail</span>' +
-    '<span class="quando-scade ' + cls + '">' + esc(stato) + '</span><span class="row-meta">' + esc(statoScript()) + '</span></span>' + ic('chev', 22) + '</a>';
-}
 const nomeMese = k => { const [y, m] = k.split('-').map(Number); return MESI_L[m - 1].replace(/^./, c => c.toUpperCase()) + (y !== new Date().getFullYear() ? ' ' + y : ''); };
+// 1.6: tre schede, Da pagare · Da fare · Posta (decise da Vincenzo). «Già fatte» non è più una scheda: la pagina
+// resta, aperta da «Già pagati e fatti ›» in fondo alle liste (e dal suo indirizzo di sempre).
 function vScadenze(q) {
-  const vista = ['pagare', 'fare', 'fatte'].includes(q.get('vista')) ? q.get('vista') : 'pagare';
+  const vista = ['pagare', 'fare', 'posta', 'fatte'].includes(q.get('vista')) ? q.get('vista') : 'pagare';
   const cat = q.get('cat');
   if (cat) {
     const lista = attive().filter(v => categoria(v) === cat).sort(perData);
     return testata(cat, { indietro: true, aggiungi: '#/nuova-voce?cat=' + encodeURIComponent(cat) }) + '<main class="pad">' + (lista.length ? lista.map(v => rigaVoce(v)).join('') : '<p class="empty">Nessuna scadenza in questa categoria.</p>') + '</main>' + barra('scadenze');
   }
-  const mod = q.get('modifica') === '1' && vista !== 'fatte';
+  const mod = q.get('modifica') === '1' && (vista === 'pagare' || vista === 'fare');
   const base = '#/scadenze?vista=' + vista;
-  // in alto un solo pulsante (Aggiungi); «togli più scadenze» scende in fondo all'elenco
-  let h = testata('Scadenze', mod ? { fine: base } : { aggiungi: '#/aggiungi?da=scadenze' }) + '<main class="pad">';
-  if (mod) h += '<p class="hint" style="margin:0 0 16px">Tocca «Elimina» sulla scadenza da togliere. Per qualche secondo puoi ancora annullare.</p>';
-  else h += rigaMail();
-  h += '<nav class="segm" aria-label="Scadenze">' + [['pagare', 'Da pagare'], ['fare', 'Da fare'], ['fatte', 'Già fatte']].map(([k, t]) => '<a href="#/scadenze?vista=' + k + '"' + (k === vista ? ' class="on" aria-current="page"' : '') + '>' + t + '</a>').join('') + '</nav>';
   if (vista === 'fatte') {
+    let h = testata('Già pagati e fatti', { indietro: true }) + '<main class="pad">';
     h += ricercaBox('Cerca: luce, assicurazione, un nome');
     const ev = S.eventi.filter(e => e.tipo === 'pagato' || (e.tipo === 'fatto' && e.voceId)).sort(recenti);
     const mesi = {};
@@ -2466,6 +2522,12 @@ function vScadenze(q) {
       '<a class="gi" href="#/gia-fatto' + (pg ? '?servizio=' + pg.id : '') + '">' + ic('plus', 24) + '<span class="row-main"><span class="row-title">Segna una cosa già fatta</span><span class="row-meta">Anche dei mesi passati</span></span>' + ic('chev', 20) + '</a></div>';
     return h + '</main>' + barra('scadenze');
   }
+  // in alto un solo pulsante (Aggiungi); «togli più scadenze» scende in fondo all'elenco
+  let h = testata('Scadenze', mod ? { fine: base } : { aggiungi: '#/aggiungi?da=scadenze', sinistra: '<a class="link-su" href="#/scadenze?vista=fatte">Già pagati e fatti ›</a>' }) + '<main class="pad">';
+  if (mod) h += '<p class="hint" style="margin:0 0 16px">Tocca «Elimina» sulla scadenza da togliere. Per qualche secondo puoi ancora annullare.</p>';
+  const nPosta = coseArrivi().filter(c => c.href && c.href.indexOf('#/arrivo/') === 0).length;
+  h += '<nav class="segm" aria-label="Scadenze">' + [['pagare', 'Da pagare'], ['fare', 'Da fare'], ['posta', 'Posta']].map(([k, t]) => '<a href="#/scadenze?vista=' + k + '"' + (k === vista ? ' class="on" aria-current="page"' : '') + '>' + esc(t) + (k === 'posta' && nPosta ? ' <i class="n-posta">' + nPosta + '</i>' : '') + '</a>').join('') + '</nav>';
+  if (vista === 'posta') return h + contenutoPosta() + '</main>' + barra('scadenze');
   const l = attive().filter(v => vista === 'pagare' ? ePagamento(v) : !ePagamento(v)).sort(perData);
   if (!l.length) h += '<p class="vuoto-lista">' + (vista === 'pagare' ? 'Niente da pagare.' : 'Niente da fare.') + '</p>';
   const scad = l.filter(v => v.prossima < oggi());
@@ -2481,6 +2543,7 @@ function vScadenze(q) {
     const pg = servizioDiTipo('pagamenti');
     if (pg) h += '<a class="btn btn-sm" style="margin-top:24px" href="#/servizio/' + pg.id + '">' + ic('grid', 20) + ' Per sezione: bollette, assicurazioni…</a>';
   }
+  if (!mod) h += '<a class="btn btn-sm" style="margin-top:8px" href="#/scadenze?vista=fatte">' + ic('check', 20) + ' Già pagati e fatti ›</a>';
   if (!mod && l.length) h += '<a class="btn btn-sm" style="margin-top:8px" href="' + base + '&modifica=1">' + ic('trash', 20) + ' Togli più scadenze dall\'elenco</a>';
   return h + '</main>' + barra('scadenze');
 }
@@ -2517,15 +2580,18 @@ azioni['prova-togli'] = async () => {
   avvisa('Esempi tolti');
 };
 
-// Tutto quello che arriva dalla posta della cooperativa, in una pagina.
-function vMail() {
+// Tutto quello che arriva dalla posta della cooperativa: è la scheda «Posta» di Scadenze.
+// 1.6: le cose da controllare sono raggruppate per mittente; il numero è lo stesso di Oggi e della scheda.
+function contenutoPosta() {
   if (collegato() && confArrivi() && !ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
-  let h = testata('Dalla mail', { indietro: true, sub: 'Le bollette arrivano come sempre nella posta della cooperativa. L\'app le legge e le mette in ordine qui.' }) + '<main class="pad">';
+  let h = '<p class="hint" style="margin:0 4px 12px">Le bollette arrivano come sempre nella posta della cooperativa: l\'app le legge e le mette in ordine qui. ' + esc(statoScript()) + '.</p>';
   // «Da controllare» conta le stesse cose di Oggi e Scadenze; le bollette che non sono arrivate stanno a parte
   const tutte = coseArrivi();
   const da = tutte.filter(c => c.href && c.href.indexOf('#/arrivo/') === 0);
   const mancano = tutte.filter(c => !da.includes(c));
-  h += sezione('Da controllare', da.length || null, da.length ? 'amber' : '') + (da.length ? da.map(cosaOggi).join('') : '<p class="vuoto-lista">Niente da controllare.</p>');
+  const perMittente = new Map();
+  for (const c of da) { const k = c.mittente || 'Altri'; (perMittente.get(k) || perMittente.set(k, []).get(k)).push(c); }
+  h += sezione('Da controllare', da.length || null, da.length ? 'amber' : '') + (da.length ? [...perMittente].map(([k, l]) => (perMittente.size > 1 || l.length > 1 ? '<div class="sotto-titolo">' + esc(k) + (l.length > 1 ? ' · ' + l.length : '') + '</div>' : '') + l.map(cosaOggi).join('')).join('') : '<p class="vuoto-lista">Niente da controllare.</p>');
   if (mancano.length) h += sezione('Bollette che non sono arrivate', mancano.length) + mancano.map(cosaOggi).join('');
   const nuove = S.voci.filter(v => eAuto(v) && v.attiva !== false && !v.proposta && !v.scartata && !(v.auto && v.auto.storico) && v.creato && giorniTra(giornoDi(v.creato), oggi()) <= 14)
     .sort((a, b) => (b.creato || '').localeCompare(a.creato || ''));
@@ -2538,7 +2604,7 @@ function vMail() {
   h += '<div class="box" style="margin-top:16px"><h3>Come funziona</h3><ol class="passi"><li><span>Le bollette e le fatture arrivano come sempre nella posta della cooperativa, anche quelle di Tieni il Conto. Nella posta non si cancella e non si sposta niente.</span></li>' +
     '<li><span>Le fatture elettroniche sono sicure: entrano da sole tra le Scadenze. Anche quelle della lavanderia (coopsocialelibera@gmail.com), che finiscono pure in Casa → Lavanderia.</span></li>' +
     '<li><span>Le PEC inoltrate alla posta della cooperativa si leggono qui: l\'app riconosce i solleciti e li mette in rosso in Oggi.</span></li><li><span>Gli avvisi scritti nel testo dell\'email li controllate qui, con «Aggiungi» o «Non serve».</span></li></ol></div>';
-  return h + '</main>' + barra('scadenze');
+  return h;
 }
 function calendario(eventi) {
   const ora = new Date();
@@ -2675,6 +2741,7 @@ function vFormVoce(q) {
     '<main class="pad"><form data-form="voce"' + (v ? ' data-id="' + v.id + '"' : '') + (mod ? ' data-modello="' + mod.id + '"' : '') + ' novalidate>' +
     campo('nome', 'Cosa?', testo('nome', 'nome', v ? v.nome : mod ? mod.nome : (sv && sv.tipo !== 'pagamenti' ? sv.nome : ''), 'maxlength="80" autocomplete="off" placeholder="' + (pag ? 'es. Polizza RC struttura' : 'es. Revisione estintori') + '"'));
   h += campoData('prossima', 'prossima', pag ? 'Entro quando va pagato?' : 'Entro quando?', v ? v.prossima : (pag || mod ? '' : oggi()));
+  h += '<div class="field"><div class="chips"><label><input type="checkbox" name="importante"' + (v && v.importante ? ' checked' : '') + '><span>Importante: compare in Oggi una settimana prima e resta lì finché non è fatta</span></label></div></div>';
   if (libera) h += '<div class="field"><div class="chips"><label><input type="checkbox" name="epag" data-mostra="box-pag box-dom"><span>È un pagamento</span></label></div></div>';
   if (puoPag) h += '<div id="box-pag" class="' + (pag ? '' : 'hidden') + '"><div class="field"><span class="lab">Di che tipo?</span>' + chipsPagamento(pagSel) + '</div>' +
     campo('importo', 'Quanto? (se lo sai)', testo('importo', 'importo', v && v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 450,00"')) + '</div>';
@@ -2714,7 +2781,8 @@ moduli.voce = async form => {
     responsabile: String(fd.get('responsabile') || 'Entrambi'),
     avviso: leggiAvviso(fd),
     chiusura: pag ? 'pagato' : 'fatto',
-    note: String(fd.get('note') || '').trim() || null
+    note: String(fd.get('note') || '').trim() || null,
+    importante: fd.get('importante') === 'on'
   });
   if (pag) {
     // un tipo scritto a mano ("Condominio") resta com'era, se non si sceglie uno dell'elenco
@@ -2957,7 +3025,7 @@ function vOspiti(q) {
     if (rit) pezzi.push(plur(rit, 'cosa in ritardo', 'cose in ritardo'));
     if (pv) pezzi.push((pv.tipo || 'visita') + ' ' + fmt(pv.data));
     if (!pezzi.length) pezzi.push(nf ? plur(nf, 'farmaco in terapia', 'farmaci in terapia') : 'nessuna terapia inserita');
-    return '<a class="row ' + (inRitardo || rit ? 'row-rust' : '') + '" href="#/ospite/' + o.id + '">' + avatar(o) + '<span class="row-main"><span class="row-title">' + esc(o.nome) + '</span><span class="row-meta">' + esc(pezzi.join(' · ')) + '</span></span>' + ic('chev', 20) + '</a>';
+    return '<a class="row ' + (inRitardo || rit ? 'row-rust' : '') + '" href="#/ospite/' + o.id + '">' + avatar(o) + '<span class="row-main"><span class="row-title">' + esc(o.nome) + '</span><span class="row-meta">' + pezzi.map(x => x.indexOf('in ritardo') >= 0 ? '<span class="rit">' + esc(x) + '</span>' : esc(x)).join(' · ') + '</span></span>' + ic('chev', 20) + '</a>';
   }).join('');
   const nEx = S.ospiti.filter(o => o.attivo === false).length;
   if (!ex && nEx) h += '<a class="btn btn-sm" style="margin-top:10px" href="#/ospiti?vista=ex">Non più ospiti (' + nEx + ')</a>';
@@ -3218,7 +3286,7 @@ function vFarmaco(id) {
   else if (s.daRiordinare) avviso += banner(s.bisogno || s.giorni <= 2 ? 'rust' : 'amber', '<b>Da ordinare:</b> restano ' + esc(numIt(s.rimaste) + ' ' + u) + (s.giorni != null ? ', circa ' + plur(s.giorni, 'giorno', 'giorni') : '') + '.' + (f.ordinatoIl ? ' Ordinato ' + fmt(f.ordinatoIl) + '.' : ''));
   const destra = '<a class="pill" href="#/nuovo-farmaco?id=' + f.id + '">' + ic('edit', 20, 2.2) + '<span>Modifica</span></a>';
   const bis = f.giorni === 'bisogno';
-  let h = testata(f.nome, { indietro: true, sub: o ? o.nome : '', destra }) + '<main class="pad">' + avviso + '<div class="card">' +
+  let h = testata(f.nome, { indietro: true, sub: o ? o.nome : '', destra }) + '<main class="pad">' + avviso + (cambioRecente(f) ? '<p class="cambio-ter" style="margin:0 0 12px">' + ic('warn', 16, 2.4) + esc(cambioRecente(f)) + '</p>' : '') + '<div class="card">' +
     (f.dose ? '<div class="kv"><span class="k">Prescrizione</span><span class="v">' + esc(f.dose) + '</span></div>' : '') +
     (IN_TERAPIA(f) ? '<div class="kv"><span class="k">Quando</span><span class="v">' + esc(descOrari(f)) + '</span></div>' : '') +
     (IN_TERAPIA(f) ? '<div class="kv"><span class="k">Ogni volta</span><span class="v">' + esc(quantita(f.qta, u)) + '</span></div>' : '') +
@@ -3482,13 +3550,13 @@ function vGiro(data, hhmm, q) {
       if (sm) {
         const quando = sm.quando ? oraDi(sm.quando) : '';
         const come = sm.segnataDopo ? 'data in orario, segnata alle ' + quando : sm.fuoriOrario === 'ritardo' ? 'data in ritardo, alle ' + quando : sm.fuoriOrario === 'anticipo' ? 'data in anticipo, alle ' + quando : quando ? 'segnata alle ' + quando : '';
-        return '<div class="dose ' + (sm.esito === 'dato' ? 'ok' : 'no') + '"><div class="testa"><div style="flex:1"><div class="nome">' + esc(f.nome) + '</div><div class="quanto">' + quanto + '</div></div></div>' +
+        return '<div class="dose ' + (sm.esito === 'dato' ? 'ok' : 'no') + '"><div class="testa"><div style="flex:1"><div class="nome">' + esc(f.nome) + '</div><div class="quanto">' + quanto + '</div>' + rigaCambio(f, data) + '</div></div>' +
           '<div class="esito">' + (sm.esito === 'dato' ? '✓ Dato' : '✗ Non dato' + (sm.motivo ? ': ' + esc(sm.motivo.toLowerCase()) : '')) + (sm.chi ? ' da ' + esc(sm.chi) : '') +
           (come || sm.nota ? '<small>' + esc([come, sm.nota].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>' +
           '<button class="btn btn-sm" data-action="annulla-somm" data-id="' + sm.id + '">Correggi</button></div>';
       }
       const s2 = f.eliminato ? null : scorta(f);
-      return '<div class="dose"><div class="testa"><div style="flex:1"><div class="nome">' + esc(f.nome) + '</div><div class="quanto">' + quanto + '</div>' +
+      return '<div class="dose"><div class="testa"><div style="flex:1"><div class="nome">' + esc(f.nome) + '</div><div class="quanto">' + quanto + '</div>' + rigaCambio(f, data) +
         (f.note ? '<div class="quanto">' + esc(f.note) + '</div>' : '') + (s2 && s2.finito ? '<div class="quanto t-rust">Scorta finita secondo l\'app</div>' : '') + '</div></div>' +
         (futuro ? '' : '<div class="bottoni"><button class="btn btn-ok" data-action="dato" data-f="' + f.id + '" data-d="' + data + '" data-ora="' + ora + '">' + ic('check', 21, 2.6) + ' Dato</button>' +
           '<a class="btn" href="#/nondato?f=' + f.id + '&d=' + data + '&o=' + ora.replace(':', '') + '">Non dato</a></div>') + '</div>';
@@ -3543,9 +3611,16 @@ async function controllaOrario(fs, d, ora, singolo) {
 // lo si dice chiaramente e non si segna una seconda volta: il registro resta quello di chi l'ha data.
 async function giaSegnataDaAltri(fs, d, ora) {
   const gia = () => fs.map(f => ({ f, sm: trova('somministrazioni', smId(f, d, ora)) })).filter(x => x.sm);
-  let l = gia();
-  if (!l.length && collegato()) { await aggiornaPrima(3000); l = gia(); }
-  if (!l.length) return false;
+  let l = gia(), agg = null;
+  if (!l.length && collegato()) { agg = await aggiornaPrima(3000); l = gia(); }
+  if (!l.length) {
+    // 1.6: senza internet non si sa se un collega l'ha appena data: lo si dice, come per «Pagato»
+    if (agg && (agg.stato === 'rete' || agg.stato === 'errore')) {
+      const una = fs.length === 1;
+      if (!(await conferma('Senza internet', 'Non posso controllare se un collega ' + (una ? 'l\'ha' : 'le ha') + ' appena ' + (una ? 'data' : 'date') + '. Se hai un dubbio, chiediglielo prima.', una ? 'Sì, la segno' : 'Sì, le segno', { no: 'No, chiedo prima' }))) return true;
+    }
+    return false;
+  }
   render();
   const chi = x => x.sm.chi === utente() ? 'te' : (x.sm.chi || 'un collega');
   await chiedi({ titolo: l.length === 1 ? 'È già stata segnata' : 'Sono già state segnate', icona: 'warn', tono: 'rust',
@@ -3567,7 +3642,7 @@ azioni.dato = async el => {
   await dopoSomm(d, ora);
   render();
   // un tocco sbagliato si annulla subito, senza lasciare traccia
-  avvisa('Dato: ' + f.nome, async () => { await togli('somministrazioni', x.id); dopoModifica(); render(); avvisa('Tolto: ' + f.nome + ' è di nuovo da dare'); });
+  avvisa('Dato: ' + f.nome, async () => { await togli('somministrazioni', x.id); dopoModifica(); render(); avvisa('Tolto: ' + f.nome + ' è di nuovo da dare'); }, 'Annulla dato');
 };
 azioni['tutti-dati'] = async el => {
   const o = ospite(el.dataset.o);
@@ -3608,7 +3683,8 @@ azioni['annulla-somm'] = async el => {
 azioni['dato-bisogno'] = async el => {
   const f = farmaco(el.dataset.f);
   if (!f) return;
-  await aggiornaPrima(3000);   // l'ultima volta e quante oggi: anche quelle segnate dagli altri telefoni
+  const agg = await aggiornaPrima(3000);   // l'ultima volta e quante oggi: anche quelle segnate dagli altri telefoni
+  const senzaRete = agg && (agg.stato === 'rete' || agg.stato === 'errore');
   const l = dosiBisogno(f);
   const oggiN = l.filter(x => x.data === oggi()).length;
   const ultima = l[0];
@@ -3620,7 +3696,8 @@ azioni['dato-bisogno'] = async el => {
   const r = await chiedi({ titolo: 'Dato adesso?', icona: att.length ? 'warn' : 'pill', tono: att.length ? 'rust' : '',
     testo: '<p><b>' + esc(f.nome) + '</b> a <b>' + esc(o ? o.nome : '') + '</b>: ' + esc(quantoOgniVolta(f)) + (f.dose ? ' — ' + esc(f.dose) : '') + '.</p>' +
       '<p>' + esc(ultima ? 'Ultima volta: ' + fmtGiorno(ultima.data).toLowerCase() + ' alle ' + fmtOra(ultima.ora) + (ultima.chi ? ' (' + ultima.chi + ')' : '') + ' · oggi ' + plur(oggiN, 'volta', 'volte') : 'Non è ancora mai stata data.') + '</p>' +
-      (att.length ? '<span class="att">' + att.map(esc).join('<br>') + '</span>' : ''),
+      (att.length ? '<span class="att">' + att.map(esc).join('<br>') + '</span>' : '') +
+      (senzaRete ? '<p class="att">Senza internet non posso sapere se un collega l\'ha data da poco: se hai un dubbio, chiediglielo prima.</p>' : ''),
     campo: att.length ? { etichetta: 'Perché la dai lo stesso?', ph: 'es. sentito il medico alle 15', obbligatorio: true, errore: 'Scrivi perché (es. chi l\'ha autorizzata).' } : null,
     scelte: [{ valore: true, testo: att.length ? 'La do lo stesso' : 'Sì, l\'ho data adesso', tipo: att.length ? 'danger' : 'ok' }], annulla: 'No, lascia stare' });
   if (!r) return;
@@ -3978,7 +4055,7 @@ azioni['elimina-misura'] = async el => {
 
 function vServizi(q) {
   const mod = q.get('modifica') === '1';
-  let h = testata('Casa', mod ? { fine: '#/casa', sub: 'Tocca un riquadro per rinominarlo, − per toglierlo, le frecce per spostarlo.' } : { modifica: '#/casa?modifica=1', aggiungi: '#/aggiungi?da=casa', sub: 'Le cose di tutti i giorni' }) + '<main class="pad"><div class="tiles">';
+  let h = testata('Casa', mod ? { fine: '#/casa', sub: 'Tocca un riquadro per rinominarlo, − per toglierlo, le frecce per spostarlo.' } : { aggiungi: '#/aggiungi?da=casa', sub: 'Le cose di tutti i giorni' }) + '<main class="pad"><div class="tiles">';
   const lista = serviziOrdinati();
   h += lista.map((sv, i) => {
     const info = riassuntoServizio(sv);
@@ -4287,7 +4364,7 @@ function vVocePagamento(v) {
   h += '<div class="hero ' + (q.cls === 'rust' && !chiusa && !v.domiciliato ? 'rust' : '') + '">' + bloccoData(v.prossima, chiusa ? 'grigia' : undefined) +
     '<div style="min-width:0"><div class="h-importo">' + esc(v.importo != null ? euro(v.importo) : 'Importo da vedere') + '</div>' +
     '<div class="h-sub"><span class="quando-scade ' + (chiusa ? '' : q.cls) + '">' + esc(chiusa ? 'Chiuso' + (v.chiusaIl ? ' il ' + fmtD(v.chiusaIl) : '') : q.t) + '</span></div>' +
-    '<div class="hint" style="margin-top:2px">' + esc((chiusa ? 'Era per ' : 'Scadenza: ') + fmtLungo(v.prossima)) + '</div></div></div>';
+    (chiusa ? '<div class="hint" style="margin-top:2px">' + esc('Era per ' + fmtLungo(v.prossima)) + '</div>' : '') + '</div></div>';
   if (v.auto) h += banner(etichetteAuto(v).length ? 'amber' : '', '<b>' + (v.auto.collegata ? 'È arrivata la fattura' : 'Arrivata da sola') + '</b> da ' + esc(nomeBreve(v.auto.fornitore)) +
     (v.auto.numero ? ' (n. ' + esc(v.auto.numero) + ')' : '') + (etichetteAuto(v).length ? ': ' + esc(etichetteAuto(v).join(', ')) + '.' : '.') +
     (v.auto.alta ? ' Di solito circa ' + esc(euro(v.auto.alta)) + '.' : ''), 'info');
@@ -5559,14 +5636,18 @@ function vImpostazioni() {
     tipiAvvisiBox() +
     '<div class="chips" style="margin-top:12px"><label><input type="checkbox" name="discreti-set"' + (S.kv.avvisiDiscreti ? ' checked' : '') + '><span>Avvisi discreti: non mostrare il testo dei messaggi</span></label></div></div>';
   let altre = '';
-  altre += '<div class="box"><h3>Copia di sicurezza</h3><p class="hint" style="margin:0 0 10px">Ultima copia: <b>' + esc(S.kv.ultimoBackup ? fmtLungo(S.kv.ultimoBackup) : 'mai') + '</b>. Salvala sul PC della comunità o in una cartella sicura: contiene dati sanitari, non mandarla in chat.</p>' +
-    '<div class="actions" style="margin-top:0"><button class="btn btn-sm btn-primary" data-action="esporta">Salva una copia</button>' +
-    '<label class="btn btn-sm" style="position:relative;overflow:hidden">Ripristina da una copia<input type="file" name="importa" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div></div>';
+  // 1.6: di serie la copia «chiusa» con il codice della comunità (prima era un file leggibile da chiunque)
+  const copiaChiusa = !!S.kv.syncCodice;
+  altre += '<div class="box"><h3>Copia di sicurezza</h3><p class="hint" style="margin:0 0 10px">Ultima copia: <b>' + esc(S.kv.ultimoBackup ? fmtLungo(S.kv.ultimoBackup) : 'mai') + '</b>. ' +
+    (copiaChiusa ? 'La copia è <b>chiusa con il codice della comunità</b>: senza il codice nessuno la può leggere. Salvala sul PC della comunità.' : 'Contiene dati sanitari <b>leggibili da chiunque</b>: tienila in un posto chiuso e non mandarla in chat.') + '</p>' +
+    '<div class="actions" style="margin-top:0"><button class="btn btn-sm btn-primary" data-action="esporta">' + (copiaChiusa ? 'Salva una copia chiusa' : 'Salva una copia') + '</button>' +
+    '<label class="btn btn-sm" style="position:relative;overflow:hidden">Ripristina da una copia<input type="file" name="importa" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>' +
+    (copiaChiusa ? '<button class="link-btn" style="width:100%" data-action="esporta-aperta">Copia leggibile senza codice…</button>' : '') + '</div>';
   altre += '<div class="box"><h3>Riquadri della Casa</h3><p class="hint" style="margin:0 0 10px">Rinomina, sposta, togli o aggiungi i riquadri (vale per tutti i telefoni collegati).</p><a class="btn btn-sm" href="#/casa?modifica=1">' + ic('edit', 20) + ' Cambia i riquadri</a></div>';
   const esempio = datiDiEsempio();
   if (esempio.length) altre += '<div class="box"><h3>Dati di esempio</h3><p class="hint" style="margin:0 0 10px">Ci sono ' + plur(esempio.length, 'cosa di esempio', 'cose di esempio') + ' (ospiti, terapie, scadenze inventate). Toglierle non tocca i dati veri.</p><button class="btn btn-sm" data-action="togli-esempio">Togli i dati di esempio</button></div>';
   else if (!collegato()) altre += '<div class="box"><h3>Dati di esempio</h3><p class="hint" style="margin:0 0 10px">Ospiti, terapie, scadenze inventate, per provare.</p><button class="btn btn-sm" data-action="carica-esempio">Carica dati di esempio</button></div>';
-  altre += '<div class="box"><h3>Cancella tutto</h3><p class="hint" style="margin:0 0 10px">Toglie tutti i dati da questo telefono. Prima salva una copia.</p><button class="btn btn-sm btn-danger" data-action="cancella-tutto">Cancella tutti i dati</button></div>';
+  altre += '<div class="box"><h3>Cancella i dati da questo telefono</h3><p class="hint" style="margin:0 0 10px">' + (collegato() ? 'Toglie i dati solo da questo telefono e lo scollega: gli altri telefoni e il servizio non perdono niente.' : 'Toglie tutti i dati da questo telefono, che non è collegato: senza una copia non si recuperano.') + '</p><button class="btn btn-sm btn-danger" data-action="cancella-tutto">' + (collegato() ? 'Cancella i dati solo da questo telefono' : 'Cancella tutti i dati') + '</button></div>';
   h += altreOpzioni('<div style="display:flex;flex-direction:column;gap:9px">' + altre + '</div>', 'Altre impostazioni: PIN, copie, riquadri, dati di prova');
   h += '<div style="text-align:center;margin:16px 0 4px">' + effieSvg(44) + '</div><p class="hint" style="text-align:center;margin:0 0 10px">Kenosis · versione ' + VERSIONE + '<br>' +
     (collegato() ? 'I dati sono su questo dispositivo e, cifrati, nello spazio condiviso.' : 'I dati restano solo su questo dispositivo.') + '</p>';
@@ -5596,7 +5677,9 @@ azioni['attiva-notifiche'] = async () => {
   if (p === 'granted') {
     await registraAvvisiBackground();
     if (collegato()) await aggiornaDispositivo(true).catch(() => {});
-    avvisa('Notifiche attive');
+    AVV.caricato = false;
+    // 1.6: se il telefono non ha dato l'indirizzo per gli avvisi, non si dice «attive»
+    avvisa(collegato() && SY.push === false ? 'Il telefono non ha ancora dato l\'indirizzo per gli avvisi: chiudi e riapri Kenosis dalla Home, poi riprova' : 'Notifiche attive');
   } else avvisa('Notifiche non attivate');
   render();
 };
@@ -5604,7 +5687,11 @@ azioni['prova-notifica'] = async () => {
   if (!('Notification' in window) || Notification.permission !== 'granted') { avvisa('Prima attiva le notifiche'); return; }
   await mostraNotifica('Kenosis', 'Le notifiche funzionano su questo telefono.');
 };
-azioni.esporta = async () => { await esportaCopia(); };
+azioni.esporta = async () => { await esportaCopia(S.kv.syncCodice ? { codice: S.kv.syncCodice } : {}); };
+azioni['esporta-aperta'] = async () => {
+  if (!(await conferma('Copia leggibile da chiunque?', 'Dentro ci sono terapie, messaggi privati e le chiavi di Drive e posta, senza nessuna protezione: chi trova il file legge tutto. La copia chiusa invece si apre solo con il codice.', 'Sì, la voglio leggibile', { pericolo: true }))) return;
+  await esportaCopia();
+};
 // I dati di esempio: segnati come tali (o, nelle versioni vecchie, con "(esempio)" nel testo) e tutto ciò che li riguarda.
 function datiDiEsempio() {
   const ha = x => /\(esempio\)/.test(JSON.stringify(Object.assign({}, x, { blob: undefined, foto: undefined })));
@@ -5637,8 +5724,12 @@ azioni['carica-esempio'] = async () => {
   vai('#/oggi');
 };
 azioni['cancella-tutto'] = async () => {
-  const r = await chiedi({ titolo: 'Cancellare tutti i dati da questo telefono?', icona: 'warn', tono: 'rust',
-    testo: '<p>' + (collegato() ? 'Il telefono verrà anche scollegato: i dati nello spazio condiviso restano e gli altri non perdono niente.' : '<b>Questo telefono non è collegato:</b> senza una copia di sicurezza i dati non si recuperano più.') + '</p>',
+  // 1.6: come «Togli Kenosis da qui», prima le modifiche non ancora partite (prima si perdevano senza dirlo)
+  if (collegato()) { try { await sincronizza(); if (SY.inCoda) await sincronizza(); } catch (e) { /* sotto si controlla */ } await contaCoda(); }
+  const n = collegato() ? SY.inCoda : 0;
+  if (n) { avvisa(plur(n, 'modifica non è ancora partita', 'modifiche non sono ancora partite') + ': aspetta di avere internet e riprova'); return; }
+  const r = await chiedi({ titolo: 'Cancellare i dati solo da questo telefono?', icona: 'warn', tono: 'rust',
+    testo: '<p>' + (collegato() ? 'Il telefono verrà anche scollegato. Tutte le modifiche sono già partite: nello spazio condiviso restano e gli altri non perdono niente.' : '<b>Questo telefono non è collegato:</b> senza una copia di sicurezza i dati non si recuperano più.') + '</p>',
     campo: { etichetta: 'Per confermare scrivi CANCELLA', ph: 'CANCELLA', controlla: t => t.trim().toUpperCase() === 'CANCELLA' ? '' : 'Scrivi CANCELLA, tutto attaccato.' },
     scelte: [{ valore: true, testo: 'Cancella tutto', tipo: 'danger' }], annulla: 'No, lascia stare' });
   if (!r) return;
@@ -5683,7 +5774,7 @@ async function esportaCopia(opz = {}) {
       }
     } else contenuto[s] = S[s];
   }
-  const nome = (opz.codice ? 'kenosis-ultima-copia-' : 'kenosis-copia-') + oggi() + '.json';
+  const nome = opz.nome || ((opz.codice ? (opz.ultima ? 'kenosis-ultima-copia-' : 'kenosis-copia-chiusa-') : 'kenosis-copia-') + oggi() + '.json');
   const testo = JSON.stringify(opz.codice ? await chiudiCopia(JSON.stringify(contenuto), opz.codice) : contenuto);
   const blob = new Blob([testo], { type: 'application/json' });
   // Sul telefono si usa "Condividi → Salva su File": così si sa se la copia è stata salvata davvero.
@@ -5722,11 +5813,16 @@ async function importaCopia(file) {
   try { j = JSON.parse(await file.text()); } catch (e) { avvisa('Questo file non è una copia valida'); return; }
   if (!j || j.app !== 'kenosis') { avvisa('Questo file non è una copia di Kenosis'); return; }
   // la copia «chiusa» (quella fatta prima di cancellare tutto) si apre con il codice di quel momento
+  if (j.formato === 'copia-chiusa' && S.kv.syncCodice) { try { j = await apriCopia(j, S.kv.syncCodice); } catch (e) { /* codice di un altro momento: lo si chiede */ } }
   if (j.formato === 'copia-chiusa') {
-    const r = await chiedi({ titolo: 'Copia chiusa con il codice', icona: 'lock', testo: '<p>Scrivi il codice della comunità di quando è stata fatta la copia (' + esc(fmtLungo(giornoDi(j.creato || adesso()))) + ').</p>',
+    const r = await chiedi({ titolo: 'Copia chiusa con il codice', icona: 'lock', testo: '<p>Scrivi il codice della comunità di quando è stata fatta la copia (' + esc(fmtLungo(giornoDi(j.creato || adesso()))) + '). Va bene anche con gli spazi al posto dei trattini.</p>',
       campo: { etichetta: 'Codice', obbligatorio: true, errore: 'Scrivi il codice.' }, scelte: [{ valore: true, testo: 'Apri la copia', tipo: 'primary' }] });
     if (!r) return;
-    try { j = await apriCopia(j, r.nota); } catch (e) { avvisa('Non è il codice giusto per questa copia'); return; }
+    // 1.6: si prova il codice come lo scrive il telefono (trattini, minuscole) e poi com'è stato scritto
+    let aperta = null;
+    for (const c of [...new Set([normCodice(r.nota), String(r.nota)])]) { try { aperta = await apriCopia(j, c); break; } catch (e) { /* la forma dopo */ } }
+    if (!aperta) { avvisa('Non è il codice giusto per questa copia'); return; }
+    j = aperta;
   }
   // Prima si controlla e si prepara tutto: se qualcosa non va, i dati attuali restano intatti.
   const nuovi = {};
@@ -5747,8 +5843,22 @@ async function importaCopia(file) {
   } catch (e) { avvisa('La copia è rovinata: non ho cambiato niente'); return; }
   const quando = j.creato ? fmtLungo(giornoDi(j.creato)) : 'data sconosciuta';
   const n = STORES_CONDIVISI.reduce((a, s) => a + nuovi[s].length, 0);
-  if (!(await conferma('Ripristinare la copia del ' + quando + '?', 'Contiene ' + n + ' elementi. I dati attuali su questo telefono verranno sostituiti.' +
-    (collegato() ? '\n\nATTENZIONE: il telefono è collegato, quindi la copia sostituirà i dati anche sugli ALTRI telefoni. Quello che è stato segnato dopo il ' + quando + ' andrà perso.' : ''), 'Sì, ripristina', { pericolo: true }))) return;
+  // 1.6: prima di un ripristino si dice quante cose spariscono o tornano indietro, si scrive RIPRISTINA
+  // e si salva una copia di come sono i dati adesso (prima bastava un «Sì», e senza rete di sicurezza)
+  let spariscono = 0, indietro = 0, adessoN = 0;
+  for (const s of STORES_CONDIVISI) {
+    const inCopia = new Map(nuovi[s].map(o => [o.id, o]));
+    for (const o of S[s]) { adessoN++; const c = inCopia.get(o.id); if (!c) spariscono++; else if ((o.agg || '') > (c.agg || '')) indietro++; }
+  }
+  const quanto = [spariscono ? plur(spariscono, 'cosa che oggi c\'è sparirà', 'cose che oggi ci sono spariranno') : '', indietro ? plur(indietro, 'cosa tornerà', 'cose torneranno') + ' com\'era il ' + quando : ''].filter(Boolean).join('; ');
+  const rr = await chiedi({ titolo: 'Ripristinare la copia del ' + quando + '?', icona: 'warn', tono: 'rust',
+    testo: '<p>Contiene ' + plur(n, 'elemento', 'elementi') + '. ' + (quanto ? '<b>' + esc(quanto[0].toUpperCase() + quanto.slice(1)) + '.</b>' : 'I dati di adesso verranno sostituiti.') + '</p>' +
+      (collegato() ? '<p><b>Il telefono è collegato:</b> la copia sostituirà i dati anche sugli altri telefoni.</p>' : '') +
+      (adessoN ? '<p>Prima salvo una copia di come sono i dati adesso, così si può tornare indietro.</p>' : ''),
+    campo: { etichetta: 'Per confermare scrivi RIPRISTINA', ph: 'RIPRISTINA', controlla: t => t.trim().toUpperCase() === 'RIPRISTINA' ? '' : 'Scrivi RIPRISTINA, tutto attaccato.' },
+    scelte: [{ valore: true, testo: adessoN ? 'Salva la copia di adesso e ripristina' : 'Ripristina', tipo: 'danger' }], annulla: 'No, lascia stare' });
+  if (!rr) return;
+  if (adessoN && !(await esportaCopia(Object.assign({ nome: 'kenosis-prima-del-ripristino-' + oggi() + '.json' }, S.kv.syncCodice ? { codice: S.kv.syncCodice } : {})))) { avvisa('Senza la copia di adesso non ripristino niente'); return; }
   const prima = {};
   for (const s of STORES_CONDIVISI) prima[s] = S[s].slice();
   const scrivi = async dati => {
@@ -5866,12 +5976,12 @@ function vAccedi() {
         err + '<div class="actions"><button class="btn btn-primary btn-grande" data-action="acc-crea">' + ic('lock', 22) + ' Usa ' + esc(nomeSblocco()) + '</button></div>' +
         '<p class="hint" style="text-align:center">Il telefono potrebbe chiederti di salvare una «passkey»: tocca <b>Continua</b>. È solo il modo per usare ' + esc(nomeSblocco()) + ' qui.</p>' +
         (ACC.puoiPin ? '<button class="btn" data-action="acc-usa-pin">Usa un PIN</button>' : '') +
-        (collegato() ? '<p class="hint" style="text-align:center">Su un telefono collegato agli altri la protezione è obbligatoria: apre i dati di tutta la comunità.</p>' : '<button class="link-btn" data-action="acc-senza">Più tardi</button>') + '</main>';
+        (collegato() ? '<p class="hint" style="text-align:center">Su un telefono collegato agli altri la protezione è obbligatoria: apre i dati di tutta la comunità.</p><button class="link-btn" data-action="acc-cambia">Indietro</button>' : '<button class="link-btn" data-action="acc-senza">Più tardi</button>') + '</main>';
     }
     return '<main class="accesso">' + testaAccesso('Proteggi Kenosis', 'Questo telefono non permette di usare il volto o l\'impronta qui: scegli un PIN di 4 cifre.') +
       '<form data-form="acc-pin-nuovo" novalidate>' + campo('pin', 'PIN', '<input type="password" id="f-pin" name="pin" inputmode="numeric" autocomplete="off" maxlength="8">') +
       campo('pin2', 'Ripeti il PIN', '<input type="password" id="f-pin2" name="pin2" inputmode="numeric" autocomplete="off" maxlength="8">') + err +
-      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">Salva il PIN</button></div></form>' + (collegato() ? '' : '<button class="link-btn" data-action="acc-senza">Più tardi</button>') + '</main>';
+      '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">Salva il PIN</button></div></form>' + (collegato() ? '<button class="link-btn" data-action="acc-cambia">Indietro</button>' : '<button class="link-btn" data-action="acc-senza">Più tardi</button>') + '</main>';
   }
   // chi sei?
   const persone = UTENTI.map(n => '<button class="persona" data-action="acc-chi" data-nome="' + esc(n) + '">' + avatar(n) + '<b>' + esc(n) + '</b>' + (protezioneDi(n) ? ic('lock', 20) : '') + '</button>').join('');
@@ -5897,8 +6007,33 @@ function vSblocca(nome, scelta) {
   return h + '</main>';
 }
 azioni['acc-passo'] = el => { ACC.passo = el.dataset.p; ACC.errore = ''; render(); };
-azioni['acc-chi'] = el => {
+// 1.6: su un telefono collegato, per creare la protezione di chi qui non ce l'ha (o di un account nuovo) serve il
+// codice della comunità, oppure lo sblocco di chi su questo telefono è già protetto. Prima bastava «Cambia persona»
+// per entrare senza PIN né Face ID e farsi mostrare il codice della comunità.
+async function permessoNuovaPersona(nome) {
+  if (!collegato()) return true;
+  const protetti = UTENTI.filter(n => n !== nome && protezioneDi(n));
+  if (!protetti.length) return true;
+  const chi = protetti[0];
+  const r = await chiedi({ titolo: 'Serve un permesso', icona: 'lock',
+    testo: '<p>Su questo telefono entra già ' + esc(elencoNomi(protetti)) + '. Per aggiungere ' + esc(nome) + ' scrivi il codice della comunità, oppure fatti sbloccare da ' + esc(chi) + '.</p>',
+    campo: { etichetta: 'Codice della comunità', ph: 'es. ulivo-mare-pane-sole-47', controlla: (t, v) => v === 'sblocco' || t ? '' : 'Scrivi il codice.' },
+    scelte: [{ valore: 'codice', testo: 'Continua', tipo: 'primary' }, { valore: 'sblocco', testo: 'Sblocca come ' + chi }], annulla: 'Indietro' });
+  if (!r) return false;
+  if (r.valore === 'sblocco') {
+    if (protezioneDi(chi) === 'faceid') { try { await FACEID.verifica(accesso().chiavi[chi]); return true; } catch (e) { avvisa('Non ti ho riconosciuto'); return false; } }
+    const p = await chiedi({ titolo: 'Il PIN di ' + chi, icona: 'lock', testo: '<p>Scrivi il PIN di ' + esc(chi) + '.</p>',
+      campo: { etichetta: 'PIN', tipo: 'pin', obbligatorio: true, errore: 'Scrivi il PIN.' }, scelte: [{ valore: true, testo: 'Continua', tipo: 'primary' }] });
+    if (!p) return false;
+    if (!(await pinGiusto(accesso().pin[chi], p.nota))) { avvisa('PIN sbagliato'); return false; }
+    return true;
+  }
+  if (!S.kv.syncCodice || normCodice(r.nota) !== normCodice(S.kv.syncCodice)) { avvisa('Codice sbagliato'); return false; }
+  return true;
+}
+azioni['acc-chi'] = async el => {
   const n = el.dataset.nome;
+  if (!protezioneDi(n) && !(await permessoNuovaPersona(n))) return;
   Object.assign(ACC, { chi: n, errore: '' });
   ACC.passo = protezioneDi(n) ? 'verifica' : !collegato() ? 'collega' : 'proteggi';
   render();
@@ -5960,6 +6095,7 @@ moduli['acc-nuovo'] = async form => {
   const nome = String(new FormData(form).get('nome') || '').trim().replace(/\s+/g, ' ');
   if (nome.length < 2) { errore('err-nome', 'Scrivi il nome.'); return; }
   if (UTENTI.some(n => semplifica(n) === semplifica(nome))) { errore('err-nome', 'C\'è già qualcuno con questo nome.'); return; }
+  if (!(await permessoNuovaPersona(nome))) return;
   await salva('persone', { id: 'pers' + uid(), tipo: 'persona', nome: nome.charAt(0).toUpperCase() + nome.slice(1), creato: adesso() });
   Object.assign(ACC, { chi: UTENTI.find(n => semplifica(n) === semplifica(nome)), errore: '' });
   ACC.passo = !collegato() ? 'collega' : 'proteggi';
@@ -6703,7 +6839,7 @@ function vCollegamenti(q) {
       (k === 'posta' && confArrivi() ? '<div class="two"><button class="btn btn-sm" data-action="copia-script" data-file="Kenosis-fatture.gs">' + ic('doc', 20) + ' Copia lo script</button><button class="btn btn-sm" data-action="manda-script" data-file="Kenosis-fatture.gs">' + ic('share', 20) + ' Mandalo al computer</button></div>' : '') +
       (k === 'posta' && !confArrivi() ? '<a class="btn btn-sm" href="#/impostazioni">Accendi la lettura della posta</a>' : '') + '</div></details>';
   }).join('') + '</div><p class="hint" style="margin:8px 4px 0">Si fanno una volta sola, dal computer. Rita e Michele non devono toccarle.</p>';
-  if (collegato() && AZZERA_PRONTO) h += sezione('Emergenza', null, 'rust') + '<div class="group"><a class="gi rosso" href="#/azzera">' + ic('trash', 22, 2.2) + '<span class="row-main"><span class="row-title">Cancella tutti i dati</span><span class="row-meta">Da tutti i telefoni e dal servizio. Chiede ' + esc(comeConfermi()) + ' e una parola.</span></span>' + ic('chev', 20) + '</a></div>';
+  if (collegato() && AZZERA_PRONTO) h += sezione('Emergenza', null, 'rust') + '<div class="group"><a class="gi rosso" href="#/azzera">' + ic('trash', 22, 2.2) + '<span class="row-main"><span class="row-title">Cancella tutto, per tutti</span><span class="row-meta">Da tutti i telefoni e dal servizio. Chiede ' + esc(comeConfermi()) + ' e una parola.</span></span>' + ic('chev', 20) + '</a></div>';
   return h + '</main>' + barra('');
 }
 
@@ -6711,11 +6847,11 @@ function vCollegamenti(q) {
 const AZZERA_PRONTO = true;
 const AZZ = { copia: null, scelta: null };   // copia: true = l'ultima copia è stata salvata in questa visita
 function vAzzera() {
-  if (!collegato()) return testata('Cancella tutti i dati', { indietro: true }) + '<main class="pad">' + banner('amber', 'Questo telefono non è collegato: per cancellare i dati da tutti i telefoni serve il collegamento. Per cancellare solo da qui c\'è Impostazioni → «Togli Kenosis da qui».', 'info') + '</main>' + barra('');
-  let h = testata('Cancella tutti i dati', { indietro: true }) + '<main class="pad">';
+  if (!collegato()) return testata('Cancella tutto, per tutti', { indietro: true }) + '<main class="pad">' + banner('amber', 'Questo telefono non è collegato: per cancellare i dati da tutti i telefoni serve il collegamento. Per cancellare solo da qui c\'è Impostazioni → «Togli Kenosis da qui».', 'info') + '</main>' + barra('');
+  let h = testata('Cancella tutto, per tutti', { indietro: true }) + '<main class="pad">';
   h += banner('rust', '<b>Si cancella tutto, per sempre:</b> scadenze, pagamenti, ospiti, terapie, diario, messaggi, documenti e posta arrivata. Da questo telefono, dal servizio e da tutti gli altri telefoni.', 'warn');
   h += sezione('Cosa succede') + '<ol class="passi" style="margin:0 4px">' +
-    '<li><span>Il servizio si svuota: dati, file, posta in arrivo e copie della notte.</span></li>' +
+    '<li><span>Il servizio si svuota: dati, file e posta in arrivo. Le copie della notte restano 7 giorni, chiuse con il codice di adesso, poi spariscono da sole.</span></li>' +
     '<li><span>Gli altri telefoni, appena si collegano, cancellano tutto e chiedono il codice nuovo.</span></li>' +
     '<li><span>Si riparte da zero, senza dati di esempio: crei un codice nuovo e lo dai ai colleghi. Anche lo script della posta va ricollegato.</span></li>' +
     '<li><span>L\'app 0.7 non lo sa: se c\'è ancora su qualche telefono, toglila dalla schermata Home.</span></li></ol>';
@@ -6739,7 +6875,7 @@ moduli.azzera = async form => {
   // 1) l'ultima copia: un tocco a parte (sul telefono «Salva su File» vuole un tocco suo)
   if (vuoleCopia && !AZZ.copia) {
     if (!S.kv.syncCodice) { avvisa('Il codice non è salvato su questo telefono: scegli «Nessuna copia» o cancella da un altro telefono'); return; }
-    const fatta = await esportaCopia({ codice: S.kv.syncCodice });
+    const fatta = await esportaCopia({ codice: S.kv.syncCodice, ultima: true });
     // il riquadro verde «Ultima copia salvata» dice già tutto: il messaggio in basso coprirebbe il pulsante per cancellare
     if (fatta) { AZZ.copia = true; formSporco = false; render(); document.getElementById('toast').classList.remove('show'); }
     return;
@@ -6807,18 +6943,24 @@ function vAvvisi() {
     ['Il servizio conosce questo telefono', collegato() && (AVV.sub === true || SY.push === true), !collegato() ? '—' : AVV.sub === true || SY.push === true ? 'sì' : AVV.caricato ? 'no' : 'controllo…'],
     ['Il servizio si sveglia da solo', giroOk, !collegato() ? '—' : giroOk ? 'ultimo giro ' + tempoFa(AVV.giro) : AVV.errore === 'vecchio' ? 'servizio da aggiornare' : AVV.errore === 'rete' ? 'non risponde' : AVV.caricato ? (AVV.giro ? 'fermo da ' + tempoFa(AVV.giro).replace(/ fa$/, '') : 'mai') : 'controllo…']
   ];
+  // 1.6: «Tutto a posto» solo se ogni controllo è verde; se il servizio non ha l'indirizzo del telefono lo si dice
+  // chiaramente, con «Sistema gli avvisi». Su iPhone fuori dalla Home il motivo vero è la Home, non il permesso.
+  const senzaIndirizzo = perm === 'granted' && home && collegato() && AVV.caricato && !AVV.errore && !(AVV.sub === true || SY.push === true);
   let msg;
-  if (perm !== 'granted') msg = ['rust', '<b>Il telefono non ha dato il permesso.</b> Tocca «Attiva gli avvisi» qui sotto e scegli «Consenti».' + (perm === 'denied' ? ' Se è bloccato, va riattivato dalle impostazioni del telefono, alla voce Notifiche.' : '')];
-  else if (!home) msg = ['rust', '<b>Su iPhone gli avvisi arrivano solo se Kenosis è aperta dalla schermata Home.</b> In Safari tocca Condividi, poi «Aggiungi alla schermata Home», e da lì apri l\'app.'];
+  if (!home) msg = ['rust', '<b>Su iPhone gli avvisi arrivano solo se Kenosis è aperta dalla schermata Home.</b> In Safari tocca Condividi, poi «Aggiungi alla schermata Home», e da lì apri l\'app.'];
+  else if (perm === 'no') msg = ['rust', '<b>Questo browser non può ricevere avvisi.</b> Usa Kenosis dal telefono, aperta dalla schermata Home.'];
+  else if (perm !== 'granted') msg = ['rust', '<b>Il telefono non ha dato il permesso.</b> Tocca «Attiva gli avvisi» qui sotto e scegli «Consenti».' + (perm === 'denied' ? ' Se è bloccato, va riattivato dalle impostazioni del telefono, alla voce Notifiche.' : '')];
   else if (!collegato()) msg = ['rust', '<b>Il telefono non è collegato agli altri:</b> senza collegamento gli avvisi non possono partire all\'ora giusta.'];
+  else if (senzaIndirizzo) msg = ['rust', '<b>Il servizio non ha l\'indirizzo di questo telefono, quindi gli avvisi non arrivano.</b> Tocca «Sistema gli avvisi» qui sotto e, se il telefono lo chiede, scegli «Consenti».'];
   else if (AVV.errore === 'vecchio' || (AVV.caricato && !AVV.errore && !(AVV.versione >= 2))) msg = ['rust', '<b>Il servizio su Cloudflare va aggiornato.</b> Lo fa Vincenzo dal computer, una volta sola: <a href="#/collegamenti?c=servizio">ecco come</a>.'];
   else if (AVV.caricato && !giroOk && !AVV.errore) msg = ['rust', '<b>Il servizio non si sveglia da solo:</b> va acceso l\'orologio degli avvisi. Lo fa Vincenzo dal computer, una volta sola: <a href="#/collegamenti?c=servizio">ecco come</a>.'];
-  else if (AVV.caricato && giroOk) msg = ['green', '<b>Tutto a posto.</b> Prova qui sotto: l\'avviso deve arrivare entro un minuto, anche con l\'app chiusa.'];
+  else if (AVV.caricato && giroOk && passi.every(p => p[1])) msg = ['green', '<b>Tutto a posto.</b> Prova qui sotto: l\'avviso deve arrivare entro un minuto, anche con l\'app chiusa.'];
   let h = testata('Avvisi', { indietro: true, sub: 'Perché arrivano, o perché no' }) + '<main class="pad">';
   if (msg) h += banner(msg[0], msg[1], msg[0] === 'green' ? 'check' : 'warn');
   h += sezione('Controllo, passo per passo') + '<div class="group">' + passi.map(p => '<div class="passo"><span class="' + (p[1] ? 'ok' : p[2] === '—' ? 'neutro' : 'no') + '">' + ic(p[1] ? 'check' : p[2] === '—' ? 'minus' : 'x', 24, 2.6) + '</span><span class="row-main"><span class="row-title">' + esc(p[0]) + '</span></span><span class="stato' + (p[1] ? '' : ' no') + '">' + esc(p[2]) + '</span></div>').join('') + '</div>';
-  h += '<div class="actions">' + (perm !== 'granted' ? '<button class="btn btn-primary" data-action="attiva-notifiche">' + ic('check', 22, 2.6) + ' Attiva gli avvisi</button>' : '') +
-    (collegato() ? '<button class="btn ' + (perm === 'granted' ? 'btn-primary' : '') + '" data-action="prova-servizio">' + ic('clock', 22) + ' Manda un avviso di prova dal servizio</button>' : '<a class="btn ' + (perm === 'granted' ? 'btn-primary' : '') + '" href="#/collega">' + ic('link', 22) + ' Collega il telefono</a>') +
+  h += '<div class="actions">' + (perm !== 'granted' && perm !== 'no' ? '<button class="btn btn-primary" data-action="attiva-notifiche">' + ic('check', 22, 2.6) + ' Attiva gli avvisi</button>' : '') +
+    (senzaIndirizzo ? '<button class="btn btn-primary" data-action="attiva-notifiche">' + ic('check', 22, 2.6) + ' Sistema gli avvisi</button>' : '') +
+    (collegato() ? '<button class="btn ' + (perm === 'granted' && !senzaIndirizzo ? 'btn-primary' : '') + '" data-action="prova-servizio">' + ic('clock', 22) + ' Manda un avviso di prova dal servizio</button>' : '<a class="btn ' + (perm === 'granted' ? 'btn-primary' : '') + '" href="#/collega">' + ic('link', 22) + ' Collega il telefono</a>') +
     '<button class="btn btn-sm" data-action="prova-notifica">Prova solo sul telefono</button><button class="btn btn-sm" data-action="avvisi-ricontrolla">Controlla di nuovo</button></div>';
   h += '<p class="hint" style="margin-top:16px">La prova dal servizio fa tutta la strada, come gli avvisi veri: dal servizio al telefono, anche con l\'app chiusa. La prova «solo sul telefono» controlla soltanto il permesso.</p>';
   return h + '</main>' + barra('');
@@ -7822,7 +7964,7 @@ function coseArrivi() {
       const sol = pc.categoria === 'sollecito';
       cose.push({ titolo: 'PEC: ' + (p.auto.oggetto || nomeBreve(p.auto.fornitore)), stato: (sol ? 'Sollecito · ' : '') + 'per ' + perChiPec(pc.casella), statoCls: sol ? 'rust' : 'amber',
         meta: [nomeBreve(p.auto.fornitore), p.importo != null ? euro(p.importo) : null].filter(Boolean).join(' · '),
-        href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: 'Apri', tipo: 'p' }, icona: 'mail', cls: sol ? 'rust' : 'amber' });
+        href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: 'Apri', tipo: 'p' }, icona: 'mail', cls: sol ? 'rust' : 'amber', mittente: nomeBreve(p.auto.fornitore) });
       continue;
     }
     const nota = p.auto.tipo === 'nota';
@@ -7830,14 +7972,17 @@ function coseArrivi() {
       titolo: (nota ? 'Nota di credito: ' : p.auto.tipo === 'notifica' && p.importo == null ? 'È arrivata una fattura: ' : 'Da controllare: ') + nomeBreve(p.auto.fornitore),
       meta: [p.importo != null ? euro(p.importo) : null, !nota && !(p.auto.tipo === 'notifica' && p.importo == null) ? 'scade ' + fmt(p.prossima) : null,
         nota ? 'non è da pagare' : p.auto.tipo === 'notifica' ? 'su Tieni il Conto' : 'arrivata per email'].filter(Boolean).join(' · '),
-      href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: 'Apri', tipo: 'p' }, icona: 'mail', cls: 'amber'
+      href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: 'Apri', tipo: 'p' }, icona: 'mail', cls: 'amber', mittente: nomeBreve(p.auto.fornitore)
     });
   }
   for (const m of bolletteMancanti()) {
     cose.push({
       titolo: 'Non è arrivata la bolletta: ' + nomeBreve(m.voce.auto.fornitore),
       meta: 'Di solito ' + descOgni(m.ogni) + ' · l\'ultima del ' + fmt(m.ultimaData),
-      href: '#/fornitori?k=' + encodeURIComponent(m.k), azione: { action: 'arrivo-mancante-visto', dati: { id: m.voce.id }, testo: 'Visto' }, icona: 'warn', cls: 'amber'
+      // 1.6 (controllo): se le fatture di quel fornitore sono tutte da controllare, «Chi ci manda le fatture» non lo
+      // elenca e la pagina diceva «Non trovato»: allora si apre la sua scadenza
+      href: S.voci.some(v => eAuto(v) && !v.proposta && chiaveFornitore(v.auto) === m.k) ? '#/fornitori?k=' + encodeURIComponent(m.k) : '#/voce/' + m.voce.id,
+      azione: { action: 'arrivo-mancante-visto', dati: { id: m.voce.id }, testo: 'Visto' }, icona: 'warn', cls: 'amber'
     });
   }
   return cose;
@@ -8152,7 +8297,8 @@ const VISTE = {
   'codice-nuovo': () => vCodiceNuovo(),
   collegamenti: (p, q) => vCollegamenti(q),
   drive: () => vDrive(),
-  mail: () => vMail(),
+  // 1.6: indirizzi vecchi → posto nuovo (regola 5)
+  mail: () => { history.replaceState(null, '', '#/scadenze?vista=posta'); return vScadenze(new URLSearchParams('vista=posta')); },
   avvisi: () => vAvvisi(),
   impostazioni: () => vImpostazioni(),
   collega: (p, q) => vCollega(q),
@@ -8174,7 +8320,7 @@ const VISTE = {
   parametro: p => vParametro(p[1], p[2]),
   casa: (p, q) => vServizi(q),
   servizi: (p, q) => vServizi(q),
-  prossimi: () => vProssimi(),
+  prossimi: () => { history.replaceState(null, '', '#/oggi?t=dopo'); return vOggi(new URLSearchParams('t=dopo')); },
   'per-ospite': (p, q) => vPerOspite(q),
   note: (p, q) => vNote(q),
   servizio: (p, q) => vServizio(p[1], q),
