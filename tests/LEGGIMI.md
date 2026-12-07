@@ -25,6 +25,7 @@ python tests/prova_solo_mio.py                                  # «Solo per me�
 python tests/prova_azzera.py                                    # «Cancella tutti i dati»: copia chiusa, CANCELLA, PIN, gli altri telefoni si svuotano (servizio locale appena avviato)
 python tests/prova_campanello.py                               # 1.6: il campanello della chat parte con il messaggio, anche se il telefono si blocca subito (servizio locale appena avviato)
 python tests/prova_16.py                                       # 1.6: una prova per ogni cosa cambiata nella 1.6 (servizio locale appena avviato); python tests/prova_16.py avvisi,consegne per farne solo alcune
+python tests/prova_161.py                                      # 1.6.1: niente cose da toccare una sopra l'altra (390 e 320, anche con il testo grande), «Indietro» che non ripassa dai passi già fatti, «Altro», le altre ore del giro, lo spazio sotto le schede (solo il sito locale)
 ```
 
 - `CHROME=/percorso/di/chrome` usa un Chrome installato invece del Chromium di Playwright.
