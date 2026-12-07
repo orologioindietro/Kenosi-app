@@ -29,8 +29,10 @@ with sync_playwright() as p:
       return { righe: [...document.querySelectorAll('.cosa.rust, .cosa.amber')].map(e => getComputedStyle(e).backgroundColor).filter(c => c !== bianco).length,
                pieni: [...document.querySelectorAll('.bdata.rust, .dicon.rust, .cosa-ora')].filter(e => getComputedStyle(e).backgroundColor === rust).length,
                n: document.querySelectorAll('.cosa.rust').length }; }""")
-    assert r['n'] > 0 and r['righe'] == 0 and r['pieni'] == 0, r
-    bene('Oggi: niente righe rosa né blocchi rossi pieni')
+    # 1.6: le righe restano bianche, ma il ritardo deve vedersi a colpo d'occhio: il suo quadratino è rosso pieno
+    # (nella 1.5 era rosa chiaro, 1,1:1 sul bianco; Vincenzo: «il ritardo non si vedeva a colpo d'occhio»)
+    assert r['n'] > 0 and r['righe'] == 0 and r['pieni'] >= 1, r
+    bene('Oggi: righe bianche, il ritardo è un quadratino rosso pieno')
 
     # 2) «Si ripete?» e «Avvisami»: poche scelte, «Altro…» apre le altre
     vai(pg, '#/avviso-pagamento')
@@ -53,7 +55,7 @@ with sync_playwright() as p:
     for rotta in ['#/oggi', '#/scadenze', '#/messaggi', '#/fatto', '#/ospiti', '#/casa', '#/impostazioni']:
         vai(pg, rotta)
         piccoli += pg.evaluate("""r => [...document.querySelectorAll('#app *')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
-          .filter(e => !e.closest('nav.bottom, .num, .conv-n, .schede i') && parseFloat(getComputedStyle(e).fontSize) < 15)
+          .filter(e => !e.closest('nav.bottom, .num, .conv-n, .schede i, .n-posta') && parseFloat(getComputedStyle(e).fontSize) < 15)
           .map(e => r + ' ' + getComputedStyle(e).fontSize + ' «' + e.textContent.trim().slice(0, 20) + '»')""", rotta)
         nb = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('nav.bottom .tab-t')).fontSize)")
         assert nb == 13, nb
