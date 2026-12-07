@@ -76,6 +76,8 @@ jobs:
           node --no-warnings tests/servizio_locale.mjs > /tmp/servizio4.log 2>&1 &
           sleep 3
           python tests/prova_16.py
+      - name: Le cose cambiate nella 1.6.1 (niente una sopra l'altra, «Indietro», «Altro»)
+        run: python tests/prova_161.py
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
         run: |
           pkill -f servizio_locale.mjs || true
