@@ -69,6 +69,13 @@ jobs:
           node --no-warnings tests/servizio_locale.mjs > /tmp/servizio3.log 2>&1 &
           sleep 3
           python tests/prova_campanello.py
+      - name: Le cose cambiate nella 1.6 (servizio appena riavviato)
+        run: |
+          pkill -f servizio_locale.mjs || true
+          sleep 1
+          node --no-warnings tests/servizio_locale.mjs > /tmp/servizio4.log 2>&1 &
+          sleep 3
+          python tests/prova_16.py
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
         run: |
           pkill -f servizio_locale.mjs || true
