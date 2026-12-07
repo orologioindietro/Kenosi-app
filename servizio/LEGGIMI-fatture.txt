@@ -33,7 +33,7 @@ Non serve altro: la nuova tabella si crea da sola.
 2) NELL'APP: PREPARA LA CHIAVE
 ------------------------------
 Su un telefono già collegato (o dal PC):
-Impostazioni → Fatture automatiche → "Prepara il collegamento" → "Copia la chiave".
+Altro → Fatture automatiche → "Prepara il collegamento" → "Copia la chiave".
 (Non è il codice della comunità: è un'altra cosa, serve solo allo script.)
 Mandatela a te stesso, per esempio su WhatsApp, per averla sul computer.
 
@@ -51,7 +51,7 @@ Mandatela a te stesso, per esempio su WhatsApp, per averla sul computer.
   "Avanzate" → "Vai a Progetto senza titolo (non sicuro)" → "Consenti".
   (Dice "non sicuro" solo perché lo script lo avete voi e non è passato dal controllo di Google.)
 - Fatto. In basso compare: "Acceso: controllerò la posta ogni 10 minuti".
-  Nell'app, in Impostazioni, vedrai: "Lo script ha controllato la posta … fa".
+  Nell'app, in Altro, vedrai: "Lo script ha controllato la posta … fa".
 
 La prima volta rilegge le email degli ultimi 400 giorni: così l'app impara chi vi manda
 le fatture e ogni quanto. Le fatture vecchie e già scadute finiscono nello storico,

@@ -17,7 +17,7 @@
  * COME SI ATTIVA (una volta sola, dal computer):
  *   1. Apri script.google.com con l'account cs.effata@gmail.com → "Nuovo progetto".
  *   2. Cancella quello che c'è e incolla tutto questo file. Salva (icona del dischetto).
- *   3. Nell'app Kenosis: Impostazioni → Fatture automatiche → "Prepara il collegamento"
+ *   3. Nell'app Kenosis: Altro → Fatture automatiche → "Prepara il collegamento"
  *      → "Copia la chiave". Incollala qui sotto al posto di INCOLLA-QUI-LA-CHIAVE
  *      (tra i due apici ' '). Non è il codice della comunità: è un'altra cosa.
  *      AGGIORNARE: nell'app c'è «Copia lo script aggiornato»: ha già la chiave dentro.
@@ -25,7 +25,7 @@
  *   4. In alto scegli la funzione "avvia" e premi "Esegui". Google chiede i permessi:
  *      "Avanzate" → "Vai a … (non sicuro)" → "Consenti". (È "non sicuro" solo perché
  *      lo script l'avete scritto voi e non è passato dal controllo di Google.)
- *   5. Fatto. Nell'app, in Impostazioni, vedrai "Lo script ha controllato la posta …".
+ *   5. Fatto. Nell'app, in Altro, vedrai "Lo script ha controllato la posta …".
  *
  * FACOLTATIVO, per leggere anche le bollette in PDF: a sinistra "Servizi" → "+" →
  * "Drive API" → "Aggiungi". Poi di nuovo "avvia" → "Esegui".

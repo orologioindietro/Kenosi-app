@@ -30,7 +30,7 @@
  *        - Chi ha accesso: «Chiunque»
  *      → «Esegui il deployment».
  *   4. Copia l'«URL» dell'app web (finisce con /exec).
- *   5. Nell'app Kenosis: Impostazioni → Collegamenti → Archivio sul Drive →
+ *   5. Nell'app Kenosis: Altro → Collegamenti → Archivio sul Drive →
  *      incolla l'indirizzo → «Collega». Fatto: gli altri telefoni si collegano da soli.
  *
  * Per aggiornarlo: incolla il codice nuovo, salva, poi «Esegui il deployment» →

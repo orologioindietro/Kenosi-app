@@ -449,12 +449,16 @@ a{color:var(--green)}
 .pill.pieno{background:var(--green);border-color:var(--green);color:#fff}
 .icon-btn{width:48px;height:48px;border-radius:999px;border-color:var(--line)}
 .icon-btn.iniziale{background:var(--greenbg);border:0;color:var(--green);font-weight:700;font-size:17px}
-.oggi-testa .riga-data{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.oggi-testa .altro{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0;padding:0 16px;border:1.5px solid var(--line);border-radius:20px;background:var(--card);color:var(--green);font-weight:700;font-size:16px;text-decoration:none;flex:none}
+/* 1.6.1: «Altro» sporgeva di 8 px sotto la sua riga e «Aggiungi» lo copriva. Ora non sporge più
+   (né in basso né verso l'ora dell'iPhone) e tra le due righe ci sono 8 px liberi. */
+.oggi-testa .riga-data{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.oggi-testa .altro{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:0 16px;border:1.5px solid var(--line);border-radius:20px;background:var(--card);color:var(--green);font-weight:700;font-size:16px;text-decoration:none;flex:none}
 .txt-btn{min-height:48px;font-size:15px;border-radius:999px;color:var(--green);border-color:var(--btnline)}
 /* sezioni */
 .pad{padding:0 16px;gap:8px}
 .sec{margin:24px 0 8px;gap:8px;align-items:baseline}
+/* 1.6.1: subito sotto le schede (Da pagare · Da fare · Posta) il titolo non ha bisogno di altro spazio: prima c'erano 48 px vuoti */
+.segm + .sec,.schede + .sec{margin-top:0}
 .sec h2{font-size:20px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink)}
 .sec.rust h2{color:var(--rust)}.sec.amber h2{color:var(--amber)}.sec.green h2{color:var(--oktxt)}
 .badge,.badge.rust,.badge.amber,.badge.green{font-size:15px;font-weight:600;background:none;color:var(--ink2);padding:0}
@@ -767,6 +771,9 @@ nav.bottom a .num{position:absolute;top:-6px;left:calc(50% + 5px);min-width:19px
   body.grande .row:has(> .cosa-az) .row-main{flex:1 1 calc(100% - 80px);min-width:0}
   body.grande .row > .cosa-az{margin-left:64px;flex-direction:row;gap:6px;min-height:44px;padding:6px 14px}
   body.grande .link-su{display:none}
+  /* 1.6.1: «Altro» ora ha il suo spazio: la testata di Oggi si stringe un po' in alto, così la prima medicina resta sopra la barra */
+  body.grande .oggi-testa{padding-top:calc(2px + env(safe-area-inset-top))}
+  body.grande .oggi-testa .riga-data{margin-bottom:6px}
   body.grande .stepper{flex-wrap:wrap}
   body.grande .stepper .nome{flex:1 1 100%;min-width:0}
   body.grande .segm a{white-space:nowrap;font-size:14px;min-height:44px}
@@ -786,7 +793,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.6';
+const VERSIONE = '1.6.1';
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
@@ -2026,7 +2033,7 @@ function vBenvenuto() {
     '<div class="field"><span class="lab">Chi usa questo telefono?</span>' + chipsRadio('utente', UTENTI, '') +
     '<span class="hint">Quello che segnerai da qui risulterà fatto da questa persona.</span><p class="err" id="err-utente"></p></div>' +
     '<div class="field"><span class="lab">Come vuoi partire?</span>' + chipsRadio('dati', [['collega', 'Collego questo telefono agli altri'], ['esempio', 'Con dati di esempio'], ['vuota', 'App vuota']], 'collega') +
-    '<span class="hint"><b>Collego agli altri:</b> ti servirà il codice della comunità (se è il primo telefono, lo crea l\'app). <b>Dati di esempio:</b> per vedere come funziona; poi si tolgono da Impostazioni, senza toccare quelli veri.</span></div>' +
+    '<span class="hint"><b>Collego agli altri:</b> ti servirà il codice della comunità (se è il primo telefono, lo crea l\'app). <b>Dati di esempio:</b> per vedere come funziona; poi si tolgono da Altro, senza toccare quelli veri.</span></div>' +
     '<div class="actions"><button class="btn btn-primary" type="submit">Inizia</button></div></form></main>';
 }
 moduli.benvenuto = async form => {
@@ -2487,7 +2494,7 @@ azioni['scarta-file'] = () => { fileInSospeso = null; vai('#/oggi', true); };
 
 function statoScript() {
   if (!collegato()) return 'Si attiva collegando il telefono agli altri';
-  if (!confArrivi()) return 'Da accendere in Impostazioni';
+  if (!confArrivi()) return 'Da accendere in Altro';
   return ARR.contatto && ARR.contatto.quando ? 'Posta controllata ' + tempoFa(ARR.contatto.quando) : 'Lettura della posta accesa';
 }
 const nomeMese = k => { const [y, m] = k.split('-').map(Number); return MESI_L[m - 1].replace(/^./, c => c.toUpperCase()) + (y !== new Date().getFullYear() ? ' ' + y : ''); };
@@ -2906,7 +2913,7 @@ moduli.segna = async form => {
   }
   dopoModifica();
   avvisa(msg);
-  indietro();
+  indietro(true);
 };
 
 /* --------------------------------------------- una cosa già fatta (passato) */
@@ -3523,12 +3530,14 @@ function vGiro(data, hhmm, q) {
   const prec = tutti[i - 1], succ = tutti[i + 1];
   const futuro = data > oggi();
   const passato = data < oggi();
-  const nav = '<div class="two" style="margin-bottom:4px">' +
-    (prec ? '<a class="btn btn-sm" href="#/giro/' + data + '/' + prec.ora.replace(':', '') + '">' + ic('back', 18) + ' ' + fmtOra(prec.ora) + '</a>' : '<span></span>') +
-    (succ ? '<a class="btn btn-sm" href="#/giro/' + data + '/' + succ.ora.replace(':', '') + '">' + fmtOra(succ.ora) + ' ' + ic('chev', 18) + '</a>' : '<span></span>') + '</div>';
+  // 1.6.1: le altre ore stanno in fondo, scritte per intero («Medicine delle 13:00 · 2 da dare»). Prima in alto
+  // c'era solo «13:00 ›»: non si capiva cosa fosse e stava sopra le medicine da dare adesso.
+  const altraOra = x => '<a class="gi" href="#/giro/' + data + '/' + x.ora.replace(':', '') + '"><span class="dicon">' + ic('pill', 22) + '</span>' +
+    '<span class="row-main"><span class="row-title">Medicine delle ' + fmtOra(x.ora) + '</span><span class="row-meta">' +
+    esc(futuro ? plur(x.dosi.length, 'medicina', 'medicine') : x.mancano ? plur(x.mancano, passato ? 'senza esito' : 'da dare', passato ? 'senza esito' : 'da dare') : 'tutto segnato') + '</span></span>' + ic('chev', 20) + '</a>';
+  const nav = prec || succ ? sezione('Le altre ore') + '<div class="group">' + (prec ? altraOra(prec) : '') + (succ ? altraOra(succ) : '') + '</div>' : '';
   let h = testata('Medicine delle ' + fmtOra(ora), { indietro: true, sub: fmtGiorno(data) + (filtro && ospite(filtro) ? ' · ' + ospite(filtro).nome : '') + (futuro ? '' : ' · segni come ' + (utente() || '—')) }) + '<main class="pad">';
-  if (!filtro) h += nav;
-  if (!s) return h + '<p class="empty">A quest\'ora non c\'è niente da dare.</p></main>' + barra('oggi');
+  if (!s) return h + '<p class="empty">A quest\'ora non c\'è niente da dare.</p>' + (filtro ? '' : nav) + '</main>' + barra('oggi');
   if (futuro) h += banner('amber', 'Sono le medicine di <b>' + esc(fmtGiorno(data).toLowerCase()) + '</b>: si segnano quel giorno.', 'clock');
   else if (!s.mancano) h += banner('green', 'Tutto segnato per le ' + fmtOra(ora) + '.', 'check');
   else if (passato) h += banner('rust', '<b>Medicine di un giorno passato.</b> Per ognuna segna cosa è successo; se non lo sai, chiedi al collega.', 'warn');
@@ -3562,7 +3571,7 @@ function vGiro(data, hhmm, q) {
           '<a class="btn" href="#/nondato?f=' + f.id + '&d=' + data + '&o=' + ora.replace(':', '') + '">Non dato</a></div>') + '</div>';
     }).join('');
   }
-  return h + '</main>' + barra('oggi');
+  return h + (filtro ? '' : nav) + '</main>' + barra('oggi');
 }
 function nuovaSomm(f, data, ora, esito, motivo) {
   return { id: smId(f, data, ora), farmacoId: f.id, ospiteId: f.ospiteId, data, ora, esito, motivo: motivo || null, chi: utente(), quando: adesso(),
@@ -3739,7 +3748,7 @@ moduli.nondato = async form => {
   if (motivo === 'Finito, da ricomprare') { f.inCasa = 0; f.contatoQuando = adesso(); f.contatoIl = oggi(); f.ordinatoIl = null; await salva('farmaci', f); }
   await dopoSomm(form.dataset.d, form.dataset.ora);
   avvisa(motivo === 'Finito, da ricomprare' ? 'Segnato. ' + f.nome + ' è tra le medicine da ordinare' : 'Segnato come non dato');
-  indietro();
+  indietro(true);
 };
 
 function vRegistroTerapia(q) {
@@ -4193,7 +4202,7 @@ moduli.elenco = async form => {
   sv.conf = Object.assign({}, sv.conf, { [form.dataset.campo]: [...new Set(voci)] });
   await salva('servizi', sv);
   avvisa('Elenco salvato');
-  indietro();
+  indietro(true);
 };
 
 /* ------------------------------------------------ pagina di un servizio */
@@ -4811,7 +4820,7 @@ moduli['rifiuti-cal'] = async form => {
   await salva('servizi', sv);
   dopoModifica();
   avvisa('Calendario salvato');
-  indietro();
+  indietro(true);
 };
 
 /* ---------- manutenzioni */
@@ -4979,7 +4988,7 @@ moduli['farmacia-conf'] = async form => {
   sv.conf = Object.assign({}, sv.conf, { telefono: tel, nomi: String(fd.get('nomi') || 'iniziali'), nome: String(fd.get('nome') || '').trim() });
   await salva('servizi', sv);
   avvisa('Salvato');
-  indietro();
+  indietro(true);
 };
 function numeroWhatsApp(t) {
   let n = String(t || '').replace(/\D/g, '');
@@ -5196,7 +5205,7 @@ moduli.nota = async form => {
   }
   await salva('eventi', e);
   avvisa(vecchia ? 'Nota aggiornata' : 'Nota salvata');
-  indietro();
+  indietro(true);
 };
 
 /* ======================================================== Solo per me: diario e cose da fare personali */
@@ -5463,7 +5472,7 @@ moduli.mio = async form => {
   else o.data = dataValida(fd.get('data')) ? String(fd.get('data')) : oggi();
   try { await salvaMio(o, id || null); } catch (e) { avvisa('Il diario si è chiuso: riscrivi la parola'); render(); return; }
   avvisa(prima ? 'Salvato' : 'Salvato: lo vedi solo tu');
-  indietro();
+  indietro(true);
 };
 azioni['mio-fatta'] = async el => {
   const o = miei().find(x => x.id === el.dataset.id);
@@ -5615,7 +5624,8 @@ function tipiAvvisiBox() {
 }
 function vImpostazioni() {
   const pinOk = !!(window.crypto && crypto.subtle);
-  let h = testata('Impostazioni', { indietro: true }) + '<main class="pad">';
+  // 1.6.1: la pagina si chiama come il pulsante che la apre in Oggi («Altro»), non «Impostazioni»
+  let h = testata('Altro', { indietro: true, sub: 'Impostazioni, avvisi, copie di sicurezza' }) + '<main class="pad">';
   const prot = protezioneDi(utente());
   h += '<div class="box conto">' + avatar(utente()) + '<div class="row-main"><span class="row-title">' + esc(utente()) + '</span><span class="row-meta">' +
     (prot === 'faceid' ? 'Entri con ' + esc(nomeSblocco()) : prot === 'pin' ? 'Entri con il PIN' : 'Senza protezione') + '</span></div></div>' +
@@ -5628,8 +5638,8 @@ function vImpostazioni() {
     '<span class="row-main"><span class="row-title">Collegamenti</span><span class="row-meta">Telefoni, avvisi, posta, PEC, Drive: ' + okc + ' su ' + lc.length + ' a posto</span></span>' + ic('chev', 20) + '</a>';
   h += '<div class="box"><h3>Lettura</h3><div class="chips"><label><input type="checkbox" name="grande-set"' + (S.kv.grande ? ' checked' : '') + '><span>Testo più grande</span></label></div></div>';
   h += boxArrivi();
-  h += '<div class="box"><h3>Notifiche</h3><p class="hint" style="margin:0 0 10px">Su questo dispositivo: <b>' + esc(statoNotifiche()) + '</b>. ' +
-    (collegato() ? 'Arrivano agli orari della terapia, la mattina e la sera prima dei rifiuti.' : 'Senza sincronizzazione il riepilogo arriva quando decide il telefono; collegando il dispositivo arriva all\'orario giusto.') + '</p>' +
+  h += '<div class="box"><h3>Notifiche</h3><p class="hint" style="margin:0 0 10px">Su questo telefono: <b>' + esc(statoNotifiche()) + '</b>. ' +
+    (collegato() ? 'Arrivano agli orari della terapia, la mattina e la sera prima dei rifiuti.' : 'Finché non è collegato agli altri, il riepilogo arriva quando decide il telefono; collegato, arriva all\'ora giusta.') + '</p>' +
     (suIPhone() && !installata() ? '<p class="hint" style="margin:0 0 10px"><b>Su iPhone:</b> gli avvisi arrivano solo aprendo Kenosis dalla schermata Home (Condividi → «Aggiungi alla schermata Home»).</p>' : '') +
     '<div class="two"><button class="btn btn-sm" data-action="attiva-notifiche">Attiva</button><button class="btn btn-sm" data-action="prova-notifica">Prova</button></div>' +
     '<a class="btn btn-sm" style="margin-top:8px" href="#/avvisi">' + ic('info', 20) + ' Non arrivano? Controlla qui</a>' +
@@ -5964,7 +5974,7 @@ function vAccedi() {
   if (p === 'collega') {
     return '<main class="accesso">' + testaAccesso('Ciao, ' + ACC.chi, 'Colleghiamo questo telefono agli altri: così vedi le stesse cose di ' + esc(elencoNomi(UTENTI.filter(n => n !== ACC.chi))) + '.') +
       '<form data-form="acc-collega" novalidate>' + campo('codice', 'Il codice della comunità', '<input type="text" id="f-codice" name="codice" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="es. ulivo-mare-pane-sole-47">',
-        'Lo trovi su un telefono già collegato: Impostazioni → Collegamenti → «Mostra il codice».') + err +
+        'Lo trovi su un telefono già collegato: Altro → Collegamenti → «Mostra il codice».') + err +
       '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">' + ic('link', 22) + ' Collega</button>' +
       '<button class="btn" type="button" data-action="acc-passo" data-p="proteggi">Non ce l\'ho adesso: lo faccio dopo</button></div></form></main>';
   }
@@ -6602,7 +6612,7 @@ function vCambiaCodice() {
       '<div class="box" style="margin-top:16px"><h3>Adesso</h3><ol class="passi">' +
       '<li><span>Sugli altri telefoni (e sul computer) compare «Il codice della comunità è cambiato»: si tocca e si scrive il codice nuovo. Va detto a voce o scritto a mano, non mandato.</span></li>' +
       '<li><span>Al telefono perso, o a chi non deve più entrare, il codice nuovo non si dà.</span></li>' +
-      (confArrivi() ? '<li><span>Lettura della posta: in Impostazioni → Fatture automatiche premi «Scollega», poi «Prepara il collegamento» e incolla la chiave nuova nello script.</span></li>' : '') +
+      (confArrivi() ? '<li><span>Lettura della posta: in Altro → Fatture automatiche premi «Scollega», poi «Prepara il collegamento» e incolla la chiave nuova nello script.</span></li>' : '') +
       (driveConf() ? '<li><span>Drive: nello script esegui «apriCollegamento», poi qui in Collegamenti → Archivio sul Drive ricollegalo.</span></li>' : '') + '</ol></div>';
     return h + '</main>' + barra('');
   }
@@ -6785,7 +6795,7 @@ const COME = {
     '<li><span><b>Legalmail</b> (…@legalmail.it): entra nella webmail Legalmail → Impostazioni → <b>Filtri e inoltro</b> → inoltro verso cs.effata@gmail.com → Salva.</span></li>' +
     '<li><span>Lo fa ognuno per la sua casella (cooperativa, Rita, Michele). Poi qui comparirà «ultima arrivata».</span></li></ol>',
   drive: '<p>Tocca la riga: ci sono i passi e il posto dove incollare l\'indirizzo dello script.</p>',
-  copie: '<p>Ogni notte, dopo le 3, il servizio fa da solo una copia di tutti i dati (cifrati come sono) e ne tiene 7 giorni. Se un errore rovina i dati si torna al giorno prima: è un\'operazione da fare con assistenza, non da qui.</p><p>In più, ogni tanto, salva la copia di sicurezza sul computer: Impostazioni → Altre impostazioni → Copia di sicurezza.</p>'
+  copie: '<p>Ogni notte, dopo le 3, il servizio fa da solo una copia di tutti i dati (cifrati come sono) e ne tiene 7 giorni. Se un errore rovina i dati si torna al giorno prima: è un\'operazione da fare con assistenza, non da qui.</p><p>In più, ogni tanto, salva la copia di sicurezza sul computer: Altro → Altre impostazioni → Copia di sicurezza.</p>'
 };
 // Collegamenti, riordinati: prima quello che serve a tutti (questo telefono, chi riceve gli avvisi),
 // poi lo stato delle cose della comunità (solo da guardare), poi il codice; le istruzioni tecniche
@@ -6827,7 +6837,7 @@ function vCollegamenti(q) {
   if (tel && tel.length) {
     const si = tel.filter(t => t.ok).length;
     h += sezione('Chi riceve gli avvisi', null, '', '<span class="conta">' + si + ' su ' + tel.length + '</span>') + '<div class="group">' + tel.map(t => rigaStato(t)).join('') + '</div>' +
-      '<p class="hint" style="margin:8px 4px 0">Chi non li riceve: apra Kenosis sul suo telefono, dall\'icona sulla schermata Home, e tocchi Impostazioni → Notifiche → Attiva.</p>';
+      '<p class="hint" style="margin:8px 4px 0">Chi non li riceve: apra Kenosis sul suo telefono, dall\'icona sulla schermata Home, e tocchi Altro → Notifiche → Attiva.</p>';
   }
   h += sezione('Della comunità') + '<div class="group">' + comunita.map(x => rigaStato(x)).join('') + '</div>';
   if (collegato()) h += sezione('Codice della comunità') + '<div class="group">' +
@@ -6847,7 +6857,7 @@ function vCollegamenti(q) {
 const AZZERA_PRONTO = true;
 const AZZ = { copia: null, scelta: null };   // copia: true = l'ultima copia è stata salvata in questa visita
 function vAzzera() {
-  if (!collegato()) return testata('Cancella tutto, per tutti', { indietro: true }) + '<main class="pad">' + banner('amber', 'Questo telefono non è collegato: per cancellare i dati da tutti i telefoni serve il collegamento. Per cancellare solo da qui c\'è Impostazioni → «Togli Kenosis da qui».', 'info') + '</main>' + barra('');
+  if (!collegato()) return testata('Cancella tutto, per tutti', { indietro: true }) + '<main class="pad">' + banner('amber', 'Questo telefono non è collegato: per cancellare i dati da tutti i telefoni serve il collegamento. Per cancellare solo da qui c\'è Altro → «Togli Kenosis da qui».', 'info') + '</main>' + barra('');
   let h = testata('Cancella tutto, per tutti', { indietro: true }) + '<main class="pad">';
   h += banner('rust', '<b>Si cancella tutto, per sempre:</b> scadenze, pagamenti, ospiti, terapie, diario, messaggi, documenti e posta arrivata. Da questo telefono, dal servizio e da tutti gli altri telefoni.', 'warn');
   h += sezione('Cosa succede') + '<ol class="passi" style="margin:0 4px">' +
@@ -6858,7 +6868,7 @@ function vAzzera() {
   const sel = AZZ.copia ? 'si' : (AZZ.scelta || 'si');
   h += '<form data-form="azzera" novalidate>' +
     '<div class="field"><span class="lab">Prima di cancellare</span>' + chipsRadio('copia', [['si', 'Salva un\'ultima copia sul telefono'], ['no', 'Nessuna copia']], sel) +
-    '<span class="hint">La copia è un file chiuso con il codice di adesso: si riapre solo con quel codice, da Impostazioni → «Ripristina da una copia».</span></div>' +
+    '<span class="hint">La copia è un file chiuso con il codice di adesso: si riapre solo con quel codice, da Altro → «Ripristina da una copia».</span></div>' +
     (AZZ.copia ? banner('green', '<b>Ultima copia salvata.</b> Ora puoi cancellare.', 'check') : '') +
     campo('parola', 'Per confermare, scrivi CANCELLA', '<input type="text" id="f-parola" name="parola" autocomplete="off" autocapitalize="characters" spellcheck="false">') +
     '<div class="actions"><button class="btn btn-danger-pieno" type="submit" id="azzera-vai">' + testoAzzera(sel) + '</button>' +
@@ -7467,7 +7477,7 @@ function corpoCollega() {
   }
   return '<div class="box"><h3>Scrivi il codice della comunità</h3><ol class="passi">' +
     '<li><span>Prendi un telefono già collegato (o il foglio con il codice).</span></li>' +
-    '<li><span>Lì apri <b>Impostazioni → Collega i telefoni → Mostra il codice</b>.</span></li>' +
+    '<li><span>Lì apri <b>Altro → Collegamenti → Mostra il codice</b>.</span></li>' +
     '<li><span>Scrivilo qui sotto: maiuscole e spazi non contano.</span></li></ol>' +
     '<form data-form="collega" data-modo="entra" novalidate>' +
     '<div class="field"><label for="f-codice">Codice della comunità</label><input type="text" id="f-codice" name="codice" class="codice-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="es. ulivo-mare-pane-sole-47"><p class="err" id="err-codice"></p></div>' +
@@ -7496,8 +7506,8 @@ function vCollegato(q) {
     (SY.errore ? '<br>Ultimo problema: ' + esc(SY.errore) : '') + '</p><button class="btn btn-sm" data-action="sync-ora">' + ic('clock', 20) + ' Aggiorna adesso</button></div>';
   h += '<form class="box" data-form="sync-avvisi" novalidate><h3>Avvisi su questo telefono</h3>' +
     '<div class="field" style="margin-top:4px"><label for="f-ora">Riepilogo del mattino alle</label><input type="time" id="f-ora" name="ora" value="' + esc(c.ora || '08:30') + '"></div>' +
-    '<p class="hint" style="margin:4px 0 0">Quali avvisi ricevere (messaggi, cose segnate, posta) si sceglie in <a href="#/impostazioni">Impostazioni → Notifiche</a>.</p>' +
-    '<p class="hint" style="margin:10px 0 0">' + esc(SY.push === true ? 'Promemoria attivi su questo telefono.' : 'Promemoria non ancora attivi: tocca «Salva gli avvisi» e consenti le notifiche.') + ' Gli avvisi dicono cosa è successo; per nascondere i dettagli sullo schermo bloccato c\'è «Avvisi discreti» in Impostazioni.</p>' +
+    '<p class="hint" style="margin:4px 0 0">Quali avvisi ricevere (messaggi, cose segnate, posta) si sceglie in <a href="#/impostazioni">Altro → Notifiche</a>.</p>' +
+    '<p class="hint" style="margin:10px 0 0">' + esc(SY.push === true ? 'Promemoria attivi su questo telefono.' : 'Promemoria non ancora attivi: tocca «Salva gli avvisi» e consenti le notifiche.') + ' Gli avvisi dicono cosa è successo; per nascondere i dettagli sullo schermo bloccato c\'è «Avvisi discreti» in Altro.</p>' +
     '<div class="actions" style="margin-top:12px"><button class="btn btn-sm btn-primary" type="submit">Salva gli avvisi</button></div></form>';
   h += altreOpzioni('<p class="hint" style="margin:0 0 10px">Collegato a <b>' + esc((() => { try { return new URL(c.url).host; } catch (e) { return c.url; } })()) + '</b>. Ricevuti finora: ' + (c.ultimo || 0) + ' aggiornamenti.</p>' +
     '<button class="btn btn-sm btn-danger" data-action="scollega">Scollega questo telefono</button>', 'Altre opzioni');
@@ -7518,7 +7528,7 @@ azioni['codice-nuovo'] = () => { COLLEGA.codice = nuovoCodice(); const el = docu
 // Prima di un'operazione delicata la persona si fa riconoscere: Face ID / impronta, oppure il suo PIN.
 async function verificaPersona(perche) {
   const chi = utente(), tipo = protezioneDi(chi);
-  if (!tipo) { avvisa('Prima proteggi l\'app (Impostazioni → Proteggi)'); return false; }
+  if (!tipo) { avvisa('Prima proteggi l\'app (Altro → Proteggi)'); return false; }
   if (tipo === 'faceid') {
     try { await FACEID.verifica(accesso().chiavi[chi]); return true; } catch (e) { avvisa('Non ti ho riconosciuto'); return false; }
   }
@@ -8386,7 +8396,7 @@ function render() {
   if (nb) document.documentElement.style.setProperty('--barra-tot', nb.offsetHeight + 'px');
   misuraScrivi();
   if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat(nuovaPagina);
-  if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Impostazioni' }[parti[0] || 'oggi'] || titoloPagina;
+  if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Altro' }[parti[0] || 'oggi'] || titoloPagina;
   if (fileInSospeso) {
     if (!app.querySelector('input[type=file]') && parti[0] !== 'aggiungi') fileInSospeso = null;
     else {
@@ -8405,17 +8415,26 @@ let ultimoHtml = '';
 let pilaTit = [];
 let sostituisciPila = false;
 const RADICI = ['oggi', 'scadenze', 'messaggi', 'fatto', 'diario', 'ospiti', 'casa', 'servizi'];
+// pagine dove si sceglie che cosa aggiungere: una volta salvata la cosa nuova, sono un passo già fatto
+const SCELTE = ['aggiungi', 'per-ospite'];
+const rottaDi = h => String(h || '').replace(/^#\/?/, '').split('?')[0].split('/')[0] || 'oggi';
 function aggiornaPilaTitoli(r) {
   const h = location.hash || '#/oggi';
   const n = pilaTit.length;
   if (RADICI.includes(r)) pilaTit = [{ hash: h, t: null }];
   else if (n && pilaTit[n - 1].hash === h) { /* stessa pagina, ridisegnata */ }
   else if (n > 1 && pilaTit[n - 2].hash === h) pilaTit.pop();
-  else if (sostituisciPila && n) pilaTit[n - 1] = { hash: h, t: null };
+  // da un giro di medicine all'altro («Le altre ore»): si resta allo stesso livello, «Indietro» torna da dove si era partiti
+  else if (n && r === 'giro' && rottaDi(pilaTit[n - 1].hash) === 'giro') pilaTit[n - 1] = { hash: h, t: null };
+  else if (sostituisciPila && n) {
+    // un modulo salvato lascia il posto alla pagina della cosa salvata: la scelta di prima è un passo già fatto
+    pilaTit[n - 1] = { hash: h, t: null };
+    while (pilaTit.length > 1 && SCELTE.includes(rottaDi(pilaTit[pilaTit.length - 2].hash))) pilaTit.splice(pilaTit.length - 2, 1);
+  }
   else pilaTit.push({ hash: h, t: null });
   sostituisciPila = false;
   const prec = pilaTit[pilaTit.length - 2];
-  let et = prec && prec.t ? String(prec.t).split(' — ')[0] : (navigato ? 'Indietro' : 'Oggi');
+  let et = prec && prec.t ? String(prec.t).split(' — ')[0] : (prec ? 'Indietro' : 'Oggi');
   if (et.length > 18) et = et.slice(0, 17).trim() + '…';
   etichettaIndietro = et;
 }
@@ -8425,9 +8444,19 @@ function vai(hash, sostituisci) {
   else location.hash = hash;
 }
 let navigato = false;
-function indietro() {
-  if (navigato && history.length > 1) history.back();
-  else vai('#/oggi', true);
+// 1.6.1: «Indietro» torna alla pagina di prima secondo l'elenco delle pagine aperte (pilaTit), non secondo la
+// cronologia del browser. La cronologia ripassava dai passi già conclusi: dopo «Salva» tornava sul modulo o
+// sulla stessa pagina, e dopo una cosa nuova su «Cosa vuoi aggiungere?». Su iPhone, nell'app sulla schermata
+// Home, non c'è un tasto «indietro» del browser: conta solo questo.
+// dopoSalvato: chi ha appena salvato non deve ripassare dalle pagine per scegliere cosa aggiungere.
+function indietro(dopoSalvato) {
+  let i = pilaTit.length - 2;
+  if (dopoSalvato) while (i >= 0 && SCELTE.includes(rottaDi(pilaTit[i].hash))) i--;
+  if (i < 0) { pilaTit = []; vai('#/oggi', true); return; }
+  const h = pilaTit[i].hash;
+  pilaTit = pilaTit.slice(0, i + 1);
+  history.replaceState(null, '', h);
+  render();
 }
 window.addEventListener('hashchange', () => { navigato = true; render(); });
 
