@@ -110,8 +110,10 @@ def prova_dato_senza_rete(b):
     # «Pagato» senza internet avvisava che non si può controllare i colleghi; «Dato» no (rischio di dose doppia).
     pg = rita(b)
     pg.evaluate("async () => { if (!S.farmaci.length) await caricaEsempio(); }"); pg.wait_for_timeout(800)
-    f = pg.evaluate("() => { const f = S.farmaci.find(x => !x.eliminato && !x.bisogno && (x.orari || []).length); return f ? { id: f.id, ora: f.orari[0] } : null; }")
-    assert f, 'nei dati di esempio manca una medicina con orario'
+    # una dose di oggi ancora da segnare (i dati di esempio segnano già quelle passate: la prova
+    # non deve dipendere dall'ora in cui gira)
+    f = pg.evaluate("() => { for (const x of S.farmaci) { if (x.eliminato || x.bisogno) continue; for (const o of x.orari || []) if (!trova('somministrazioni', smId(x, oggi(), o))) return { id: x.id, ora: o }; } return null; }")
+    assert f, 'nei dati di esempio manca una dose di oggi ancora da segnare'
     prima = pg.evaluate("S.somministrazioni.length")
     pg.context.set_offline(True)
     pg.evaluate("([id, ora]) => { azioni.dato({ dataset: { f: id, d: oggi(), ora } }); }", [f['id'], f['ora']]); pg.wait_for_timeout(1200)
