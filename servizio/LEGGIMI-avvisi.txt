@@ -7,7 +7,7 @@ partono dal servizio su Cloudflare. Perché arrivino servono due cose:
   2. l'«orologio» (Cron Trigger) che lo sveglia ogni minuto.
 Senza orologio gli avvisi partono solo mentre qualcuno ha l'app aperta.
 
-Nell'app: Impostazioni → Collegamenti → «Servizio degli avvisi» dice se è a posto.
+Nell'app: Altro → Collegamenti → «Servizio degli avvisi» dice se è a posto.
 
 
 A) IL MODO CONSIGLIATO: UNA VOLTA SOLA, POI SI AGGIORNA DA SOLO
@@ -45,8 +45,8 @@ C) SUL TELEFONO
 ---------------
  - iPhone: iOS 16.4 o più recente. Kenosis va aggiunta alla schermata Home da Safari
    (Condividi → «Aggiungi alla schermata Home») e aperta da lì. Poi, nell'app,
-   Impostazioni → Notifiche → «Attiva» → «Consenti».
+   Altro → Notifiche → «Attiva» → «Consenti».
  - Android: Chrome → Impostazioni del telefono → App → Chrome → Notifiche: accese.
    Meglio anche «Batteria: senza limiti» per Chrome.
- - Controllo: Impostazioni → «Non arrivano? Controlla qui» → «Manda un avviso di
+ - Controllo: Altro → «Non arrivano? Controlla qui» → «Manda un avviso di
    prova dal servizio». Deve arrivare entro un minuto, anche con l'app chiusa.
