@@ -3,9 +3,11 @@
 # Prova automatica di Kenosis 1.6.2 (Playwright). Vedi tests/LEGGIMI.md.
 # L'app vera non offre i dati di esempio: né «Solo per provare» nella prima schermata, né «Carica dati di
 # esempio» in Altro. Sul computer di chi la sviluppa (localhost, dove girano tutte le altre prove) restano.
-# Per fingere un indirizzo vero si usa kenosis.test, che il browser della prova manda al sito locale.
-# Serve il sito locale su http://localhost:8770; nessuna richiesta esce dal computer.
-import os, datetime
+# Per fingere un indirizzo vero si usa kenosis.test: la prova avvia da sola un piccolo sito su 127.0.0.1
+# (una porta libera qualsiasi) e il browser della prova ci manda kenosis.test. Così non dipende da come
+# risponde il sito locale (su GitHub «localhost» è solo IPv6).
+# Serve anche il sito locale su http://localhost:8770, come per le altre prove; nessuna richiesta esce dal computer.
+import os, datetime, threading, functools, http.server
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
 
@@ -18,20 +20,28 @@ def bene(t):
     superate += 1
     print('ok', t, flush=True)
 
+RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+class Zitto(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+sito = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Zitto, directory=RADICE))
+PORTA_FINTA = sito.server_address[1]
+threading.Thread(target=sito.serve_forever, daemon=True).start()
+
 def apri(b, host):
+    porta = PORTA_FINTA if host == 'kenosis.test' else 8770
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, locale='it-IT', timezone_id='Europe/Rome', user_agent=UA)
-    ctx.route('**/*', lambda r: r.continue_() if (host + ':8770') in r.request.url or r.request.url.startswith(('data:', 'blob:')) else r.abort())
+    ctx.route('**/*', lambda r: r.continue_() if (host + ':' + str(porta)) in r.request.url or r.request.url.startswith(('data:', 'blob:')) else r.abort())
     pg = ctx.new_page()
     pg.clock.set_system_time(datetime.datetime(2026, 12, 9, 10, 0, tzinfo=ZoneInfo('Europe/Rome')))
     pg.add_init_script("Object.defineProperty(navigator, 'standalone', { get: () => true });")
     pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)))
-    pg.goto(f'http://{host}:8770/nuova/index.html'); pg.wait_for_timeout(1200)
+    pg.goto(f'http://{host}:{porta}/nuova/index.html'); pg.wait_for_timeout(1200)
     return pg
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--host-resolver-rules=MAP kenosis.test 127.0.0.1',
-                                                       '--unsafely-treat-insecure-origin-as-secure=http://kenosis.test:8770'])
+                                                       f'--unsafely-treat-insecure-origin-as-secure=http://kenosis.test:{PORTA_FINTA}'])
     # l'app vera
     pg = apri(b, 'kenosis.test')
     assert pg.evaluate('SI_PROVA') is False
@@ -69,4 +79,5 @@ with sync_playwright() as p:
     bene('su localhost «Solo per provare» c\'è ancora, per le prove')
     pg.context.close()
     b.close()
+sito.shutdown()
 print(superate, 'prove superate')
