@@ -78,6 +78,8 @@ jobs:
           python tests/prova_16.py
       - name: Le cose cambiate nella 1.6.1 (niente una sopra l'altra, «Indietro», «Altro»)
         run: python tests/prova_161.py
+      - name: L'app vera senza dati di esempio (1.6.2)
+        run: python tests/prova_162.py
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
         run: |
           pkill -f servizio_locale.mjs || true

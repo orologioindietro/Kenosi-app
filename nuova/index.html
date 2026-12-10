@@ -793,7 +793,10 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.6.1';
+const VERSIONE = '1.6.2';
+// 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
+// sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
+const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
@@ -5656,9 +5659,9 @@ function vImpostazioni() {
   altre += '<div class="box"><h3>Riquadri della Casa</h3><p class="hint" style="margin:0 0 10px">Rinomina, sposta, togli o aggiungi i riquadri (vale per tutti i telefoni collegati).</p><a class="btn btn-sm" href="#/casa?modifica=1">' + ic('edit', 20) + ' Cambia i riquadri</a></div>';
   const esempio = datiDiEsempio();
   if (esempio.length) altre += '<div class="box"><h3>Dati di esempio</h3><p class="hint" style="margin:0 0 10px">Ci sono ' + plur(esempio.length, 'cosa di esempio', 'cose di esempio') + ' (ospiti, terapie, scadenze inventate). Toglierle non tocca i dati veri.</p><button class="btn btn-sm" data-action="togli-esempio">Togli i dati di esempio</button></div>';
-  else if (!collegato()) altre += '<div class="box"><h3>Dati di esempio</h3><p class="hint" style="margin:0 0 10px">Ospiti, terapie, scadenze inventate, per provare.</p><button class="btn btn-sm" data-action="carica-esempio">Carica dati di esempio</button></div>';
+  else if (SI_PROVA && !collegato()) altre += '<div class="box"><h3>Dati di esempio</h3><p class="hint" style="margin:0 0 10px">Ospiti, terapie, scadenze inventate, per provare.</p><button class="btn btn-sm" data-action="carica-esempio">Carica dati di esempio</button></div>';
   altre += '<div class="box"><h3>Cancella i dati da questo telefono</h3><p class="hint" style="margin:0 0 10px">' + (collegato() ? 'Toglie i dati solo da questo telefono e lo scollega: gli altri telefoni e il servizio non perdono niente.' : 'Toglie tutti i dati da questo telefono, che non è collegato: senza una copia non si recuperano.') + '</p><button class="btn btn-sm btn-danger" data-action="cancella-tutto">' + (collegato() ? 'Cancella i dati solo da questo telefono' : 'Cancella tutti i dati') + '</button></div>';
-  h += altreOpzioni('<div style="display:flex;flex-direction:column;gap:9px">' + altre + '</div>', 'Altre impostazioni: PIN, copie, riquadri, dati di prova');
+  h += altreOpzioni('<div style="display:flex;flex-direction:column;gap:9px">' + altre + '</div>', 'Altre impostazioni: PIN, copie, riquadri' + (SI_PROVA || esempio.length ? ', dati di esempio' : ''));
   h += '<div style="text-align:center;margin:16px 0 4px">' + effieSvg(44) + '</div><p class="hint" style="text-align:center;margin:0 0 10px">Kenosis · versione ' + VERSIONE + '<br>' +
     (collegato() ? 'I dati sono su questo dispositivo e, cifrati, nello spazio condiviso.' : 'I dati restano solo su questo dispositivo.') + '</p>';
   return h + '</main>' + barra('');
@@ -5727,6 +5730,7 @@ azioni['togli-esempio'] = async () => {
   await eliminaConAnnulla(l, 'Tolti i dati di esempio', () => vai('#/oggi', true));
 };
 azioni['carica-esempio'] = async () => {
+  if (!SI_PROVA) return;
   if (datiDiEsempio().length) { avvisa('I dati di esempio ci sono già'); return; }
   if ((S.voci.length || S.ospiti.length) && !(await conferma('Aggiungere i dati di esempio?', 'Si aggiungono a quelli che ci sono già. Poi li togli da qui con «Togli i dati di esempio».', 'Sì, aggiungi'))) return;
   await caricaEsempio();
@@ -5998,7 +6002,7 @@ function vAccedi() {
   const vuoto = !STORES_CONDIVISI.some(st => (S[st] || []).some(x => x.agg !== ANTICO && st !== 'servizi'));
   return '<main class="accesso">' + testaAccesso('Kenosis', 'Chi sei?') + avvisoAzzerato() + '<div class="persone">' + persone + '</div>' +
     '<button class="btn" data-action="acc-passo" data-p="nuovo">' + ic('plus', 22) + ' Aggiungi account</button>' +
-    (vuoto && !collegato() ? '<button class="link-btn" data-action="acc-esempio">Solo per provare: entra con dati di esempio</button>' : '') + '</main>';
+    (SI_PROVA && vuoto && !collegato() ? '<button class="link-btn" data-action="acc-esempio">Solo per provare: entra con dati di esempio</button>' : '') + '</main>';
 }
 function vSblocca(nome, scelta) {
   nome = nome || accesso().chi;
@@ -6055,6 +6059,7 @@ azioni['acc-cambia'] = async () => {
   render();
 };
 azioni['acc-esempio'] = async () => {
+  if (!SI_PROVA) return;
   await setKV('utente', 'Vincenzo');
   await caricaEsempio();
   await entra('Vincenzo');
