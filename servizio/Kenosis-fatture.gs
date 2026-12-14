@@ -9,6 +9,8 @@
  *   - le fatture della lavanderia (coopsocialelibera@gmail.com), anche solo in PDF
  *   - le PEC inoltrate qui dalle caselle PEC (della cooperativa, di Rita, di Michele):
  *     legge il messaggio originale e riconosce solleciti, diffide e avvisi di pagamento
+ *   - le ricette elettroniche del medico ("Notifica avvenuto invio Promemoria"): numero della ricetta,
+ *     data e prime lettere del codice fiscale; l'app le abbina all'ospite (1.7)
  * e li manda all'app Kenosis, dove diventano scadenze da pagare o avvisi da leggere.
  *
  * Tutto parte già CIFRATO: il servizio online non può leggere niente.
@@ -91,6 +93,22 @@ function controllaPosta() {
       pr.setProperty('versione', VERSIONE_);
     }
 
+    // 1.7, una volta sola: le ricette dell'ultima settimana (le versioni di prima le saltavano). Quelle più vecchie
+    // sono già state ritirate: l'app comunque non mette in Oggi ricette di più di 10 giorni fa.
+    if (pr.getProperty('ricette') !== '1') {
+      for (const t of GmailApp.search('subject:"avvenuto invio Promemoria" newer_than:7d -in:spam -in:trash -in:sent', 0, 100)) {
+        for (const msg of t.getMessages()) {
+          const base = { oggetto: String(msg.getSubject() || '').slice(0, 140), mittente: String(msg.getFrom() || '').slice(0, 120), ricevuto: msg.getDate().toISOString() };
+          const corpo = String(msg.getPlainBody() || '').slice(0, 20000);
+          if (!eRicetta_(base.oggetto, corpo)) continue;
+          const trovati = leggiRicetta_(corpo, base);
+          trovate += trovati.length;
+          for (const x of trovati) pacco.push({ id: idArrivo_(ch, x.impronta), dati: cifra_(ch, x.dati) });
+        }
+      }
+      pr.setProperty('ricette', '1');
+    }
+
     while (true) {
       const A = ultimo;
       let B = Math.min(Date.now() - 60 * 1000, A + 30 * 864e5);
@@ -114,7 +132,7 @@ function controllaPosta() {
       ultimo = Math.max(ultimo, B - 60 * 60 * 1000);   // un'ora di margine: Gmail a volte indicizza in ritardo
       if (B >= Date.now() - 2 * 60 * 1000) break;
     }
-    const info = 'controllate ' + messaggi + ' email, trovate ' + trovate + ' fatture o avvisi';
+    const info = 'controllate ' + messaggi + ' email, trovate ' + trovate + ' fatture, avvisi o ricette';
     manda_(ch, pacco, info);   // anche vuoto: dice all'app che lo script è vivo
     if (visti.length > 400) visti = visti.slice(-400);
     pr.setProperties({ ultimo: String(ultimo), visti: JSON.stringify(visti) });
@@ -149,6 +167,9 @@ function leggiMessaggio_(msg) {
     ricevuto: msg.getDate().toISOString()
   };
   if (ePec_(base, msg)) return leggiPec_(msg, base);
+  // 1.7: le ricette elettroniche del medico («Notifica avvenuto invio Promemoria»): numero, data, prime lettere del CF
+  const corpoRicetta = String(msg.getPlainBody() || '').slice(0, 20000);
+  if (eRicetta_(base.oggetto, corpoRicetta)) return leggiRicetta_(corpoRicetta, base);
   const lav = LAVANDERIA_.test(base.mittente);
   const out = [];
   let pdf = null;
@@ -185,6 +206,34 @@ function leggiMessaggio_(msg) {
   const a = leggiAvviso_(testo, base, notifica);
   if (a) out.push({ impronta: 'm|' + msg.getId(), dati: a });
   return out;
+}
+
+/* ================================================================ Ricette (1.7) */
+
+// La mail del sistema delle ricette elettroniche: «la sua ricetta elettronica: n. 160A… del 09/12/2026 relativa al
+// CF: ABCD* …». Il nome dell'ospite non c'è: ci sono solo le prime lettere del codice fiscale. L'app, sul telefono,
+// le confronta con le schede degli ospiti. Il PDF non si legge (e non viaggia): in farmacia bastano numero e tessera.
+const RICETTA_NRE_ = /ricetta\s+elettronica\s*:?\s*n\.?\s*([0-9A-Z]{10,20})/i;
+function eRicetta_(oggetto, testo) {
+  return /avvenuto invio promemoria/i.test(oggetto) || RICETTA_NRE_.test(String(testo).slice(0, 6000));
+}
+function leggiRicetta_(testo, base) {
+  const t = String(testo).replace(/\r/g, '');
+  const n = t.match(RICETTA_NRE_);
+  if (!n) return [];
+  const nre = n[1].toUpperCase();
+  const dopo = t.slice(n.index, n.index + 400);
+  const d = dopo.match(/\bdel\s+(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/i);
+  const data = d ? d[3] + '-' + ('0' + d[2]).slice(-2) + '-' + ('0' + d[1]).slice(-2) : base.ricevuto.slice(0, 10);
+  const c = dopo.match(/\bCF\s*:?\s*([A-Z0-9]{3,16})\s*\*?/i);
+  const cf = c ? c[1].toUpperCase() : '';
+  // il medico: il nome di chi manda (o, se l'ha inoltrata un collega, quello scritto nella mail inoltrata)
+  const nomeDi = s => String(s || '').replace(/<[^>]*>/g, '').replace(/"/g, '').trim().replace(/\.$/, '');
+  let medico = /dott/i.test(base.mittente) ? nomeDi(base.mittente) : '';
+  if (!medico) { const m = t.match(/(?:Da|From)\s*:\s*"?((?:Dott|Dr)[^<\n"]{2,60})/i); if (m) medico = nomeDi(m[1]); }
+  return [{ impronta: 'r|' + nre, dati: Object.assign({}, base, {
+    v: 1, tipo: 'ricetta', fonte: 'email', nre, data, cf: cf.slice(0, 16), medico: medico.slice(0, 80)
+  }) }];
 }
 
 // Testo di un PDF con il riconoscimento di Google Drive (solo se "Drive API" è attivo).

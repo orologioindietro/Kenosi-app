@@ -87,6 +87,10 @@ button.row{cursor:pointer}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .kv{display:flex;gap:12px;padding:13px 15px;border-bottom:1px solid var(--line2);font-size:16px}
+/* 1.7: la ricetta. Il numero grande, a gruppi di 4: si legge al farmacista o si mostra lo schermo */
+.ricetta-card{padding-top:14px}
+.ricetta-card>.lab,.ricetta-card>.nre,.ricetta-card>.hint{display:block;padding:0 15px}
+.ricetta-card .nre{font-size:28px;font-weight:800;letter-spacing:.04em;font-variant-numeric:tabular-nums;line-height:1.25;margin-top:4px;overflow-wrap:anywhere}
 .kv:last-child{border-bottom:0}
 .kv .k{width:128px;flex:none;color:var(--ink2);font-size:15px}
 .kv .v{flex:1;font-weight:650;overflow-wrap:anywhere}
@@ -793,7 +797,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.6.2';
+const VERSIONE = '1.7';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
@@ -1684,7 +1688,7 @@ function rigaVoce(v, opz = {}) {
     if (v.tipo === 'misura') az = '<a class="cosa-az ok" href="#/misura?voce=' + v.id + '" aria-label="' + esc('Segna la misura: ' + v.nome) + '">' + ic('edit', 20, 2.4) + '<span>Segna</span></a>';
     else if (futuroDom) az = '';
     else if (pag) az = '<button class="cosa-az ok" data-action="paga-veloce" data-id="' + v.id + '" aria-label="' + esc((v.domiciliato ? 'Addebito controllato: ' : 'Pagato: ') + v.nome) + '">' + ic('check', 20, 2.6) + '<span>' + (v.domiciliato ? 'Fatto' : 'Pagato') + '</span></button>';
-    else az = '<button class="cosa-az ok" data-action="fatto-veloce" data-id="' + v.id + '" aria-label="' + esc('Fatto: ' + v.nome) + '">' + ic('check', 20, 2.6) + '<span>Fatto</span></button>';
+    else az = '<button class="cosa-az ok" data-action="fatto-veloce" data-id="' + v.id + '" aria-label="' + esc((v.ricetta ? 'Ritirata: ' : 'Fatto: ') + v.nome) + '">' + ic('check', 20, 2.6) + '<span>' + (v.ricetta ? 'Ritirata' : 'Fatto') + '</span></button>';
   }
   const rossa = q.cls === 'rust' && !chiusa && !v.domiciliato;
   return '<div class="cosa ' + (rossa ? 'rust' : '') + (chiusa ? ' row-done' : '') + '"><a class="cosa-link" href="#/voce/' + v.id + '">' + bloccoData(v.prossima, chiusa ? 'grigia' : undefined) +
@@ -2696,6 +2700,7 @@ function vVoce(id) {
   const v = voce(id);
   if (!v) return nonTrovato();
   if (v.proposta || v.scartata) return vArrivo(id);
+  if (eRicetta(v)) return vVoceRicetta(v);
   if (ePagamento(v)) return vVocePagamento(v);
   const o = ospite(v.ospiteId);
   const sv = servizio(v.servizio);
@@ -2840,8 +2845,9 @@ function vSegna(q) {
   const avvisi = v && pagato ? controlliPagamento(v, v.importo, oggi()) : [];
   let poi = '';
   if (v && v.ric) poi = banner('green', 'Dopo, l\'app prepara da sola la prossima: <b>' + esc(fmtLungo(prossimaDopo(v, oggi()))) + '</b>.');
+  else if (v && v.ricetta) poi = banner('green', 'Dopo la trovi nelle ricette' + (ospite(v.ospiteId) ? ' di ' + esc(ospite(v.ospiteId).nome) : '') + ', tra quelle già ritirate.');
   else if (v) poi = banner('green', 'È una cosa di una volta sola: dopo la trovi tra le scadenze chiuse.');
-  const titolo = v && v.domiciliato ? 'Addebito controllato' : pagato ? 'Segna come pagato' : 'Segna come fatto';
+  const titolo = v && v.domiciliato ? 'Addebito controllato' : pagato ? 'Segna come pagato' : v && v.ricetta ? 'Ritirata in farmacia' : 'Segna come fatto';
   let h = testata(titolo, { indietro: true, sub: v ? v.nome + (v.importo != null ? ' · ' + euro(v.importo) : '') : sv ? sv.nome : '' }) +
     '<main class="pad"><form data-form="segna"' + (v ? ' data-voce="' + v.id + '"' : '') + (k ? ' data-servizio="' + esc(k) + '"' : '') + ' novalidate>';
   h += '<div id="avvisi-doppio">' + avvisi.map(a => banner('rust', esc(a), 'warn')).join('') + '</div>' +
@@ -3052,6 +3058,7 @@ function vOspite(id, sotto, q) {
     case 'scadenze': return vOspiteScadenze(o);
     case 'documenti': return vOspiteDocumenti(o);
     case 'altro': return vOspiteAltro(o);
+    case 'ricette': return vOspiteRicette(o);
   }
   const t = oggi();
   const destra = '<a class="pill" href="#/nuovo-ospite?id=' + o.id + '">' + ic('edit', 20, 2.2) + '<span>Modifica</span></a>';
@@ -3075,6 +3082,12 @@ function vOspite(id, sotto, q) {
   const note = S.eventi.filter(e => e.tipo === 'nota' && e.ospiteId === o.id).sort(recenti);
   const gi = (href, icona, titolo, meta) => '<a class="gi" href="' + href + '">' + ic(icona, 24) + '<span class="row-main"><span class="row-title">' + esc(titolo) + '</span><span class="row-meta">' + esc(meta) + '</span></span>' + ic('chev', 20) + '</a>';
   h += '<div class="group" style="margin-top:6px">' +
+    (() => {
+      const rs = S.voci.filter(v => eRicetta(v) && v.ospiteId === o.id);
+      const da = rs.filter(v => v.attiva !== false).length;
+      const ult = rs.map(v => v.ricetta.data).sort().pop();
+      return gi('#/ospite/' + o.id + '/ricette', 'doc', 'Ricette', da ? plur(da, 'da ritirare in farmacia', 'da ritirare in farmacia') : ult ? 'Ultima del ' + fmt(ult) : 'Arrivano da sole dalla posta del medico');
+    })() +
     gi('#/ospite/' + o.id + '/scadenze', 'euro', 'Pagamenti e scadenze', vs.length ? plur(vs.length, 'aperta', 'aperte') + ' · prossima ' + fmt(vs[0].prossima) : 'Rette, rinnovi, documenti da rifare') +
     gi('#/note?ospite=' + o.id, 'note', 'Note su ' + o.nome.split(' ')[0], note.length ? 'Ultima: ' + fmt(note[0].data) + (note[0].chi ? ', ' + note[0].chi : '') : 'Nessuna nota') +
     gi('#/ospite/' + o.id + '/altro', 'users', 'Contatti e informazioni', (o.info || []).length ? (o.info || []).map(x => x.k).slice(0, 3).join(' · ') : (o.medico ? 'Medico: ' + o.medico : 'Familiari, telefono, abitudini')) +
@@ -3141,6 +3154,8 @@ function vFormOspite(q) {
     campo('codice', 'Codice', testo('codice', 'codice', o ? o.codice : prossimoCodice(), 'maxlength="20"'), 'Lo stesso delle cartelle sul PC, così i documenti si ritrovano.') +
     campo('nascita', 'Data di nascita (facoltativa)', '<input type="date" id="f-nascita" name="nascita" value="' + esc(o ? o.nascita || '' : '') + '">') +
     campo('medico', 'Medico di base (facoltativo)', testo('medico', 'medico', o ? o.medico || '' : '', 'maxlength="80" placeholder="es. Dott. Rossi, 0833 123456"')) +
+    campo('cf', 'Codice fiscale (facoltativo)', testo('cf', 'cf', o ? o.cf || '' : '', 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="16 tra lettere e numeri"'),
+      'Serve a riconoscere le ricette che arrivano per email: resta cifrato, come tutto il resto.') +
     campo('note', 'Da sapere (facoltativo)', '<textarea id="f-note" name="note" maxlength="1000" placeholder="Allergie, attenzioni particolari, cose importanti">' + esc(o ? o.note || '' : '') + '</textarea>', 'Compare in evidenza in cima alla sua cartella e nel giro delle medicine.') +
     bottoniFine() +
     (o ? '<div class="actions">' + (o.attivo === false
@@ -3173,8 +3188,10 @@ moduli.ospite = async form => {
   const codice = String(fd.get('codice') || '').trim() || prossimoCodice();
   if (S.ospiti.some(x => x.codice === codice && (!vecchio || x.id !== vecchio.id))) { errore('err-codice', 'Questo codice è già di un altro ospite.'); return; }
   const nascita = String(fd.get('nascita') || '');
+  const cf = cfNorm(fd.get('cf'));
+  if (cf && cf.length !== 16) { errore('err-cf', 'Il codice fiscale ha 16 tra lettere e numeri: controllalo (oppure lascia vuoto).'); return; }
   const o = Object.assign({}, vecchio || { creato: adesso(), attivo: true }, {
-    id: vecchio ? vecchio.id : uid(), nome, codice,
+    id: vecchio ? vecchio.id : uid(), nome, codice, cf: cf || null,
     nascita: dataValida(nascita) ? nascita : null,
     medico: String(fd.get('medico') || '').trim() || null,
     note: String(fd.get('note') || '').trim() || null
@@ -7856,6 +7873,7 @@ function mediana(l) {
 async function applicaArrivo(d, id) {
   if (!d || d.v !== 1 || !ID_OK_ARRIVO.test(id) || voce(id)) return false;
   if (d.tipo === 'pec') return applicaPec(d, id);
+  if (d.tipo === 'ricetta') return applicaRicetta(d, id);
   const auto = {
     tipo: d.tipo, fonte: d.fonte, attendibile: !!d.attendibile, fornitore: String(d.fornitore || '').slice(0, 120), piva: d.piva || '',
     numero: d.numero || '', data: d.data || '', rata: d.rata || null, stimata: !!d.stimata, pagopa: !!d.pagopa, f24: !!d.f24,
@@ -8044,6 +8062,91 @@ async function applicaPec(d, id) {
   });
   return true;
 }
+// ------------------------------------------------------------------ Ricette (1.7)
+// Arrivano dalla posta del medico («Notifica avvenuto invio Promemoria»): numero (NRE), data e solo le prime
+// lettere del codice fiscale. Diventano una cosa da fare dell'ospite, «Ritirare la ricetta in farmacia», che si
+// chiude con «Ritirata». Non passano per fatture e fornitori (non hanno «auto»): stanno in v.ricetta.
+const cfNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const eRicetta = v => !!(v && v.ricetta);
+// L'ospite che ha quelle lettere: dal codice fiscale scritto nella scheda, o dalle lettere ricordate l'ultima volta
+// che una ricetta è stata assegnata a mano. Solo se è uno: con due ospiti possibili si chiede.
+function ospiteDaCf(cf) {
+  cf = cfNorm(cf);
+  if (cf.length < 3) return null;
+  const c = S.ospiti.filter(o => o.attivo !== false && ((o.cf && cfNorm(o.cf).startsWith(cf)) || (o.cfIniziali && cfNorm(o.cfIniziali) === cf.slice(0, 4))));
+  return c.length === 1 ? c[0] : null;
+}
+const nreLeggibile = n => String(n || '').replace(/(.{4})(?=.)/g, '$1 ');
+async function applicaRicetta(d, id) {
+  const nre = cfNorm(d.nre).slice(0, 20);
+  if (nre.length < 10) return false;
+  // la stessa ricetta arriva a volte due volte (o inoltrata da un collega): conta una volta sola
+  if (S.voci.some(v => v.ricetta && v.ricetta.nre === nre)) return false;
+  // la prima volta lo script rilegge la posta vecchia: le ricette di più di 10 giorni fa sono già state ritirate
+  if (d.ricevuto && Date.now() - Date.parse(d.ricevuto) > 10 * 864e5) return false;
+  const cf = cfNorm(d.cf).slice(0, 16);
+  const o = ospiteDaCf(cf);
+  const data = dataValida(d.data) ? d.data : giornoDi(d.ricevuto) || oggi();
+  const arrivata = giornoDi(d.ricevuto) || oggi();
+  const prossima = arrivata > oggi() ? oggi() : arrivata;
+  await salva('voci', {
+    id, nome: o ? 'Ritirare la ricetta in farmacia' : 'Ricetta da ritirare: di chi è?', ancora: null, categoria: 'Salute ospiti', servizio: null,
+    ospiteId: o ? o.id : null, prossima, ric: null, responsabile: 'Entrambi', avviso: 0, chiusura: 'fatto', note: null, importante: false,
+    creato: adesso(), da: 'Ricetta dalla posta', attiva: true,
+    ricetta: { nre, data, cf, medico: String(d.medico || '').slice(0, 80), ricevuto: d.ricevuto || adesso() }
+  });
+  return true;
+}
+function vVoceRicetta(v) {
+  const r = v.ricetta, o = ospite(v.ospiteId), chiusa = v.attiva === false;
+  const kv = (k, val) => '<div class="kv"><span class="k">' + esc(k) + '</span><span class="v">' + val + '</span></div>';
+  let h = testata(chiusa ? 'Ricetta ritirata' : 'Ricetta da ritirare', { indietro: true, sub: o ? o.nome : 'Di chi è? Sceglilo qui sotto' }) + '<main class="pad">';
+  if (chiusa) h += banner('green', 'Ritirata in farmacia' + (v.chiusaIl ? ' il ' + esc(fmtLungo(v.chiusaIl)) : '') + '.', 'check');
+  h += '<div class="card ricetta-card"><span class="lab">Numero della ricetta</span><div class="nre">' + esc(nreLeggibile(r.nre)) + '</div>' +
+    '<p class="hint" style="margin:6px 0 10px">In farmacia bastano questo numero e la tessera sanitaria' + (o ? ' di ' + esc(o.nome.replace(/\.$/, '')) : '') + '.</p>' +
+    kv('Ricetta del', esc(fmtLungo(r.data))) + kv('Medico', esc(r.medico || '—')) +
+    (o ? kv('Ospite', '<a href="#/ospite/' + o.id + '">' + esc(o.nome) + '</a>') : kv('Codice fiscale', esc(r.cf ? r.cf + '…' : '—'))) +
+    kv('Arrivata', esc(fmtLungo(giornoDi(r.ricevuto))) + ' alle ' + esc(oraLoc(r.ricevuto))) + '</div>';
+  if (!o && !chiusa) {
+    // chi ha già un codice fiscale con altre lettere non può essere: resta fuori (se così non resta nessuno, tutti)
+    const tutti = S.ospiti.filter(x => x.attivo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+    const possibili = tutti.filter(x => !r.cf || !x.cf || cfNorm(x.cf).startsWith(r.cf));
+    const ospiti = possibili.length ? possibili : tutti;
+    h += sezione('Di chi è?') + '<p class="hint" style="margin:0 4px 8px">Nella mail ci sono solo le prime lettere del codice fiscale' + (r.cf ? ' (<b>' + esc(r.cf) + '…</b>)' : '') +
+      '. Tocca l\'ospite: la prossima volta lo riconosco da solo.</p><div class="group">' +
+      (ospiti.length ? ospiti.map(x => '<button class="gi" data-action="ricetta-ospite" data-id="' + v.id + '" data-ospite="' + x.id + '">' + avatar(x, 36) +
+        '<span class="row-main"><span class="row-title">' + esc(x.nome) + '</span>' + (x.cf ? '<span class="row-meta">' + esc(cfNorm(x.cf).slice(0, 6)) + '…</span>' : '') + '</span>' + ic('chev', 20) + '</button>').join('')
+        : '<p class="empty">Non ci sono ospiti: aggiungili da Ospiti.</p>') + '</div>';
+  }
+  if (!chiusa) h += '<a class="btn btn-primary" style="margin-top:12px" href="#/segna?voce=' + v.id + '">' + ic('check', 21, 2.6) + ' Segna come ritirata</a>';
+  h += '<div class="group gestisci" style="margin-top:16px"><button class="gi rosso" data-action="elimina-voce" data-id="' + v.id + '">' + ic('trash', 22, 2.2) +
+    '<span class="row-main"><span class="row-title">Elimina</span><span class="row-meta">Per esempio se non è di un nostro ospite</span></span></button></div>';
+  return h + '</main>' + barra('oggi');
+}
+azioni['ricetta-ospite'] = async el => {
+  const v = voce(el.dataset.id), o = ospite(el.dataset.ospite);
+  if (!v || !o || !v.ricetta) return;
+  const cf = v.ricetta.cf;
+  // la stessa persona: anche le altre ricette con quelle lettere ancora senza ospite
+  const insieme = S.voci.filter(w => w.ricetta && !w.ospiteId && w.attiva !== false && (w.id === v.id || (cf && w.ricetta.cf === cf)));
+  for (const w of insieme) { w.ospiteId = o.id; w.nome = 'Ritirare la ricetta in farmacia'; await salva('voci', w); }
+  // la prossima volta si riconosce da sola (se nella scheda manca il codice fiscale intero)
+  if (cf && !(o.cf && cfNorm(o.cf).startsWith(cf)) && o.cfIniziali !== cf.slice(0, 4)) { o.cfIniziali = cf.slice(0, 4); await salva('ospiti', o); }
+  dopoModifica();
+  avvisa(insieme.length > 1 ? plur(insieme.length, 'ricetta', 'ricette') + ' di ' + o.nome : 'Ricetta di ' + o.nome);
+  render();
+};
+function vOspiteRicette(o) {
+  const rs = S.voci.filter(v => eRicetta(v) && v.ospiteId === o.id);
+  const aperte = rs.filter(v => v.attiva !== false).sort(perData);
+  const ritirate = rs.filter(v => v.attiva === false).sort((a, b) => (b.ricetta.data || '').localeCompare(a.ricetta.data || '')).slice(0, 20);
+  let h = testata('Ricette', { indietro: true, sub: o.nome }) + '<main class="pad">';
+  h += '<p class="hint" style="margin:0 4px 8px">Arrivano da sole dalla posta del medico' + (o.cf || o.cfIniziali ? '' : '. Per riconoscerle subito, scrivi il codice fiscale nella scheda (Modifica)') + '.</p>';
+  h += sezione('Da ritirare', aperte.length) + (aperte.length ? aperte.map(v => rigaVoce(v)).join('') : '<p class="empty">Nessuna ricetta da ritirare.</p>');
+  if (ritirate.length) h += sezione('Già ritirate') + ritirate.map(v => rigaVoce(v)).join('');
+  return h + '</main>' + barra('ospiti');
+}
+
 function vArrivoPec(v) {
   const a = v.auto, p = a.pec || {};
   const sollecito = p.categoria === 'sollecito';
