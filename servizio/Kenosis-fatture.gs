@@ -93,6 +93,21 @@ function controllaPosta() {
       pr.setProperty('versione', VERSIONE_);
     }
 
+    // 1.7.1, una volta sola: le bollette in PDF dell'ultimo mese che dicono «documento contabile» o «fornitura di gas/luce»
+    // invece di «bolletta» o «fattura» (le versioni di prima le scartavano). Se una era già arrivata, l'app non la doppia.
+    if (pr.getProperty('bollette171') !== '1') {
+      for (const t of GmailApp.search('filename:pdf ("documento contabile" OR "fornitura di gas" OR "fornitura di energia" OR "fornitura di luce" OR "fornitura di acqua") newer_than:30d -in:spam -in:trash -in:sent', 0, 50)) {
+        for (const msg of t.getMessages()) {
+          if (Date.now() - inizio > 3 * 60 * 1000) continue;
+          const trovati = leggiMessaggio_(msg);
+          trovate += trovati.length;
+          for (const x of trovati) pacco.push({ id: idArrivo_(ch, x.impronta), dati: cifra_(ch, x.dati) });
+          if (pacco.length >= 40) manda_(ch, pacco.splice(0, pacco.length), '');
+        }
+      }
+      pr.setProperty('bollette171', '1');
+    }
+
     // 1.7, una volta sola: le ricette dell'ultima settimana (le versioni di prima le saltavano). Quelle più vecchie
     // sono già state ritirate: l'app comunque non mette in Oggi ricette di più di 10 giorni fa.
     if (pr.getProperty('ricette') !== '1') {
@@ -301,7 +316,8 @@ function cifra_(ch, oggetto) {
  * Da qui in giù: lettura delle fatture e degli avvisi. Non serve toccare.
  * ================================================================ */
 
-const PAROLE_PAGAMENTO_ = /bollett|fattur|avviso di pagamento|pago\s?pa|\bf24\b|premio|\brata\b|da pagare|importo dovuto|addebit/i;
+// 1.7.1: anche «Documento contabile per la fornitura di gas» (Free Energy), che non dice mai «bolletta» né «fattura».
+const PAROLE_PAGAMENTO_ = /bollett|fattur|avviso di pagamento|pago\s?pa|\bf24\b|premio|\brata\b|da pagare|importo dovuto|addebit|documento contabile|fornitura di (?:gas|energia|luce|acqua)/i;
 
 function fattureDaFile_(bytes, base, fonte) {
   const testo = testoFattura_(u8_(bytes));
@@ -512,11 +528,15 @@ function numeroIt_(x) {
 function leggiData_(t, chiavi) {
   const D = '(\\d{1,2})[/.\\-](\\d{1,2})[/.\\-](\\d{2,4})';
   const L = '(\\d{1,2})\\s+(' + MESI_.join('|') + ')\\s+(\\d{4})';
+  // 1.7.1: «Data di scadenza delle condizioni economiche: 30/11/2027» non è la scadenza della bolletta.
+  const NON_PAGAMENTO = /condizion|offert|contratt|validit|listino|prezz/i;
   for (const k of chiavi) {
-    let m = t.match(new RegExp(k + '[^\\d\\n]{0,30}' + D, 'i'));
-    if (m) return dataIt_(+m[1], +m[2], +m[3]);
-    m = t.match(new RegExp(k + '[^\\d\\n]{0,30}' + L, 'i'));
-    if (m) return dataIt_(+m[1], MESI_.indexOf(m[2].toLowerCase()) + 1, +m[3]);
+    for (const m of t.matchAll(new RegExp(k + '([^\\d\\n]{0,30})' + D, 'gi'))) {
+      if (!NON_PAGAMENTO.test(m[1])) return dataIt_(+m[2], +m[3], +m[4]);
+    }
+    for (const m of t.matchAll(new RegExp(k + '([^\\d\\n]{0,30})' + L, 'gi'))) {
+      if (!NON_PAGAMENTO.test(m[1])) return dataIt_(+m[2], MESI_.indexOf(m[3].toLowerCase()) + 1, +m[4]);
+    }
   }
   return null;
 }
@@ -527,7 +547,7 @@ function dataIt_(g, m, a) {
 }
 function nomeMittente_(m) {
   const nome = String(m).replace(/<[^>]*>/, '').replace(/["']/g, '').trim();
-  if (nome && !/@/.test(nome) && !/^(no-?reply|noreply|info|notifiche?)$/i.test(nome)) return nome.slice(0, 80);
+  if (nome && !/@/.test(nome) && !/^(no-?reply|noreply|info|notifiche?|fatture|fatturazione|bollette|amministrazione)$/i.test(nome)) return nome.slice(0, 80);
   const dom = (String(m).match(/@([a-z0-9.-]+)/i) || [])[1] || '';
   const parte = dom.split('.').slice(-2, -1)[0] || dom;
   return parte ? parte.charAt(0).toUpperCase() + parte.slice(1) : '';
