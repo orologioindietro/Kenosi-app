@@ -48,6 +48,27 @@ with sync_playwright() as p:
     Bp.evaluate("sincronizza()"); Bp.wait_for_timeout(1500)
     print('B vede:', Bp.evaluate("!!voce('vocprova1')"), Bp.evaluate("messaggiChat().map(m => m.da + ': ' + m.testo)"))
 
+    # --- 1.7.2: il retro aggiunto a un documento già salvato arriva all'altro telefono (documento nuovo, il vecchio sparisce)
+    FOTO = """async ([colore, w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = colore; x.fillRect(0, 0, w, h);
+      return new File([await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9))], 'image.jpg', { type: 'image/jpeg' }); }"""
+    A.evaluate("""async F => { const f = await (eval(F))(['#d00000', 600, 400]);
+      await salva('documenti', { id: 'docprova172', nome: 'Carta prova 172', tipo: 'Altro', ospiteId: null, voceId: null, data: oggi(), creato: adesso(), daSmistare: false, mime: 'image/jpeg', dim: f.size, blob: f });
+      await sincronizza(); }""", FOTO)
+    A.wait_for_timeout(1500)
+    Bp.evaluate("sincronizza()"); Bp.wait_for_timeout(1500)
+    assert Bp.evaluate("!!documento('docprova172') && documento('docprova172').haFile"), 'B non vede il documento'
+    A.evaluate("""async F => { const f = await (eval(F))(['#0000d0', 600, 400]); await aggiungiPagina('docprova172', f); await sincronizza(); }""", FOTO)
+    A.wait_for_timeout(2000)
+    nid = A.evaluate("S.documenti.find(d => d.nome === 'Carta prova 172').id")
+    assert nid != 'docprova172' and A.evaluate(f"documento('{nid}').fileSu === true"), 'il file nuovo non è partito'
+    Bp.evaluate("sincronizza()"); Bp.wait_for_timeout(2000)
+    assert Bp.evaluate("!documento('docprova172')"), 'B tiene ancora il documento vecchio'
+    assert Bp.evaluate(f"!!documento('{nid}') && documento('{nid}').pagine === 2"), 'B non ha il documento nuovo'
+    Bp.evaluate(f"scaricaFile('{nid}')"); Bp.wait_for_timeout(2000)
+    dim = Bp.evaluate(f"async () => {{ const b = await createImageBitmap(documento('{nid}').blob); return [b.width, b.height]; }}")
+    print('1.7.2 documento con il retro sul telefono di Michele:', nid, dim)
+    assert dim == [600, 824], dim
+
     # --- avvisi: Michele paga e scrive (a tutti e solo a Rita); il telefono di Rita compone l'avviso come farebbe il service worker
     A.evaluate("() => { SY.promessa = new Promise(() => {}); }")    # Rita non si aggiorna da sola: deve essere il service worker a scoprire le novità
     Bp.evaluate("""async () => {
