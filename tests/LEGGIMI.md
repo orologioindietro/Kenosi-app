@@ -30,6 +30,7 @@ python tests/prova_162.py                                      # 1.6.2: l'app ve
 node tests/prova_ricette_script.mjs servizio/Kenosis-fatture.gs  # 1.7: lo script riconosce le mail delle ricette (numero, data, lettere del CF, medico; inoltrate; doppioni)
 node tests/prova_bollette_script.mjs servizio/Kenosis-fatture.gs # 1.7.1: bollette in PDF che dicono «documento contabile»/«fornitura di gas»; scadenza «delle condizioni economiche» saltata; fornitore non «fatture»
 python tests/prova_17.py                                       # 1.7: ricette abbinate all'ospite, in Oggi con «Ritirata», da assegnare a mano e poi ricordate, doppioni, vecchie (solo il sito locale)
+python tests/prova_172.py                                      # 1.7.2: documento con più pagine (fronte e retro → un'immagine sola), «Altra pagina» su un documento già salvato, PDF come prima, massimo 6, testo grande 390/320
 ```
 
 - `CHROME=/percorso/di/chrome` usa un Chrome installato invece del Chromium di Playwright.

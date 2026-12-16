@@ -179,6 +179,14 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);borde
 .hidden{display:none!important}
 .syncline{display:block;text-align:center;font-size:15px;color:var(--ink2);margin:16px 0 2px;text-decoration:none}
 .docimg{width:100%;border-radius:14px;border:1px solid var(--line);background:#fff;display:block}
+/* 1.7.2: le pagine di un documento (fronte e retro): una riga per pagina, con «Togli» */
+.pagine-doc{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.pagina-doc{display:flex;align-items:center;gap:12px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--card,#fff)}
+.pagina-doc img{width:64px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none;background:#fff}
+.pagina-doc .row-main{flex:1;min-width:0}
+.pagina-doc .btn{width:auto;flex:none;padding-left:14px;padding-right:14px}
+.pagina-doc .row-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pagina-in-piu{margin:10px 0 4px}
 
 /* Effie (stessi movimenti del sito) */
 .effie{display:flex;align-items:flex-end;gap:8px;margin:2px 16px 6px}
@@ -797,7 +805,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.7';
+const VERSIONE = '1.7.2';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
@@ -5554,11 +5562,17 @@ function vDoc(id) {
   } else if (d.haFile) {
     anteprima = banner('amber', 'Il file non è ancora arrivato: ' + esc(d.da || 'chi l\'ha caricato') + ' deve aprire l\'app con la rete attiva.');
   }
+  // 1.7.2: il retro (o un'altra pagina) si attacca sotto a una foto già salvata
+  if (d.blob && d.mime && d.mime.startsWith('image/')) anteprima += '<form class="pagina-in-piu" data-form="doc-pagina" data-id="' + d.id + '" novalidate><div class="filebtns">' +
+    '<label class="btn">' + ic('plus', 21) + ' Altra pagina<input type="file" name="foto" accept="image/*" capture="environment"></label>' +
+    '<label class="btn">' + ic('doc', 21) + ' Scegli file<input type="file" name="file" accept="image/*"></label></div>' +
+    '<span class="hint">Manca il retro o un\'altra pagina? Aggiungila: va sotto a questa.</span><p class="err" id="err-file"></p></form>';
   let h = testata(d.nome, { indietro: true, sub: d.tipo }) + '<main class="pad">' + anteprima +
     '<div class="card"><div class="kv"><span class="k">Data</span><span class="v">' + esc(fmtLungo(d.data)) + '</span></div>' +
     '<div class="kv"><span class="k">Ospite</span><span class="v">' + (o ? '<a href="#/ospite/' + o.id + '">' + esc(o.nome) + '</a>' : (d.daSmistare ? 'da smistare' : '—')) + '</span></div>' +
     (v ? '<div class="kv"><span class="k">Collegato a</span><span class="v"><a href="#/voce/' + v.id + '">' + esc(v.nome) + '</a></span></div>' : '') +
     (vis ? '<div class="kv"><span class="k">Visita</span><span class="v"><a href="#/visita/' + vis.id + '">' + esc((vis.tipo || 'Visita') + ' · ' + fmt(vis.data)) + '</a></span></div>' : '') +
+    (d.pagine > 1 ? '<div class="kv"><span class="k">Pagine</span><span class="v">' + d.pagine + '</span></div>' : '') +
     '<div class="kv"><span class="k">Caricato</span><span class="v">' + esc(fmt(giornoDi(d.creato)) + (d.da ? ' da ' + d.da : '')) + '</span></div>' +
     (d.drive ? '<div class="kv"><span class="k">Archivio</span><span class="v"><a href="' + esc(d.drive.url) + '" target="_blank" rel="noopener">Sul Drive ' + ic('check', 16, 2.6) + '</a></span></div>' : '') + '</div>' +
     '<form class="box" data-form="doc-modifica" data-id="' + d.id + '" novalidate style="margin-top:8px"><h3>Sistema il documento</h3>' +
@@ -5570,6 +5584,67 @@ function vDoc(id) {
   return h + '</main>' + barra('casa');
 }
 
+// 1.7.2: le pagine scelte per il documento nuovo, con i pulsanti per aggiungerne altre (fronte e retro → un documento solo)
+function htmlBoxPagine() {
+  if (fileInSospeso && !PAGINE.length) PAGINE = [fileInSospeso];
+  const pdf = PAGINE.length && !eImmagine(PAGINE[0]);
+  const lista = PAGINE.length ? '<div class="pagine-doc">' + PAGINE.map((f, i) => '<div class="pagina-doc">' +
+    (eImmagine(f) ? '<img src="' + urlDi(f) + '" alt="">' : '<span class="dicon">' + ic('doc', 24) + '</span>') +
+    '<span class="row-main"><span class="row-title">' + (PAGINE.length > 1 ? 'Pagina ' + (i + 1) : eImmagine(f) ? 'La foto' : esc(f.name || 'Il file')) + '</span></span>' +
+    '<button type="button" class="btn btn-sm" data-action="togli-pagina" data-i="' + i + '">Togli</button></div>').join('') + '</div>' : '';
+  if (pdf) return lista + '<span class="hint">Un PDF ha già tutte le sue pagine.</span>';
+  if (PAGINE.length >= MAX_PAGINE) return lista + '<span class="hint">Al massimo ' + MAX_PAGINE + ' pagine per documento.</span>';
+  const prima = !PAGINE.length;
+  return lista + '<div class="filebtns">' +
+    '<label class="btn' + (prima ? ' btn-primary' : '') + '">' + ic(prima ? 'camera' : 'plus', 21) + (prima ? ' Fotografa' : ' Altra pagina') + '<input type="file" name="foto" accept="image/*" capture="environment"></label>' +
+    '<label class="btn">' + ic('doc', 21) + ' Scegli file<input type="file" name="file" accept="' + (prima ? 'image/*,application/pdf' : 'image/*') + '"></label></div>' +
+    '<span class="hint" data-nomefile>' + (prima ? 'Nessun file scelto. Dal PC puoi anche trascinarlo qui.' : 'C\'è il retro o un\'altra pagina? Aggiungila: diventano un documento solo.') + '</span>';
+}
+async function sceltaPagina(t) {
+  const form = t.form, f = t.files && t.files[0];
+  t.value = '';
+  if (!f) return;
+  const err = document.getElementById('err-file');
+  if (err) err.textContent = '';
+  if (form.dataset.form === 'doc-pagina') return aggiungiPagina(form.dataset.id, f);
+  if (!eImmagine(f)) {
+    if (PAGINE.length) { errore('err-file', 'Un PDF non si unisce alle foto: salvalo come documento a parte.'); return; }
+    PAGINE = [f];
+  } else {
+    if (PAGINE.length && !eImmagine(PAGINE[0])) { errore('err-file', 'Hai già scelto un PDF: per aggiungere foto, prima togli il PDF.'); return; }
+    if (PAGINE.length >= MAX_PAGINE) { errore('err-file', 'Al massimo ' + MAX_PAGINE + ' pagine per documento.'); return; }
+    PAGINE.push(f);
+  }
+  const nome = form.querySelector('input[name=nome]');
+  if (nome && !nome.value && PAGINE.length === 1) nome.value = nomeDaFile(f);
+  const box = form.querySelector('#box-pagine');
+  if (box) box.innerHTML = htmlBoxPagine();
+}
+azioni['togli-pagina'] = el => {
+  PAGINE.splice(+el.dataset.i, 1);
+  fileInSospeso = null;
+  const box = document.getElementById('box-pagine');
+  if (box) box.innerHTML = htmlBoxPagine();
+};
+// Una pagina in più su un documento già salvato (es. il retro): un documento nuovo con l'immagine unita prende il
+// posto del vecchio, con gli stessi dati. Così il file nuovo arriva a tutti i telefoni (che del vecchio tengono la
+// copia che hanno già) e non si cambia niente di come viaggiano i file.
+async function aggiungiPagina(id, f) {
+  const d = documento(id);
+  if (!d || !d.blob) return;
+  if (!eImmagine(f)) { errore('err-file', 'Qui si aggiungono solo foto.'); return; }
+  let blob;
+  try { blob = await unisciPagine([d.blob, f]); } catch (e) { errore('err-file', 'Non riesco a leggere questa foto: provane un\'altra.'); return; }
+  const n = Object.assign({}, d, { id: uid(), blob, mime: 'image/jpeg', dim: blob.size, pagine: (d.pagine || 1) + 1 });
+  delete n.fileSu; delete n.fileGrande; delete n.drive; delete n.haFile;
+  await salva('documenti', n);
+  for (const e of S.eventi.filter(e => e.docId === d.id)) { e.docId = n.id; await salva('eventi', e); }
+  await togli('documenti', d.id);
+  dopoModifica();
+  avvisa('Pagina aggiunta: ora sono ' + n.pagine);
+  vai('#/doc/' + n.id, true);
+}
+
 function vFormDoc(q) {
   const osp = q.get('ospite') || '';
   const vid = q.get('voce') || '';
@@ -5579,10 +5654,7 @@ function vFormDoc(q) {
   const per = v ? v.nome : vis ? (vis.tipo || 'Visita') : ospite(osp) ? ospite(osp).nome : '';
   return testata('Nuovo documento', { indietro: true, sub: per ? 'Per: ' + per : '' }) +
     '<main class="pad"><form data-form="doc"' + (vid ? ' data-voce="' + esc(vid) + '"' : '') + (visId ? ' data-visita="' + esc(visId) + '"' : '') + ' novalidate>' +
-    '<div class="field"><span class="lab">Il documento</span><div class="filebtns">' +
-    '<label class="btn btn-primary">' + ic('camera', 21) + ' Fotografa<input type="file" name="foto" accept="image/*" capture="environment"></label>' +
-    '<label class="btn">' + ic('doc', 21) + ' Scegli file<input type="file" name="file" accept="image/*,application/pdf"></label></div>' +
-    '<span class="hint" data-nomefile>Nessun file scelto. Dal PC puoi anche trascinarlo qui.</span><p class="err" id="err-file"></p></div>' +
+    '<div class="field"><span class="lab">Il documento</span><div id="box-pagine">' + htmlBoxPagine() + '</div><p class="err" id="err-file"></p></div>' +
     campo('nome', 'Nome', testo('nome', 'nome', '', 'maxlength="80" placeholder="es. Referto emocromo" autocomplete="off"')) +
     '<div class="field"><label for="f-ospite">Di quale ospite?</label><select name="ospite" id="f-ospite">' + opzioniOspiti(osp || (v ? v.ospiteId : vis ? vis.ospiteId : ''), '— nessuno (della casa) —') + '</select></div>' +
     altreOpzioni(
@@ -5593,17 +5665,23 @@ function vFormDoc(q) {
 }
 moduli.doc = async form => {
   const fd = new FormData(form);
-  const file = fileScelto(form);
-  if (!file) { errore('err-file', 'Fotografa o scegli un file.'); return; }
+  if (!PAGINE.length && fileInSospeso) PAGINE = [fileInSospeso];
+  if (!PAGINE.length) { errore('err-file', 'Fotografa o scegli un file.'); return; }
+  const file = PAGINE[0];
   const b = form.querySelector('button[type=submit]');
+  const testoB = b.innerHTML;
   b.disabled = true;
   b.textContent = 'Salvataggio…';
+  let blob;
+  try { blob = PAGINE.length > 1 ? await unisciPagine(PAGINE) : await comprimi(file); }
+  catch (e) { b.disabled = false; b.innerHTML = testoB; errore('err-file', 'Non riesco a unire queste foto: prova a rifarle.'); return; }
   const ospiteId = String(fd.get('ospite') || '') || null;
-  const id = await salvaFileDelModulo(form, {
-    nome: String(fd.get('nome') || '').trim() || file.name.replace(/\.[^.]+$/, '') || 'Documento',
+  const id = await salvaDocumento(blob, file, Object.assign({
+    nome: String(fd.get('nome') || '').trim() || nomeDaFile(file) || 'Documento',
     tipo: String(fd.get('tipo') || 'Altro'), ospiteId, voceId: form.dataset.voce || null, visitaId: form.dataset.visita || null,
     data: dataValida(fd.get('data')) ? String(fd.get('data')) : oggi(), daSmistare: fd.get('smistare') === 'on'
-  });
+  }, PAGINE.length > 1 ? { pagine: PAGINE.length } : {}));
+  PAGINE = [];
   avvisa(fd.get('smistare') === 'on' ? 'Salvato tra i documenti da smistare' : 'Documento salvato');
   vai('#/doc/' + id, true);
 };
@@ -8505,6 +8583,7 @@ function render() {
   misuraScrivi();
   if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat(nuovaPagina);
   if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Altro' }[parti[0] || 'oggi'] || titoloPagina;
+  if (PAGINE.length && parti[0] !== 'nuovo-doc') PAGINE = [];
   if (fileInSospeso) {
     if (!app.querySelector('input[type=file]') && parti[0] !== 'aggiungi') fileInSospeso = null;
     else {
@@ -8603,6 +8682,35 @@ async function comprimi(file) {
   } catch (e) { return file; }
 }
 let fileInSospeso = null;
+// 1.7.2: le pagine di un documento nuovo (es. fronte e retro della carta d'identità): diventano un'immagine sola,
+// una sotto l'altra. Un documento resta un file solo: come viaggiano i file (telefoni, Drive, copie) non cambia.
+let PAGINE = [];
+const MAX_PAGINE = 6;
+const eImmagine = f => !!(f && f.type && f.type.startsWith('image/'));
+// Il nome del file come nome del documento, ma non «image» o «IMG_1234» delle foto del telefono, che non dicono niente.
+const nomeDaFile = f => { const n = String((f && f.name) || '').replace(/\.[^.]+$/, '').trim(); return /^(image|img|photo|foto|pxl|dsc|scan)?[_\- ]?\d*(_\d+)*$/i.test(n) ? '' : n.slice(0, 80); };
+async function unisciPagine(files) {
+  const bmp = [];
+  for (const f of files) bmp.push(await createImageBitmap(f));
+  const GAP = 24;
+  const alt = w => bmp.reduce((a, b) => a + Math.round(b.height * w / b.width), 0) + GAP * (bmp.length - 1);
+  let w = Math.min(1400, Math.max(...bmp.map(b => b.width)));
+  while (w > 500 && w * alt(w) > 12e6) w = Math.round(w * 0.9);   // i telefoni non disegnano tele troppo grandi
+  let qual = 0.82;
+  for (let giro = 0; ; giro++) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = alt(w);
+    const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+    let y = 0;
+    for (const b of bmp) { const h = Math.round(b.height * w / b.width); x.drawImage(b, 0, y, w, h); y += h + GAP; }
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', qual));
+    if (!blob) throw new Error('immagine non creata');
+    // deve passare dallo spazio condiviso (MAX_FILE_SYNC), altrimenti resterebbe solo su questo telefono
+    if (blob.size <= MAX_FILE_SYNC || giro >= 3) return blob;
+    qual = Math.max(0.6, qual - 0.08); w = Math.round(w * 0.85);
+  }
+}
 function fileScelto(form) {
   const ins = form.querySelectorAll('input[type=file]');
   for (const i of ins) if (i.files && i.files[0]) return i.files[0];
@@ -8612,7 +8720,9 @@ function fileScelto(form) {
 async function salvaFileDelModulo(form, dati) {
   const file = fileScelto(form);
   if (!file) return null;
-  const blob = await comprimi(file);
+  return salvaDocumento(await comprimi(file), file, dati);
+}
+async function salvaDocumento(blob, file, dati) {
   const d = Object.assign({
     id: uid(), tipo: 'Altro', ospiteId: null, voceId: null, data: oggi(), creato: adesso(), daSmistare: false
   }, dati, { mime: blob.type || file.type || 'application/octet-stream', dim: blob.size, blob });
@@ -8692,6 +8802,7 @@ document.addEventListener('change', async e => {
   if (t.name === 'giorni_tipo') { mostra('box-giorni', t.value === 'alcuni'); mostra('box-orari', t.value !== 'bisogno'); mostra('box-bisogno', t.value === 'bisogno'); }
   if (t.name === 'tipo_visita') mostra('box-altro-visita', t.value === 'Altro');
   if (t.name === 'tipo_par') { mostra('box-altro-par', t.value === 'altro'); const p = parametro(t.value); const i = document.getElementById('f-valore'); if (i) i.placeholder = p.ph || ''; const u = document.getElementById('unita-par'); if (u) u.textContent = p.u || ''; }
+  if (t.type === 'file' && t.form && (t.form.dataset.form === 'doc' || t.form.dataset.form === 'doc-pagina')) { await sceltaPagina(t); return; }
   if (t.type === 'file' && t.name !== 'importa') {
     const form = t.closest('form');
     if (t.files[0]) form.querySelectorAll('input[type=file]').forEach(i => { if (i !== t) i.value = ''; });
