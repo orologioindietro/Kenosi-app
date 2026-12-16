@@ -85,6 +85,8 @@ jobs:
           node tests/prova_ricette_script.mjs servizio/Kenosis-fatture.gs
           node tests/prova_bollette_script.mjs servizio/Kenosis-fatture.gs
           python tests/prova_17.py
+      - name: Documenti con più pagine, fronte e retro (1.7.2)
+        run: python tests/prova_172.py
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
         run: |
           pkill -f servizio_locale.mjs || true
