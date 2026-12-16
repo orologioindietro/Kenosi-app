@@ -83,6 +83,7 @@ jobs:
       - name: Le ricette dalla posta del medico (1.7)
         run: |
           node tests/prova_ricette_script.mjs servizio/Kenosis-fatture.gs
+          node tests/prova_bollette_script.mjs servizio/Kenosis-fatture.gs
           python tests/prova_17.py
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
         run: |

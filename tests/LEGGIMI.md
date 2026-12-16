@@ -28,6 +28,7 @@ python tests/prova_16.py                                       # 1.6: una prova 
 python tests/prova_161.py                                      # 1.6.1: niente cose da toccare una sopra l'altra (390 e 320, anche con il testo grande), «Indietro» che non ripassa dai passi già fatti, «Altro», le altre ore del giro, lo spazio sotto le schede (solo il sito locale)
 python tests/prova_162.py                                      # 1.6.2: l'app vera (indirizzo finto kenosis.test) non offre i dati di esempio; su localhost sì (solo il sito locale)
 node tests/prova_ricette_script.mjs servizio/Kenosis-fatture.gs  # 1.7: lo script riconosce le mail delle ricette (numero, data, lettere del CF, medico; inoltrate; doppioni)
+node tests/prova_bollette_script.mjs servizio/Kenosis-fatture.gs # 1.7.1: bollette in PDF che dicono «documento contabile»/«fornitura di gas»; scadenza «delle condizioni economiche» saltata; fornitore non «fatture»
 python tests/prova_17.py                                       # 1.7: ricette abbinate all'ospite, in Oggi con «Ritirata», da assegnare a mano e poi ricordate, doppioni, vecchie (solo il sito locale)
 ```
 
