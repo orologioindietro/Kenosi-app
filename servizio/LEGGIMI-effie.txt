@@ -1,0 +1,44 @@
+EFFIE NELL'APP KENOSIS (dalla 1.8)
+==================================
+
+Cosa fa
+-------
+In «Oggi» c'è Effie. Le scrivi (o detti) cosa hai fatto, per esempio «ho pagato la bolletta della luce» o
+«pressione di Giovanni 130/80 e 126/78». Effie ti mostra una scheda per ogni cosa capita: niente si segna
+finché non premi «Sì, segna». A quel punto l'app fa esattamente quello che fanno i pulsanti di sempre
+(«Pagato», «Fatto», «Ritirata», la misura con la media), con gli stessi controlli e lo stesso «Annulla».
+
+Riservatezza
+------------
+- I nomi degli ospiti NON escono dal telefono. Prima di spedire la frase, il telefono sostituisce ogni nome
+  (anche scritto un po' male, anche solo il cognome) con un codice: O1, O2… Le cose da fare diventano V1, V2…
+  Solo il telefono sa a chi corrispondono, e rimette i nomi veri nelle schede.
+- La frase (già con i codici) passa dal servizio Cloudflare a Claude (Anthropic) e torna indietro. Il servizio
+  non la salva e non la scrive nei log: conta solo quante domande sono state fatte nel giorno.
+- La chat con Effie resta solo nella memoria del telefono: si cancella chiudendo l'app.
+- Restano comunque dati che escono dal telefono: frasi sulle cose fatte (pagamenti, misure, ricette) senza
+  nomi. È una scelta della cooperativa, che tratta i dati: va bene indicarlo nell'informativa.
+
+Costi e limiti
+--------------
+- Modello: Claude Haiku 5.5, il più economico. Ogni frase costa meno di mezzo centesimo di dollaro.
+- Tetto: 300 domande al giorno per tutta la casa. Oltre, Effie risponde «riprova domani» e i crediti
+  non possono scappare.
+
+ACCENDERE EFFIE (una volta sola, la fa Vincenzo)
+-------------------------------------------------
+La chiave di Claude non si scrive MAI in una chat, in un messaggio o in un file del repository.
+
+1. Crea la chiave nella Console di Claude (l'organizzazione con i crediti della cooperativa):
+   sezione delle chiavi API → crea una chiave nuova, chiamala per esempio «Effie app Kenosis».
+   Copiala subito (dopo non si vede più). Se la Console lo permette, metti anche un limite di spesa al mese.
+2. Su GitHub, nel repository Kenosi-app: Settings → Secrets and variables → Actions → «New repository secret».
+   Nome: CLAUDE_API_KEY      Valore: incolla la chiave → «Add secret».
+3. Se la 1.8 è già stata unita: Actions → «Servizio Cloudflare» → «Run workflow».
+   Se non è ancora stata unita: unendola, il servizio si pubblica da solo e prende la chiave.
+4. Nel registro di quel giro deve comparire: «Chiave di Effie messa nel servizio.»
+
+Per spegnere Effie: cancella il segreto CLAUDE_API_KEY su GitHub e, nella Console di Claude, disattiva la chiave.
+(Finché la chiave nel servizio non viene tolta o disattivata, Effie resta accesa.)
+Per cambiare la chiave: crea quella nuova, aggiorna il segreto su GitHub, rilancia «Servizio Cloudflare»,
+poi disattiva quella vecchia nella Console.

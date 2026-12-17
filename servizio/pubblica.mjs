@@ -92,6 +92,17 @@ if (dbId) {
   }
 }
 
+// 3b) 1.8: la chiave di Claude per Effie. Sta solo nei segreti: nel repository di GitHub (CLAUDE_API_KEY)
+// e, da qui, nel Worker (CLAUDE_KEY). Non si stampa mai.
+const CHIAVE_CLAUDE = (process.env.CLAUDE_API_KEY || '').trim();
+const giaClaude = (impostazioni.bindings || []).some(b => b.name === 'CLAUDE_KEY');
+if (CHIAVE_CLAUDE) {
+  try {
+    await cf('PUT', base + '/secrets', { name: 'CLAUDE_KEY', text: CHIAVE_CLAUDE, type: 'secret_text' });
+    console.log('Chiave di Effie messa nel servizio.');
+  } catch (e) { console.log('Chiave di Effie non messa (si riprova al prossimo giro): ' + e.message.replace(/sk-[A-Za-z0-9_-]+/g, '…')); }
+} else console.log('Chiave di Effie: ' + (giaClaude ? 'già nel servizio.' : 'non c\'è ancora (Effie resta spenta). Vedi servizio/LEGGIMI-effie.txt.'));
+
 // 4) un controllo: quanti telefoni sono pronti a ricevere gli avvisi (solo numeri)
 if (db) {
   try {
