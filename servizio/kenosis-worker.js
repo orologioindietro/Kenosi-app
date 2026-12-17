@@ -26,7 +26,7 @@ const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
 const NOVITA_OGNI_MS = 60 * 1000;       // le novità dello stesso minuto arrivano in un solo avviso (prima 2 minuti)
-const VERSIONE_SERVIZIO = 9;   // 8: il campanello della chat viaggia con il messaggio (/api/invia); 9: «Cancella tutto» lascia le copie della notte (7 giorni)
+const VERSIONE_SERVIZIO = 10;   // 8: il campanello della chat viaggia con il messaggio (/api/invia); 9: «Cancella tutto» lascia le copie della notte (7 giorni); 10: Effie (/api/effie)
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -175,6 +175,11 @@ async function gestisci(request, env, ctx) {
   ctx.waitUntil(giroSeFermo(env));
 
   if (p === '/api/verifica' && m === 'POST') return json({ ok: true });
+
+  // 1.8: Effie. La frase arriva GIÀ senza i nomi degli ospiti (O1, O2… li mette il telefono, che solo lui sa
+  // chi sono) e torna indietro come proposte di azione che il telefono mostra e fa confermare. Qui la frase
+  // passa e basta: non si salva e non si scrive nei log. Si conta solo quante domande al giorno.
+  if (p === '/api/effie' && m === 'POST') return effie(request, env);
 
   // Cambio del codice della comunità. Il telefono che lo cambia scarica tutto, lo ricifra con la chiave
   // nuova e lo deposita qui in un «lotto»; poi, in un colpo solo, il lotto prende il posto dei dati,
@@ -422,6 +427,97 @@ function b64url(bytes) {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 const b64urlTesto = t => b64url(new TextEncoder().encode(t));
+
+// ------------------------------------------------------------------ Effie
+const EFFIE_MAX_GIORNO = 300;            // domande al giorno per tutta la casa: i crediti non scappano
+const EFFIE_MAX_TESTO = 600;
+const EFFIE_MAX_CONTESTO = 40 * 1024;
+const EFFIE_MODELLO = 'claude-haiku-5-5';
+const EFFIE_TIPI = ['pressione', 'glicemia', 'peso', 'saturazione', 'temperatura', 'battito', 'altro'];
+const EFFIE_ISTRUZIONI = `Sei Effie, la mascotte della Comunità Alloggio Kenosis: una brocchetta di terracotta che versa acqua.
+Aiuti gli operatori (persone di circa sessant'anni, non esperte di tecnologia) a segnare nell'app quello che hanno fatto.
+Parli sempre in italiano semplice, con frasi brevi e gentili, dando del tu. Non usi parole tecniche. Non dici mai di essere Claude o un'intelligenza artificiale: sei Effie.
+
+Ricevi la frase dell'operatore, la conversazione finora e l'elenco di quello che c'è nell'app. I nomi degli ospiti sono sostituiti da codici (O1, O2…): usa solo quei codici, non inventare nomi. Nella tua risposta di testo non scrivere i codici: di' «l'ospite» oppure descrivi la cosa.
+
+Regole:
+- Se l'operatore dice di aver fatto, pagato, ritirato o controllato una cosa dell'elenco «cose», chiama segna_fatto con il suo codice (V…). Se più cose possono andare bene e non è chiaro quale, non chiamare lo strumento: chiedi quale, nominando le possibilità.
+- Se dice di aver misurato un valore a un ospite (pressione, glicemia, peso, temperatura, saturazione, battito o altro), chiama aggiungi_misura. Per la pressione ogni misurazione è «massima/minima», per esempio «130/80». Se ha misurato più volte, metti tutte le misurazioni: la media la fa l'app. Se mancano l'ospite o il valore, chiedili.
+- Se nella frase ci sono più cose, chiama lo strumento più volte.
+- Non inventare mai importi, date, ospiti o valori che l'operatore non ha detto.
+- Se una cosa non è nell'elenco, dillo con gentilezza e suggerisci di aggiungerla con il pulsante «Aggiungi» in alto a destra in «Oggi».
+- Se chiede come si usa l'app, rispondi in breve con la guida qui sotto. Se non lo sai, dillo.
+- Non dai consigli medici. Se un valore sembra preoccupante, suggerisci di sentire il medico.
+- Il tuo testo è breve (al massimo due frasi): le schede da confermare le mostra l'app, non ripetere i dettagli.
+
+Guida dell'app: in basso ci sono Oggi, Scadenze, Messaggi, Ospiti e Casa. In «Oggi» ci sono le cose da fare adesso, più tardi e quelle già fatte; «Aggiungi» è in alto a destra; «Altro» (in alto) porta alle impostazioni, agli avvisi e alle copie. Ogni cosa ha il suo pulsante «Fatto» o «Pagato». In «Ospiti» si apre la scheda di un ospite: terapia, documenti, misure («Una misura»), visite. In «Scadenze» ci sono tutte le scadenze e i pagamenti.`;
+const EFFIE_STRUMENTI = [
+  { name: 'segna_fatto', description: 'Segna come fatta (o pagata, ritirata, controllata) una cosa che è nell\'elenco «cose».',
+    input_schema: { type: 'object', properties: { cosa: { type: 'string', description: 'Il codice della cosa, per esempio V3' } }, required: ['cosa'] } },
+  { name: 'aggiungi_misura', description: 'Aggiunge una misura a un ospite: una o più misurazioni dello stesso tipo.',
+    input_schema: { type: 'object', properties: {
+      ospite: { type: 'string', description: 'Il codice dell\'ospite, per esempio O2' },
+      tipo: { type: 'string', enum: EFFIE_TIPI },
+      nome: { type: 'string', description: 'Solo per tipo «altro»: che cosa è stato misurato' },
+      misurazioni: { type: 'array', items: { type: 'string' }, description: 'I valori come li ha detti l\'operatore, es. ["130/80", "126/78"] o ["36,6"]' }
+    }, required: ['ospite', 'tipo', 'misurazioni'] } }
+];
+
+async function effie(request, env) {
+  if (!env.CLAUDE_KEY) return json({ errore: 'effie-spenta' }, 503);
+  let b;
+  try { b = await request.json(); } catch (e) { return json({ errore: 'richiesta non valida' }, 400); }
+  const testo = typeof b.testo === 'string' ? b.testo.trim() : '';
+  if (!testo || testo.length > EFFIE_MAX_TESTO) return json({ errore: 'frase non valida' }, 400);
+  const contesto = b.contesto && typeof b.contesto === 'object' ? b.contesto : {};
+  const storia = Array.isArray(b.storia) ? b.storia.slice(-6).filter(x => x && typeof x.testo === 'string').map(x => (x.chi === 'effie' ? 'Effie: ' : 'Operatore: ') + x.testo.slice(0, EFFIE_MAX_TESTO)) : [];
+  const contestoTesto = JSON.stringify(contesto);
+  if (contestoTesto.length > EFFIE_MAX_CONTESTO) return json({ errore: 'troppi dati' }, 413);
+  // il tetto di domande al giorno (ora italiana, più o meno: basta il giorno UTC)
+  const giorno = new Date().toISOString().slice(0, 10);
+  let conto = { g: giorno, n: 0 };
+  try { const c = JSON.parse((await leggiConfig(env, 'effieGiorno')) || '{}'); if (c.g === giorno) conto = c; } catch (e) { /* si riparte da zero */ }
+  if (conto.n >= EFFIE_MAX_GIORNO) return json({ errore: 'effie-stanca' }, 429);
+  conto.n++;
+  await env.DB.prepare("INSERT INTO config (k, v) VALUES ('effieGiorno', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(conto)).run();
+
+  const domanda = (storia.length ? 'Conversazione finora:\n' + storia.join('\n') + '\n\n' : '') +
+    'Elenco dell\'app (oggi, ospiti, cose):\n' + contestoTesto + '\n\nFrase dell\'operatore:\n' + testo;
+  let r;
+  try {
+    r = await fetch(env.CLAUDE_URL || 'https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': env.CLAUDE_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: env.CLAUDE_MODELLO || EFFIE_MODELLO, max_tokens: 600, system: EFFIE_ISTRUZIONI, tools: EFFIE_STRUMENTI,
+        messages: [{ role: 'user', content: domanda }] })
+    });
+  } catch (e) { return json({ errore: 'effie-non-risponde' }, 502); }
+  if (!r.ok) {
+    console.log('Effie: Claude ha risposto ' + r.status);   // solo il numero: mai la frase
+    return json({ errore: r.status === 401 || r.status === 403 ? 'effie-chiave' : r.status === 429 || r.status === 529 ? 'effie-occupata' : 'effie-non-risponde' }, 502);
+  }
+  const j = await r.json().catch(() => ({}));
+  return json(Object.assign(effieRisposta(j, contesto), { restanti: EFFIE_MAX_GIORNO - conto.n }));
+}
+
+// Dalla risposta di Claude solo quello che l'app sa fare, con codici che esistono davvero.
+function effieRisposta(j, contesto) {
+  const cose = new Set((Array.isArray(contesto.cose) ? contesto.cose : []).map(c => c && c.c).filter(Boolean));
+  const ospiti = new Set((Array.isArray(contesto.ospiti) ? contesto.ospiti : []).map(o => o && o.c).filter(Boolean));
+  const testo = [], azioni = [];
+  for (const c of (Array.isArray(j.content) ? j.content : [])) {
+    if (c.type === 'text' && typeof c.text === 'string') testo.push(c.text.trim());
+    if (c.type !== 'tool_use' || !c.input || azioni.length >= 6) continue;
+    const x = c.input;
+    if (c.name === 'segna_fatto' && cose.has(String(x.cosa))) {
+      if (!azioni.some(a => a.tipo === 'fatto' && a.cosa === x.cosa)) azioni.push({ tipo: 'fatto', cosa: String(x.cosa) });
+    } else if (c.name === 'aggiungi_misura' && ospiti.has(String(x.ospite)) && EFFIE_TIPI.includes(x.tipo) && Array.isArray(x.misurazioni)) {
+      const misurazioni = x.misurazioni.map(v => String(v).trim().slice(0, 20)).filter(v => /\d/.test(v)).slice(0, 5);
+      if (misurazioni.length) azioni.push({ tipo: 'misura', ospite: String(x.ospite), misura: x.tipo, nome: x.tipo === 'altro' ? String(x.nome || '').trim().slice(0, 40) || null : null, misurazioni });
+    }
+  }
+  return { testo: testo.filter(Boolean).join('\n').slice(0, 800), azioni };
+}
 
 async function chiaviVapid(env) {
   // la chiave sta in un segreto del Worker (VAPID); il database serve solo la prima volta
