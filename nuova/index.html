@@ -187,6 +187,14 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);borde
 .pagina-doc .btn{width:auto;flex:none;padding-left:14px;padding-right:14px}
 .pagina-doc .row-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pagina-in-piu{margin:10px 0 4px}
+/* 1.7.3: più misurazioni di fila (es. la pressione tre volte): una riga per misurazione, l'app fa la media */
+.lettura{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.lettura input{flex:1;min-width:0}
+.lettura .sbarra{font-weight:800;font-size:1.2em;color:var(--muted,#5E655F);flex:none}
+.lettura .icon-btn{flex:none}
+.lettura-num{flex:none;width:1.4em;font-weight:800;color:var(--muted,#5E655F);text-align:center}
+.media-letture{margin-top:4px}
+.media-letture b{font-size:1.1em}
 
 /* Effie (stessi movimenti del sito) */
 .effie{display:flex;align-items:flex-end;gap:8px;margin:2px 16px 6px}
@@ -805,7 +813,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.7.2';
+const VERSIONE = '1.7.3';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
@@ -1480,6 +1488,81 @@ function valoriParametro(p) {
   const nums = String(p.valore || '').split('/').map(numero);
   return nums.filter(n => n != null);
 }
+// 1.7.3: più misurazioni di fila. Si salva UNA misura con la media; le singole restano in «letture».
+const MAX_LETTURE = 5;
+function rigaLettura(i, tipo) {
+  const p = parametro(tipo), num = '<span class="lettura-num" aria-hidden="true">' + (i + 1) + '</span>';
+  // la prima non si toglie: al posto della × uno spazio uguale, così le caselle restano in colonna
+  const togli = i > 0 ? '<button type="button" class="icon-btn" data-action="togli-lettura" aria-label="Togli questa misurazione">' + ic('x', 20) + '</button>' : '<span class="icon-btn" aria-hidden="true" style="visibility:hidden"></span>';
+  if (tipo === 'pressione') return '<div class="lettura">' + num +
+    '<input type="text"' + (i ? '' : ' id="f-valore"') + ' name="max" inputmode="numeric" placeholder="130" autocomplete="off" aria-label="Massima">' +
+    '<span class="sbarra" aria-hidden="true">/</span><input type="text" name="min" inputmode="numeric" placeholder="80" autocomplete="off" aria-label="Minima">' + togli + '</div>';
+  return '<div class="lettura">' + num + '<input type="text"' + (i ? '' : ' id="f-valore"') + ' name="valore" inputmode="decimal" placeholder="' + esc(p.ph || '') + '" autocomplete="off" aria-label="Valore">' + togli + '</div>';
+}
+// Le misurazioni scritte nel modulo: ['130/80', '126/78'] (vuote saltate). Un errore → { errore }.
+function lettureDelModulo(form) {
+  const out = [];
+  for (const r of form.querySelectorAll('#box-letture .lettura')) {
+    const mx = r.querySelector('input[name=max]'), mn = r.querySelector('input[name=min]'), v = r.querySelector('input[name=valore]');
+    if (mx) {
+      let a = mx.value.trim(), b = mn.value.trim();
+      if (/\//.test(a) && !b) [a, b] = a.split('/').map(x => x.trim());   // chi scrive «130/80» nella prima casella
+      if (!a && !b) continue;
+      if (!/^\d{2,3}$/.test(a) || !/^\d{2,3}$/.test(b)) return { errore: 'Scrivi la massima e la minima, es. 130 e 80.' };
+      out.push(a + '/' + b);
+    } else if (v) { const x = v.value.trim().replace(/\s*\/\s*/, '/'); if (x) out.push(x); }
+  }
+  return { letture: out };
+}
+// La media, scritta come i valori: 128/79 per la pressione, 36,6 con la virgola dove servono i decimali.
+function mediaLetture(letture, tipo) {
+  const arr = letture.map(v => valoriParametro({ valore: v }));
+  if (!arr.length || arr.some(a => !a.length)) return null;
+  const n = arr[0].length;
+  if (arr.some(a => a.length !== n)) return null;
+  const dec = tipo === 'peso' || tipo === 'temperatura' || letture.some(v => /\d[.,]\d/.test(v));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const m = arr.reduce((t, a) => t + a[i], 0) / arr.length;
+    out.push(dec ? (Math.round(m * 10 + 1e-9) / 10).toFixed(1).replace('.', ',') : String(Math.round(m + 1e-9)));   // 1e-9: 36,65 → 36,7 e non 36,6
+  }
+  return out.join('/');
+}
+function htmlMediaLetture(form) {
+  const tipo = (form.querySelector('input[name=tipo_par]:checked') || {}).value || 'pressione';
+  const r = lettureDelModulo(form), n = form.querySelectorAll('#box-letture .lettura').length;
+  if (!r.errore && r.letture.length >= 2) {
+    const m = mediaLetture(r.letture, tipo);
+    if (m) return 'Media di ' + r.letture.length + ' misurazioni: <b>' + esc(m + ' ' + parametro(tipo).u) + '</b>. Si salva questa.';
+  }
+  return n > 1 ? 'Scrivi tutte le misurazioni: l\'app fa la media.' : 'Hai misurato più volte? Aggiungi le altre: l\'app fa la media.';
+}
+function aggiornaMedia() {
+  const form = document.querySelector('form[data-form=misura]'), el = document.getElementById('media-letture');
+  if (form && el) el.innerHTML = htmlMediaLetture(form);
+}
+azioni['altra-lettura'] = () => {
+  const form = document.querySelector('form[data-form=misura]'), box = document.getElementById('box-letture');
+  if (!form || !box) return;
+  const n = box.querySelectorAll('.lettura').length;
+  if (n >= MAX_LETTURE) return;
+  const tipo = (form.querySelector('input[name=tipo_par]:checked') || {}).value || 'pressione';
+  box.insertAdjacentHTML('beforeend', rigaLettura(n, tipo));
+  const ult = box.lastElementChild.querySelector('input');
+  if (ult) ult.focus();
+  const b = form.querySelector('[data-action=altra-lettura]');
+  if (b) b.classList.toggle('hidden', n + 1 >= MAX_LETTURE);
+  aggiornaMedia();
+};
+azioni['togli-lettura'] = el => {
+  const r = el.closest('.lettura'), box = document.getElementById('box-letture');
+  if (!r || !box) return;
+  r.remove();
+  box.querySelectorAll('.lettura-num').forEach((x, i) => { x.textContent = i + 1; });
+  const b = document.querySelector('form[data-form=misura] [data-action=altra-lettura]');
+  if (b) b.classList.remove('hidden');
+  aggiornaMedia();
+};
 function misure(ospiteId, k) {
   return S.parametri.filter(p => p.ospiteId === ospiteId && p.tipo === k).sort((a, b) => (a.data + (a.ora || '')).localeCompare(b.data + (b.ora || '')));
 }
@@ -4003,7 +4086,10 @@ function vMisura(q) {
     '<div class="field"><label for="f-ospite">Ospite</label><select name="ospite" id="f-ospite">' + opzioniOspiti(ospiteId, '— scegli —') + '</select><p class="err" id="err-ospite"></p></div>' +
     '<div class="field"><span class="lab">Cosa hai misurato?</span>' + chipsRadio('tipo_par', PARAMETRI.map(x => [x.k, x.nome]).concat([['altro', 'Altro']]), noto ? tipo : 'altro') +
     '<div id="box-altro-par" class="' + (noto ? 'hidden' : '') + '"><input type="text" name="altro_par" maxlength="40" value="' + esc(noto ? '' : tipo) + '" placeholder="es. Circonferenza vita" aria-label="Cosa hai misurato"></div></div>' +
-    '<div class="field"><label for="f-valore">Valore <span id="unita-par" class="muted">' + esc(p.u) + '</span></label><input type="text" id="f-valore" name="valore" inputmode="decimal" placeholder="' + esc(p.ph) + '" autocomplete="off"><p class="err" id="err-valore"></p></div>' +
+    '<div class="field"><label for="f-valore"><span id="nome-valore">' + (tipo === 'pressione' ? 'Massima / minima' : 'Valore') + '</span> <span id="unita-par" class="muted">' + esc(p.u) + '</span></label>' +
+    '<div id="box-letture">' + rigaLettura(0, tipo) + '</div><p class="err" id="err-valore"></p>' +
+    '<button type="button" class="btn btn-sm" data-action="altra-lettura">' + ic('plus', 20) + ' Un\'altra misurazione</button>' +
+    '<p class="hint media-letture" id="media-letture" aria-live="polite">Hai misurato più volte? Aggiungi le altre: l\'app fa la media.</p></div>' +
     altreOpzioni('<div class="two"><div class="field"><label for="f-data">Giorno</label><input type="date" id="f-data" name="data" value="' + oggi() + '" max="' + oggi() + '"></div>' +
       '<div class="field"><label for="f-ora">Ora</label><input type="time" id="f-ora" name="ora" value="' + oraAdesso() + '"></div></div>' +
       campo('nota', 'Nota', testo('nota', 'nota', '', 'maxlength="200" placeholder="es. a digiuno, dopo pranzo"')), 'Un altro giorno, una nota') +
@@ -4014,28 +4100,36 @@ moduli.misura = async form => {
   const ospiteId = String(fd.get('ospite') || '');
   let tipo = String(fd.get('tipo_par') || 'pressione');
   if (tipo === 'altro') tipo = String(fd.get('altro_par') || '').trim() || 'altro';
-  const valore = String(fd.get('valore') || '').trim().replace(/\s*\/\s*/, '/');
   if (!ospiteId) { errore('err-ospite', 'Scegli l\'ospite.'); return; }
-  if (!valore) { errore('err-valore', 'Scrivi il valore.'); return; }
-  if (tipo === 'pressione' && !/^\d{2,3}\/\d{2,3}$/.test(valore)) { errore('err-valore', 'Scrivi la pressione come massima/minima, es. 130/80.'); return; }
+  const lt = lettureDelModulo(form);
+  if (lt.errore) { errore('err-valore', lt.errore); return; }
+  const letture = lt.letture;
+  if (!letture.length) { errore('err-valore', tipo === 'pressione' ? 'Scrivi la massima e la minima.' : 'Scrivi il valore.'); return; }
+  let valore = letture[0];
+  if (letture.length > 1) {
+    valore = mediaLetture(letture, tipo);
+    if (!valore) { errore('err-valore', 'Per fare la media servono solo numeri, scritti tutti allo stesso modo.'); return; }
+  }
   // un valore impossibile è quasi sempre un errore di battitura (366 invece di 36,6)
-  const nums = valoriParametro({ valore });
-  const fuori = tipo === 'pressione' ? nums.some((n, i) => LIMITI_PRESSIONE[i] && (n < LIMITI_PRESSIONE[i][0] || n > LIMITI_PRESSIONE[i][1]))
-    : LIMITI_MISURE[tipo] ? nums.length !== 1 || nums[0] < LIMITI_MISURE[tipo][0] || nums[0] > LIMITI_MISURE[tipo][1] : false;
-  if (fuori) {
+  const strano = v => { const nums = valoriParametro({ valore: v });
+    return tipo === 'pressione' ? nums.some((n, i) => LIMITI_PRESSIONE[i] && (n < LIMITI_PRESSIONE[i][0] || n > LIMITI_PRESSIONE[i][1]))
+      : LIMITI_MISURE[tipo] ? nums.length !== 1 || nums[0] < LIMITI_MISURE[tipo][0] || nums[0] > LIMITI_MISURE[tipo][1] : false; };
+  const insoliti = letture.filter(strano);
+  if (insoliti.length) {
     const p = parametro(tipo);
     const ok = await chiedi({ titolo: 'Valore insolito', icona: 'warn', tono: 'amber',
-      testo: '<p>Hai scritto <b>' + esc(valore + ' ' + p.u) + '</b> per ' + esc(p.nome.toLowerCase()) + '. Controlla di averlo scritto bene' + (p.ph ? ' (' + esc(p.ph) + ')' : '') + '.</p><p>Se il valore è giusto ed è preoccupante, avvisa il medico.</p>',
+      testo: '<p>Hai scritto <b>' + esc(insoliti.join(', ') + ' ' + p.u) + '</b> per ' + esc(p.nome.toLowerCase()) + '. Controlla di averlo scritto bene' + (p.ph ? ' (' + esc(p.ph) + ')' : '') + '.</p><p>Se il valore è giusto ed è preoccupante, avvisa il medico.</p>',
       scelte: [{ valore: true, testo: 'È giusto, salva', tipo: 'primary' }], annulla: 'Correggo' });
     if (!ok) { const i = document.getElementById('f-valore'); if (i) i.focus(); return; }
   }
   const data = dataValida(fd.get('data')) ? String(fd.get('data')) : oggi();
   const ora = oraValida(fd.get('ora')) ? String(fd.get('ora')) : null;
-  await salva('parametri', { id: uid(), ospiteId, tipo, valore, data, ora, chi: utente(), nota: String(fd.get('nota') || '').trim() || null, creato: adesso() });
+  await salva('parametri', Object.assign({ id: uid(), ospiteId, tipo, valore, data, ora, chi: utente(), nota: String(fd.get('nota') || '').trim() || null, creato: adesso() },
+    letture.length > 1 ? { letture } : {}));
   const v = form.dataset.voce ? voce(form.dataset.voce) : null;
   if (v && v.ric) { v.prossima = prossimaDopo(v, data); await salva('voci', v); }
   dopoModifica();
-  avvisa('Misura salvata');
+  avvisa(letture.length > 1 ? 'Salvata la media: ' + valore : 'Misura salvata');
   vai('#/parametro/' + ospiteId + '/' + encodeURIComponent(tipo), true);
 };
 
@@ -4079,7 +4173,9 @@ function vParametro(ospiteId, tipo) {
     h += grafico(serie.filter(s => s.punti.length >= 2), ['#4A2C0C', '#2F9FD8']);
   }
   h += sezione('Tutte le misure', m.length) + (m.length ? '<div class="group">' + [...m].reverse().map(x => '<div class="gi" style="cursor:default"><span class="row-main"><span class="row-title">' + esc(x.valore + ' ' + p.u) + '</span><span class="row-meta">' +
-    esc(fmtGiorno(x.data) + (x.ora ? ' alle ' + fmtOra(x.ora) : '') + (x.chi ? ' · ' + x.chi : '') + (x.nota ? ' · ' + x.nota : '')) + '</span></span><button class="icon-btn" data-action="elimina-misura" data-id="' + x.id + '" aria-label="Elimina misura">' + ic('x', 18) + '</button></div>').join('') + '</div>' : '<p class="empty">Ancora nessuna misura.</p>');
+    esc(fmtGiorno(x.data) + (x.ora ? ' alle ' + fmtOra(x.ora) : '') + (x.chi ? ' · ' + x.chi : '') + (x.nota ? ' · ' + x.nota : '')) + '</span>' +
+    (Array.isArray(x.letture) && x.letture.length > 1 ? '<span class="row-meta">Media di ' + x.letture.length + ': ' + esc(x.letture.join(' · ')) + '</span>' : '') +
+    '</span><button class="icon-btn" data-action="elimina-misura" data-id="' + x.id + '" aria-label="Elimina misura">' + ic('x', 18) + '</button></div>').join('') + '</div>' : '<p class="empty">Ancora nessuna misura.</p>');
   return h + '</main>' + barra('ospiti');
 }
 azioni['elimina-misura'] = async el => {
@@ -8779,6 +8875,7 @@ document.addEventListener('input', e => {
   if (t.closest('form[data-form]') && t.id !== 'cerca') formSporco = true;
   if (t.name === 'testo' && t.closest('.scrivi')) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; misuraScrivi(); }
   if (t.id === 'cerca') { SY_CERCA[location.hash.split('?')[0]] = t.value; filtraRicerca(t.value); return; }
+  if (t.closest('#box-letture')) aggiornaMedia();
   const err = t.closest('.field') && t.closest('.field').querySelector('.err');
   if (err) err.textContent = '';
 });
@@ -8801,7 +8898,15 @@ document.addEventListener('change', async e => {
   if (t.name === 'pagato') mostra('box-importo', t.checked);
   if (t.name === 'giorni_tipo') { mostra('box-giorni', t.value === 'alcuni'); mostra('box-orari', t.value !== 'bisogno'); mostra('box-bisogno', t.value === 'bisogno'); }
   if (t.name === 'tipo_visita') mostra('box-altro-visita', t.value === 'Altro');
-  if (t.name === 'tipo_par') { mostra('box-altro-par', t.value === 'altro'); const p = parametro(t.value); const i = document.getElementById('f-valore'); if (i) i.placeholder = p.ph || ''; const u = document.getElementById('unita-par'); if (u) u.textContent = p.u || ''; }
+  if (t.name === 'tipo_par') {
+    mostra('box-altro-par', t.value === 'altro'); const p = parametro(t.value);
+    const u = document.getElementById('unita-par'); if (u) u.textContent = p.u || '';
+    const nv = document.getElementById('nome-valore'); if (nv) nv.textContent = t.value === 'pressione' ? 'Massima / minima' : 'Valore';
+    // le misurazioni si riscrivono per il tipo nuovo (la pressione ha due caselle, gli altri una)
+    const box = document.getElementById('box-letture');
+    if (box) { const n = Math.max(1, box.querySelectorAll('.lettura').length); box.innerHTML = Array.from({ length: n }, (_, i) => rigaLettura(i, t.value)).join(''); }
+    aggiornaMedia();
+  }
   if (t.type === 'file' && t.form && (t.form.dataset.form === 'doc' || t.form.dataset.form === 'doc-pagina')) { await sceltaPagina(t); return; }
   if (t.type === 'file' && t.name !== 'importa') {
     const form = t.closest('form');
