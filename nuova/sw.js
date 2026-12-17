@@ -4,8 +4,8 @@
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-nuova-v13';
-const FILE = ['./', './index.html', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
+const CACHE = 'kenosis-nuova-v14';
+const FILE = ['./', './index.html', './effie.js', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILE)).then(() => self.skipWaiting()));
