@@ -87,6 +87,8 @@ jobs:
           python tests/prova_17.py
       - name: Documenti con più pagine, fronte e retro (1.7.2)
         run: python tests/prova_172.py
+      - name: Più misurazioni di fila e la media (1.7.3)
+        run: python tests/prova_173.py
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
         run: |
           pkill -f servizio_locale.mjs || true
