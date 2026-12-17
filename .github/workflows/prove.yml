@@ -89,6 +89,8 @@ jobs:
         run: python tests/prova_172.py
       - name: Più misurazioni di fila e la media (1.7.3)
         run: python tests/prova_173.py
+      - name: Effie che segna le cose, con un Claude finto (1.8)
+        run: python tests/prova_18.py
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
         run: |
           pkill -f servizio_locale.mjs || true
