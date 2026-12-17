@@ -91,7 +91,7 @@ await prova('tre messaggi di fila: tre avvisi, ognuno col suo messaggio', async 
     assert.equal(aRita.length, 3, 'Rita deve ricevere 3 avvisi, non ' + aRita.length);
     assert.equal(inviati.filter(x => x.url.endsWith('/telmio1')).length, 0, 'chi scrive non riceve il suo avviso');
     const st = await call('GET', '/api/avvisi-stato?id=telrita1', undefined, T2);
-    assert.equal(st.j.versione, 9);
+    assert.equal(st.j.versione, 10);
     assert.ok(Array.isArray(st.j.telefoni) && st.j.telefoni.some(t => t.id === 'telrita1' && t.sub === true), 'lo stato degli avvisi elenca i telefoni con l\'iscrizione');
   } finally { globalThis.fetch = fetchVero; }
 });
@@ -143,6 +143,58 @@ await prova('1.6: il campanello parte con il messaggio, urgente, solo per i mess
 });
 // 1.5 — emergenza: «Cancella tutti i dati». Senza la conferma non fa niente; con la conferma svuota tutto,
 // toglie il codice (il token di prima non apre più niente) e lascia solo la data, che /api/stato mostra.
+// 10: Effie. Un Claude finto al posto di quello vero: si guarda cosa riceve e cosa torna al telefono.
+await prova('Effie: senza chiave è spenta, con la chiave propone solo azioni con codici veri, senza salvare la frase', async () => {
+  const contesto = { oggi: '2026-12-17', ospiti: [{ c: 'O1' }, { c: 'O2' }], cose: [{ c: 'V1', nome: 'Bolletta della luce', quando: '2026-12-20', importo: 80.5, pagamento: true }, { c: 'V2', nome: 'Ricetta da ritirare', quando: '2026-12-17' }] };
+  const corpo = { testo: 'ho pagato la bolletta della luce e la pressione di O2 130/80 e 126/78', contesto, storia: [{ chi: 'tu', testo: 'ciao' }, { chi: 'effie', testo: 'Ciao! Dimmi pure.' }] };
+  assert.equal((await call('POST', '/api/effie', corpo, SBAGLIATO, '10.7.7.7')).s, 401, 'senza il codice della comunità: niente');
+  const spenta = await call('POST', '/api/effie', corpo, T2);
+  assert.equal(spenta.s, 503); assert.equal(spenta.j.errore, 'effie-spenta');
+  const veroFetch = globalThis.fetch;
+  let arrivato = null, risposta = null;
+  globalThis.fetch = async (url, opz) => { arrivato = { url: String(url), h: opz.headers, b: JSON.parse(opz.body) }; return risposta(); };
+  env.CLAUDE_KEY = 'chiave-di-prova'; env.CLAUDE_URL = 'https://claude.finto/v1/messages';
+  try {
+    risposta = () => new Response(JSON.stringify({ content: [
+      { type: 'text', text: 'Fatto! Controlla e conferma.' },
+      { type: 'tool_use', name: 'segna_fatto', input: { cosa: 'V1' } },
+      { type: 'tool_use', name: 'segna_fatto', input: { cosa: 'V1' } },                 // doppione: una volta sola
+      { type: 'tool_use', name: 'segna_fatto', input: { cosa: 'V99' } },                // codice inventato: via
+      { type: 'tool_use', name: 'aggiungi_misura', input: { ospite: 'O2', tipo: 'pressione', misurazioni: ['130/80', '126/78'] } },
+      { type: 'tool_use', name: 'aggiungi_misura', input: { ospite: 'O9', tipo: 'pressione', misurazioni: ['120/70'] } },   // ospite che non c'è
+      { type: 'tool_use', name: 'cancella_tutto', input: {} }                                 // strumento che non esiste
+    ] }), { status: 200 });
+    const r = await call('POST', '/api/effie', corpo, T2);
+    assert.equal(r.s, 200);
+    assert.deepEqual(r.j.azioni, [{ tipo: 'fatto', cosa: 'V1' }, { tipo: 'misura', ospite: 'O2', misura: 'pressione', nome: null, misurazioni: ['130/80', '126/78'] }]);
+    assert.equal(r.j.testo, 'Fatto! Controlla e conferma.');
+    assert.equal(arrivato.url, 'https://claude.finto/v1/messages');
+    assert.equal(arrivato.h['x-api-key'], 'chiave-di-prova');
+    assert.equal(arrivato.b.model, 'claude-haiku-5-5');
+    assert.ok(arrivato.b.tools.length === 2 && /Sei Effie/.test(arrivato.b.system));
+    assert.ok(arrivato.b.messages[0].content.includes('ho pagato la bolletta') && arrivato.b.messages[0].content.includes('Effie: Ciao! Dimmi pure.'));
+    // la frase non resta da nessuna parte nel database
+    const tutto = JSON.stringify(db.prepare('SELECT * FROM config').all()) + JSON.stringify(db.prepare('SELECT * FROM record').all());
+    assert.ok(!tutto.includes('bolletta della luce') && !tutto.includes('130/80'), 'la frase non si salva');
+    // Claude occupato o chiave sbagliata: un errore chiaro, niente azioni
+    risposta = () => new Response('{}', { status: 529 });
+    assert.equal((await call('POST', '/api/effie', corpo, T2)).j.errore, 'effie-occupata');
+    risposta = () => new Response('{}', { status: 401 });
+    assert.equal((await call('POST', '/api/effie', corpo, T2)).j.errore, 'effie-chiave');
+    // frasi troppo lunghe o vuote
+    assert.equal((await call('POST', '/api/effie', { testo: 'x'.repeat(700), contesto }, T2)).s, 400);
+    assert.equal((await call('POST', '/api/effie', { testo: '  ', contesto }, T2)).s, 400);
+    // il tetto di domande al giorno
+    risposta = () => new Response(JSON.stringify({ content: [{ type: 'text', text: 'Ciao' }] }), { status: 200 });
+    db.prepare("INSERT INTO config (k, v) VALUES ('effieGiorno', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(JSON.stringify({ g: new Date().toISOString().slice(0, 10), n: 299 }));
+    const ultima = await call('POST', '/api/effie', corpo, T2);
+    assert.equal(ultima.s, 200); assert.equal(ultima.j.restanti, 0);
+    const stanca = await call('POST', '/api/effie', corpo, T2);
+    assert.equal(stanca.s, 429); assert.equal(stanca.j.errore, 'effie-stanca');
+    db.prepare("DELETE FROM config WHERE k = 'effieGiorno'").run();
+  } finally { globalThis.fetch = veroFetch; delete env.CLAUDE_KEY; delete env.CLAUDE_URL; }
+});
+
 await prova('cancella tutti i dati: servizio vuoto, codice tolto, data visibile ai telefoni', async () => {
   await Promise.all(fondo); fondo.length = 0;
   assert.equal((await call('POST', '/api/azzera', { conferma: 'CANCELLA' })).s, 401, 'senza token: niente');
