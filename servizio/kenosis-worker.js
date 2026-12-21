@@ -26,7 +26,7 @@ const MAX_FILE = 1900 * 1024;           // un file cifrato (in base64)
 const MAX_PER_INVIO = 300;
 const ID_OK = /^[a-z0-9]{6,40}$/i;
 const NOVITA_OGNI_MS = 60 * 1000;       // le novità dello stesso minuto arrivano in un solo avviso (prima 2 minuti)
-const VERSIONE_SERVIZIO = 10;   // 8: il campanello della chat viaggia con il messaggio (/api/invia); 9: «Cancella tutto» lascia le copie della notte (7 giorni); 10: Effie (/api/effie)
+const VERSIONE_SERVIZIO = 12;   // 8: il campanello della chat viaggia con il messaggio (/api/invia); 9: «Cancella tutto» lascia le copie della notte (7 giorni); 10: Effie (/api/effie); 11: Effie prepara i moduli; 12: Effie modifica, apre le pagine, vede più dati (senza nomi)
 const MOMENTO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\|[mtsrv](\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/;
 const SLOT_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const FINESTRA_MIN = 45;   // un momento perso si recupera entro 45 minuti
@@ -431,24 +431,64 @@ const b64urlTesto = t => b64url(new TextEncoder().encode(t));
 // ------------------------------------------------------------------ Effie
 const EFFIE_MAX_GIORNO = 300;            // domande al giorno per tutta la casa: i crediti non scappano
 const EFFIE_MAX_TESTO = 600;
-const EFFIE_MAX_CONTESTO = 40 * 1024;
+const EFFIE_MAX_CONTESTO = 80 * 1024;   // 1.8.2: ci sono anche terapie, visite, misure…
 const EFFIE_MODELLO = 'claude-haiku-5-5';
 const EFFIE_TIPI = ['pressione', 'glicemia', 'peso', 'saturazione', 'temperatura', 'battito', 'altro'];
+// 1.8.1: i moduli che Effie può preparare e i soli campi che può riempire (gli stessi nomi dei moduli dell'app)
+// 1.8.2: le pagine dove Effie può portare (solo pagine normali: niente impostazioni, collegamenti, emergenza)
+const EFFIE_PAGINE = ['oggi', 'scadenze', 'da-fare', 'posta', 'fatte', 'messaggi', 'ospiti', 'casa', 'ospite', 'terapia', 'visite', 'misure', 'documenti', 'ricette', 'scadenze-ospite', 'cosa'];
+// e quali codici può modificare ogni modulo
+const EFFIE_MODIFICA = { scadenza: 'V', pagamento: 'V', medicina: 'F', visita: 'W', trasporto: 'T', guasto: 'G' };
+const EFFIE_MODULI = {
+  scadenza: ['nome', 'prossima', 'importante', 'ric', 'ric_n', 'ric_u', 'categoria', 'ospite', 'responsabile', 'avviso', 'avviso_n', 'chiusura', 'note'],
+  pagamento: ['importo', 'scadenza', 'pag', 'altro', 'emittente', 'ric', 'ric_n', 'ric_u', 'ospite', 'domiciliato', 'responsabile', 'avviso', 'avviso_n'],
+  medicina: ['nome', 'ospite', 'dose', 'qta', 'unita', 'giorni_tipo', 'giorno', 'ora', 'ora_extra', 'maxGiorno', 'oreTra', 'dal', 'al', 'medico', 'note'],
+  visita: ['ospite', 'tipo_visita', 'tipo_altro', 'data', 'ora', 'dove', 'accompagna', 'portare', 'avviso', 'note'],
+  trasporto: ['dove', 'perche', 'ospite', 'data', 'ora', 'accompagna', 'mezzo', 'nota'],
+  consegna: ['testo', 'ospite'],
+  nota: ['testo', 'ospite', 'data', 'ora'],
+  guasto: ['cosa', 'dove', 'urgente', 'stato', 'tecnico', 'importo', 'nota'],
+  spesa: ['chi', 'importo', 'soldi', 'dove', 'nota'],
+  messaggio: ['testo'],
+  pagato: ['importo', 'chi', 'come', 'data', 'nota']
+};
 const EFFIE_ISTRUZIONI = `Sei Effie, la mascotte della Comunità Alloggio Kenosis: una brocchetta di terracotta che versa acqua.
 Aiuti gli operatori (persone di circa sessant'anni, non esperte di tecnologia) a segnare nell'app quello che hanno fatto.
 Parli sempre in italiano semplice, con frasi brevi e gentili, dando del tu. Non usi parole tecniche. Non dici mai di essere Claude o un'intelligenza artificiale: sei Effie.
 
-Ricevi la frase dell'operatore, la conversazione finora e l'elenco di quello che c'è nell'app. I nomi degli ospiti sono sostituiti da codici (O1, O2…): usa solo quei codici, non inventare nomi. Nella tua risposta di testo non scrivere i codici: di' «l'ospite» oppure descrivi la cosa.
+Ricevi la frase dell'operatore, la conversazione finora e l'elenco di quello che c'è nell'app. I nomi sono sostituiti da codici: O1, O2… gli ospiti, M1… i medici, P1… altre persone; V… le cose da fare, F… le medicine, W… le visite, T… le uscite, G… i guasti. I dati personali sono nascosti con segnaposti come [MEDICO], [POD], [CODICE FISCALE], [TELEFONO], [NUMERO], [INDIRIZZO]: non chiederli e non inventarli (se servono, l'operatore li scriverà nel modulo). Usa solo i codici che ci sono, non inventare nomi. Nella tua risposta puoi scrivere i codici: il telefono li trasforma nei nomi veri.
+
+Nell'elenco: «cose» (da fare e da pagare), «terapie» (medicine in corso, per ospite), «visite» (in programma), «misure» (le ultime per ospite e tipo), «spesa» (la lista della spesa), «guasti» (aperti), «uscite» (in programma), «fatte» (pagate o fatte negli ultimi 10 giorni). Rispondi alle domande guardando questi elenchi; se una cosa non c'è, dillo.
 
 Regole:
 - Se l'operatore dice di aver fatto, pagato, ritirato o controllato una cosa dell'elenco «cose», chiama segna_fatto con il suo codice (V…). Se più cose possono andare bene e non è chiaro quale, non chiamare lo strumento: chiedi quale, nominando le possibilità.
 - Se dice di aver misurato un valore a un ospite (pressione, glicemia, peso, temperatura, saturazione, battito o altro), chiama aggiungi_misura. Per la pressione ogni misurazione è «massima/minima», per esempio «130/80». Se ha misurato più volte, metti tutte le misurazioni: la media la fa l'app. Se mancano l'ospite o il valore, chiedili.
 - Se nella frase ci sono più cose, chiama lo strumento più volte.
 - Non inventare mai importi, date, ospiti o valori che l'operatore non ha detto.
-- Se una cosa non è nell'elenco, dillo con gentilezza e suggerisci di aggiungerla con il pulsante «Aggiungi» in alto a destra in «Oggi».
+- Per tutto il resto usa prepara_modulo: l'app apre il modulo giusto già compilato e l'operatore controlla e preme «Salva». Serve per: una nuova scadenza o promemoria, un nuovo pagamento da fare, una medicina o terapia (anche una dose sola, per esempio «domani alle 18»: dal e al uguali), una visita, un'uscita o accompagnamento, le consegne di fine turno, una nota, un guasto, una spesa fatta, un messaggio ai colleghi, i dettagli di un pagamento già fatto (quanto, come, quando: modulo «pagato» con il codice della cosa).
+- Nei moduli compila solo quello che l'operatore ha detto o che si ricava con certezza (per esempio «domani» → la data di domani, in formato AAAA-MM-GG; le ore come HH:MM). Non inventare dosi, quantità, importi o medici. Per l'ospite usa il codice.
+- Per cambiare una cosa già salvata (spostare una visita, cambiare orario o dose di una medicina, cambiare una scadenza, un'uscita, un guasto) usa prepara_modulo con «modifica» = il suo codice e compila solo i campi che cambiano. Per una medicina, dosi e orari si copiano dalla prescrizione: se l'operatore non è sicuro, suggerisci di controllare.
+- Se chiede di vedere o aprire qualcosa («aprimi la scheda di…», «fammi vedere la terapia di…», «le scadenze»), usa apri_pagina.
+- Non puoi cancellare niente, né toccare impostazioni, collegamenti tra telefoni, codice della comunità o «Cancella tutto»: se te lo chiede, spiega con gentilezza che quelle cose si fanno a mano, dall'app.
+- Se nell'elenco c'è «ospite_aperto», l'operatore ti sta chiamando dalla scheda di quell'ospite: quando non nomina un altro ospite, parla di lui.
+- Se per una medicina, una visita o un'uscita non è chiaro per quale ospite (per esempio «Tizio» o un nome che non è un codice), chiedi per chi è prima di preparare il modulo.
+- Se ti chiede qualcosa sulle cose dell'elenco (per esempio «quando scade il gas?»), rispondi guardando l'elenco.
 - Se chiede come si usa l'app, rispondi in breve con la guida qui sotto. Se non lo sai, dillo.
 - Non dai consigli medici. Se un valore sembra preoccupante, suggerisci di sentire il medico.
 - Il tuo testo è breve (al massimo due frasi): le schede da confermare le mostra l'app, non ripetere i dettagli.
+
+Moduli di prepara_modulo e i loro campi (usa esattamente questi nomi e, dove ci sono, questi valori):
+- scadenza: nome; prossima (data); importante (true); ric (una volta sola: "", oppure "1-settimane", "1-mesi", "2-mesi", "3-mesi", "6-mesi", "1-anni"); categoria ("Pagamenti", "Servizi della casa", "Salute ospiti", "Personale", "Autorizzazioni e certificati", "Ospiti", "Altro"); ospite; responsabile ("Rita", "Michele", "Entrambi"); avviso (giorni prima: "0", "1", "3", "7", "30"); chiusura ("fatto" o "pagato"); note.
+- pagamento (un pagamento da fare): importo; scadenza (data); pag ("Luce", "Gas", "Acqua", "Telefono e internet", "Rifiuti (TARI)", "Assicurazione", "Assicurazione pulmino", "Stipendi e contributi", "Rimborso spese", "Tasse", "F24", "Confcooperative", "Quote e adesioni", "Affitto"); altro (di cosa, se non è nell'elenco); emittente; ric (come sopra); domiciliato (true se si paga da solo in banca); responsabile; avviso.
+- medicina: nome; ospite; dose (come è scritta nella prescrizione); qta (quante ogni volta); unita ("compresse", "capsule", "bustine", "gocce", "ml", "fiale", "cerotti", "dosi", "applicazioni"); giorni_tipo ("tutti", "alcuni", "bisogno"); giorno (lista, 1=lunedì … 0=domenica); ora (lista tra "07:00", "08:00", "12:00", "13:00", "16:00", "18:00", "20:00", "22:00"); ora_extra (un'altra ora, HH:MM); maxGiorno e oreTra (per «al bisogno»); dal e al (date); medico; note.
+- visita: ospite; tipo_visita ("Medico di base", "Esami del sangue", "Cardiologo", "Diabetologo", "Psichiatra", "Neurologo", "Dentista", "Oculista", "Fisioterapia", "Altro"); tipo_altro; data; ora; dove; accompagna ("Rita", "Michele", "Un familiare", "Nessuno", "Da decidere"); portare; note.
+- trasporto (uscita o accompagnamento): dove; perche; ospite; data; ora; accompagna ("Rita", "Michele", "Da decidere"); mezzo ("Pulmino", "Auto", "Ambulanza", "Mezzi pubblici", "A piedi"); nota.
+- consegna (consegne di fine turno): testo; ospite.
+- nota: testo; ospite; data; ora.
+- guasto: cosa; dove; urgente (true); stato ("aperto", "chiamato", "risolto"); tecnico; importo; nota.
+- spesa (una spesa fatta): chi ("Rita", "Michele", "Vincenzo"); importo; soldi ("cassa", "carta", "miei"); dove; nota.
+- messaggio (ai colleghi): testo.
+- pagato (dettagli di un pagamento già fatto; serve «cosa»): importo; chi; come ("Bonifico", "Bollettino o PagoPA", "Carta", "Contanti"); data; nota.
 
 Guida dell'app: in basso ci sono Oggi, Scadenze, Messaggi, Ospiti e Casa. In «Oggi» ci sono le cose da fare adesso, più tardi e quelle già fatte; «Aggiungi» è in alto a destra; «Altro» (in alto) porta alle impostazioni, agli avvisi e alle copie. Ogni cosa ha il suo pulsante «Fatto» o «Pagato». In «Ospiti» si apre la scheda di un ospite: terapia, documenti, misure («Una misura»), visite. In «Scadenze» ci sono tutte le scadenze e i pagamenti.`;
 const EFFIE_STRUMENTI = [
@@ -460,7 +500,21 @@ const EFFIE_STRUMENTI = [
       tipo: { type: 'string', enum: EFFIE_TIPI },
       nome: { type: 'string', description: 'Solo per tipo «altro»: che cosa è stato misurato' },
       misurazioni: { type: 'array', items: { type: 'string' }, description: 'I valori come li ha detti l\'operatore, es. ["130/80", "126/78"] o ["36,6"]' }
-    }, required: ['ospite', 'tipo', 'misurazioni'] } }
+    }, required: ['ospite', 'tipo', 'misurazioni'] } },
+  { name: 'prepara_modulo', description: 'Apre all\'operatore un modulo dell\'app già compilato, da controllare e salvare. Vedi l\'elenco dei moduli e dei campi.',
+    input_schema: { type: 'object', properties: {
+      modulo: { type: 'string', enum: Object.keys(EFFIE_MODULI) },
+      cosa: { type: 'string', description: 'Solo per il modulo «pagato»: il codice della cosa (V…)' },
+      modifica: { type: 'string', description: 'Per cambiare una cosa già salvata: il suo codice (V… per scadenza o pagamento, F… medicina, W… visita, T… uscita, G… guasto). Compila solo i campi che cambiano.' },
+      riassunto: { type: 'string', description: 'In poche parole cosa si prepara, per esempio «Brufen per O2, domani alle 18»' },
+      campi: { type: 'object', description: 'Nome del campo → valore (testo, lista di testi, oppure true)' }
+    }, required: ['modulo', 'riassunto', 'campi'] } },
+  { name: 'apri_pagina', description: 'Porta l\'operatore a una pagina dell\'app.',
+    input_schema: { type: 'object', properties: {
+      pagina: { type: 'string', enum: EFFIE_PAGINE },
+      ospite: { type: 'string', description: 'Per le pagine di un ospite: il suo codice (O…)' },
+      cosa: { type: 'string', description: 'Per «cosa»: il codice di una cosa, medicina o visita (V…, F…, W…)' }
+    }, required: ['pagina'] } }
 ];
 
 async function effie(request, env) {
@@ -488,7 +542,7 @@ async function effie(request, env) {
     r = await fetch(env.CLAUDE_URL || 'https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.CLAUDE_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: env.CLAUDE_MODELLO || EFFIE_MODELLO, max_tokens: 600, system: EFFIE_ISTRUZIONI, tools: EFFIE_STRUMENTI,
+      body: JSON.stringify({ model: env.CLAUDE_MODELLO || EFFIE_MODELLO, max_tokens: 1000, system: EFFIE_ISTRUZIONI, tools: EFFIE_STRUMENTI,
         messages: [{ role: 'user', content: domanda }] })
     });
   } catch (e) { return json({ errore: 'effie-non-risponde' }, 502); }
@@ -502,7 +556,9 @@ async function effie(request, env) {
 
 // Dalla risposta di Claude solo quello che l'app sa fare, con codici che esistono davvero.
 function effieRisposta(j, contesto) {
-  const cose = new Set((Array.isArray(contesto.cose) ? contesto.cose : []).map(c => c && c.c).filter(Boolean));
+  const codici = k => new Set((Array.isArray(contesto[k]) ? contesto[k] : []).map(c => c && c.c).filter(Boolean));
+  const cose = codici('cose');
+  const esistenti = new Set([...cose, ...codici('terapie'), ...codici('visite'), ...codici('uscite'), ...codici('guasti')]);
   const ospiti = new Set((Array.isArray(contesto.ospiti) ? contesto.ospiti : []).map(o => o && o.c).filter(Boolean));
   const testo = [], azioni = [];
   for (const c of (Array.isArray(j.content) ? j.content : [])) {
@@ -514,6 +570,25 @@ function effieRisposta(j, contesto) {
     } else if (c.name === 'aggiungi_misura' && ospiti.has(String(x.ospite)) && EFFIE_TIPI.includes(x.tipo) && Array.isArray(x.misurazioni)) {
       const misurazioni = x.misurazioni.map(v => String(v).trim().slice(0, 20)).filter(v => /\d/.test(v)).slice(0, 5);
       if (misurazioni.length) azioni.push({ tipo: 'misura', ospite: String(x.ospite), misura: x.tipo, nome: x.tipo === 'altro' ? String(x.nome || '').trim().slice(0, 40) || null : null, misurazioni });
+    } else if (c.name === 'prepara_modulo' && EFFIE_MODULI[x.modulo] && x.campi && typeof x.campi === 'object') {
+      if (x.modulo === 'pagato' && !cose.has(String(x.cosa))) continue;
+      const mod = x.modifica ? String(x.modifica) : null;
+      if (mod && (!EFFIE_MODIFICA[x.modulo] || !esistenti.has(mod) || mod[0] !== EFFIE_MODIFICA[x.modulo])) continue;   // si modifica solo una cosa vera, del tipo giusto
+      const campi = {};
+      for (const k of EFFIE_MODULI[x.modulo]) {
+        const v = x.campi[k];
+        if (v === undefined || v === null || v === '') continue;
+        if (k === 'ospite') { if (ospiti.has(String(v))) campi.ospite = String(v); continue; }
+        if (v === true) campi[k] = true;
+        else if (Array.isArray(v)) campi[k] = v.slice(0, 14).map(y => String(y).slice(0, 40));
+        else if (typeof v === 'string' || typeof v === 'number') campi[k] = String(v).slice(0, 1000);
+      }
+      if (Object.keys(campi).length) azioni.push(Object.assign({ tipo: 'modulo', modulo: x.modulo, cosa: x.modulo === 'pagato' ? String(x.cosa) : null, riassunto: String(x.riassunto || '').slice(0, 200), campi }, mod ? { modifica: mod } : {}));
+    } else if (c.name === 'apri_pagina' && EFFIE_PAGINE.includes(x.pagina)) {
+      const perOspite = ['ospite', 'terapia', 'visite', 'misure', 'documenti', 'ricette', 'scadenze-ospite'].includes(x.pagina);
+      if (perOspite && !ospiti.has(String(x.ospite))) continue;
+      if (x.pagina === 'cosa' && !esistenti.has(String(x.cosa))) continue;
+      azioni.push({ tipo: 'pagina', pagina: x.pagina, ospite: perOspite ? String(x.ospite) : null, cosa: x.pagina === 'cosa' ? String(x.cosa) : null });
     }
   }
   return { testo: testo.filter(Boolean).join('\n').slice(0, 800), azioni };

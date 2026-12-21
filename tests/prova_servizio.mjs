@@ -91,7 +91,7 @@ await prova('tre messaggi di fila: tre avvisi, ognuno col suo messaggio', async 
     assert.equal(aRita.length, 3, 'Rita deve ricevere 3 avvisi, non ' + aRita.length);
     assert.equal(inviati.filter(x => x.url.endsWith('/telmio1')).length, 0, 'chi scrive non riceve il suo avviso');
     const st = await call('GET', '/api/avvisi-stato?id=telrita1', undefined, T2);
-    assert.equal(st.j.versione, 10);
+    assert.equal(st.j.versione, 12);
     assert.ok(Array.isArray(st.j.telefoni) && st.j.telefoni.some(t => t.id === 'telrita1' && t.sub === true), 'lo stato degli avvisi elenca i telefoni con l\'iscrizione');
   } finally { globalThis.fetch = fetchVero; }
 });
@@ -171,11 +171,49 @@ await prova('Effie: senza chiave è spenta, con la chiave propone solo azioni co
     assert.equal(arrivato.url, 'https://claude.finto/v1/messages');
     assert.equal(arrivato.h['x-api-key'], 'chiave-di-prova');
     assert.equal(arrivato.b.model, 'claude-haiku-5-5');
-    assert.ok(arrivato.b.tools.length === 2 && /Sei Effie/.test(arrivato.b.system));
+    assert.ok(arrivato.b.tools.length === 4 && /Sei Effie/.test(arrivato.b.system));
     assert.ok(arrivato.b.messages[0].content.includes('ho pagato la bolletta') && arrivato.b.messages[0].content.includes('Effie: Ciao! Dimmi pure.'));
     // la frase non resta da nessuna parte nel database
     const tutto = JSON.stringify(db.prepare('SELECT * FROM config').all()) + JSON.stringify(db.prepare('SELECT * FROM record').all());
     assert.ok(!tutto.includes('bolletta della luce') && !tutto.includes('130/80'), 'la frase non si salva');
+    // 11: i moduli da preparare. Passano solo moduli e campi che esistono, e ospiti/cose con codici veri.
+    risposta = () => new Response(JSON.stringify({ content: [
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'medicina', riassunto: 'Brufen per O2, domani alle 18',
+        campi: { nome: 'Brufen', ospite: 'O2', giorni_tipo: 'tutti', ora: ['18:00'], dal: '2026-12-18', al: '2026-12-18', segreto: 'x', inCasa: '' } } },
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'visita', riassunto: 'visita', campi: { ospite: 'O9', data: '2026-12-20' } } },   // ospite inventato: il campo resta vuoto
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'pagato', cosa: 'V77', riassunto: 'x', campi: { importo: '82' } } },        // cosa inventata: via
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'pagato', cosa: 'V1', riassunto: 'luce', campi: { importo: '82', come: 'Bonifico' } } },
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'cancella', riassunto: 'x', campi: { tutto: true } } },                     // modulo che non esiste: via
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'nota', riassunto: 'x', campi: { boh: 'x' } } }                              // nessun campo valido: via
+    ] }), { status: 200 });
+    const mod = await call('POST', '/api/effie', corpo, T2);
+    assert.deepEqual(mod.j.azioni, [
+      { tipo: 'modulo', modulo: 'medicina', cosa: null, riassunto: 'Brufen per O2, domani alle 18', campi: { nome: 'Brufen', ospite: 'O2', giorni_tipo: 'tutti', ora: ['18:00'], dal: '2026-12-18', al: '2026-12-18' } },
+      { tipo: 'modulo', modulo: 'visita', cosa: null, riassunto: 'visita', campi: { data: '2026-12-20' } },
+      { tipo: 'modulo', modulo: 'pagato', cosa: 'V1', riassunto: 'luce', campi: { importo: '82', come: 'Bonifico' } }]);
+    assert.ok(arrivato.b.tools.some(t => t.name === 'prepara_modulo') && /Moduli di prepara_modulo/.test(arrivato.b.system));
+    // 12: modificare cose esistenti e aprire pagine, solo con codici veri e del tipo giusto
+    const ctx2 = Object.assign({}, contesto, { terapie: [{ c: 'F1', ospite: 'O2', nome: 'Brufen' }], visite: [{ c: 'W1', ospite: 'O1', tipo: 'Dentista', data: '2026-12-22' }] });
+    risposta = () => new Response(JSON.stringify({ content: [
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'visita', modifica: 'W1', riassunto: 'sposto a venerdì', campi: { data: '2026-12-26' } } },
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'medicina', modifica: 'F1', riassunto: 'alle 20', campi: { ora: ['20:00'] } } },
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'visita', modifica: 'F1', riassunto: 'tipo sbagliato', campi: { data: '2026-12-26' } } },   // una medicina nel modulo visita: via
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'medicina', modifica: 'F9', riassunto: 'inventata', campi: { ora: ['20:00'] } } },          // codice che non c'è: via
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'nota', modifica: 'V1', riassunto: 'le note non si modificano', campi: { testo: 'x' } } },   // via
+      { type: 'tool_use', name: 'apri_pagina', input: { pagina: 'terapia', ospite: 'O2' } },
+      { type: 'tool_use', name: 'apri_pagina', input: { pagina: 'cosa', cosa: 'W1' } },
+      { type: 'tool_use', name: 'apri_pagina', input: { pagina: 'terapia', ospite: 'O7' } },          // ospite che non c'è: via
+      { type: 'tool_use', name: 'apri_pagina', input: { pagina: 'impostazioni' } },                   // pagina non permessa: via
+      { type: 'tool_use', name: 'apri_pagina', input: { pagina: 'scadenze' } }
+    ] }), { status: 200 });
+    const mod2 = await call('POST', '/api/effie', Object.assign({}, corpo, { contesto: ctx2 }), T2);
+    assert.deepEqual(mod2.j.azioni, [
+      { tipo: 'modulo', modulo: 'visita', cosa: null, riassunto: 'sposto a venerdì', campi: { data: '2026-12-26' }, modifica: 'W1' },
+      { tipo: 'modulo', modulo: 'medicina', cosa: null, riassunto: 'alle 20', campi: { ora: ['20:00'] }, modifica: 'F1' },
+      { tipo: 'pagina', pagina: 'terapia', ospite: 'O2', cosa: null },
+      { tipo: 'pagina', pagina: 'cosa', ospite: null, cosa: 'W1' },
+      { tipo: 'pagina', pagina: 'scadenze', ospite: null, cosa: null }]);
+    assert.ok(/Non puoi cancellare niente/.test(arrivato.b.system) && arrivato.b.tools.some(t => t.name === 'apri_pagina'));
     // Claude occupato o chiave sbagliata: un errore chiaro, niente azioni
     risposta = () => new Response('{}', { status: 529 });
     assert.equal((await call('POST', '/api/effie', corpo, T2)).j.errore, 'effie-occupata');

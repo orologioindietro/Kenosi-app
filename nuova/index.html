@@ -200,6 +200,14 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);borde
 .effie-entra .ee-t b{font-size:17px}
 .effie-entra .ee-t span{color:var(--ink2);font-size:15px;line-height:1.3}
 .effie-entra .effie{flex:none}
+/* il pulsante di Effie in alto a destra, in tutte le pagine principali */
+.pill.effie-pill{padding:0 14px 0 6px;gap:4px}
+.effie-pill .effie{flex:none}
+/* col testo grande sui telefoni resta solo la brocchetta (la scritta «Effie» non ci starebbe accanto ad «Aggiungi») */
+@media (max-width:440px){body.grande .pill.effie-pill{padding:0 6px}body.grande .effie-pill .ep-t{display:none}}
+/* a 320 col testo grande la riga di «Oggi» non ha posto: lì Effie si apre dal riquadro sotto la lista */
+@media (max-width:360px){body.grande .oggi-testa .effie-pill{display:none}}
+.ef-guarda{display:inline-flex;align-items:center;gap:6px;align-self:center;margin:0 0 6px;padding:6px 12px;border-radius:999px;background:var(--greenbg);color:var(--greenink);font-weight:700;font-size:15px}
 .effie-testa{display:flex;flex-direction:column;align-items:center;margin:4px 0 6px}
 .ef-chat{display:flex;flex-direction:column;gap:10px;margin:8px 0 14px}
 .ef-msg{max-width:88%;padding:12px 14px;border-radius:18px;line-height:1.4;font-size:17px;white-space:pre-wrap;word-wrap:break-word}
@@ -222,7 +230,8 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);borde
 .media-letture b{font-size:1.1em}
 
 /* Effie (stessi movimenti del sito) */
-.effie{display:flex;align-items:flex-end;gap:8px;margin:2px 16px 6px}
+/* 1.8.1: si chiama .effie-consiglio (prima .effie): .effie è il nome del disegno del kit, e i due stili si pestavano i piedi */
+.effie-consiglio{display:flex;align-items:flex-end;gap:8px;margin:2px 16px 6px}
 .ef-tocca{border:0;background:none;padding:0;cursor:pointer;flex:none;filter:drop-shadow(0 5px 9px rgba(60,35,10,.22))}
 .ef{display:inline-block;flex:none}
 .ef-svg{width:100%;height:100%;display:block;overflow:visible}
@@ -840,7 +849,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.8';
+const VERSIONE = '1.8.2';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
@@ -1751,7 +1760,7 @@ function effieSvg(size = 64) {
     EFFIE_SVG.replace(/__ID__/g, id).replace('__ACC__', EFFIE_ACCESSORI[vestitoEffie()] || '') + '</span>';
 }
 function effie(testoHtml) {
-  return '<div class="effie"><button class="ef-tocca" data-action="effie" aria-label="Effie">' + effieSvg(70) + '</button><div class="bolla">' + testoHtml + '</div></div>';
+  return '<div class="effie-consiglio"><button class="ef-tocca" data-action="effie" aria-label="Effie">' + effieSvg(70) + '</button><div class="bolla">' + testoHtml + '</div></div>';
 }
 azioni.effie = el => {
   const e = el.querySelector('.ef');
@@ -2333,7 +2342,7 @@ function vOggi(q) {
   // data, così la testata non cresce di una riga e «Aggiungi» non esce dallo schermo a 320 px con il testo grande
   let h = '<header class="oggi-testa"><div class="riga-data"><div class="kicker">' + esc(giorno.charAt(0).toUpperCase() + giorno.slice(1)) + '</div>' +
     '<a class="altro" href="#/impostazioni" aria-label="Altro: impostazioni, avvisi, copie">Altro</a></div><div class="riga"><h1>Oggi</h1><div class="dx">' +
-    '<a class="pill pieno" href="#/aggiungi">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a></div></div></header>';
+    effiePill('oggi') + '<a class="pill pieno" href="#/aggiungi">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a></div></div></header>';
   h += strisciaOggi();
   const ritardo = listaAdesso.filter(x => x.indexOf('<div class="cosa rust') === 0).length;
   const n = listaAdesso.length;
@@ -2540,7 +2549,7 @@ function vAggiungi(q) {
       voceG('#/avviso-pagamento', 'euro', 'Un pagamento', 'Bolletta, fattura, quota') + voceG('#/nuova-voce', 'cal', 'Una cosa da fare', 'Una volta o che si ripete') +
       voceG('#/nuova-voce?libera=1', 'edit', 'Un\'altra cosa', 'La scrivi tu, con la sua data') + '</div>';
   } else {
-    h = testata('Cosa vuoi aggiungere?', { indietro: true }) + '<main class="pad"><div class="tiles">' +
+    h = testata('Cosa vuoi aggiungere?', { indietro: true }) + '<main class="pad">' + effieIngresso('aggiungi') + '<div class="tiles" style="margin-top:14px">' +
       riq('#/nuova-voce', 'cal', 'Una cosa da fare', 'Una volta o che si ripete') + riq('#/avviso-pagamento', 'euro', 'Un pagamento', 'Bolletta, fattura, quota') +
       riq('#/per-ospite', 'users', 'Per un ospite', 'Medicina, visita, misura') + riq('#/nota', 'book', 'Una pagina di diario', 'Un fatto, un appunto') +
       (spesa ? riq('#/servizio/' + spesa.id + '?scrivi=1', 'cart', 'Da comprare', 'Va nella lista della spesa') : '') + riq('#/nuovo-doc', 'camera', 'Una foto o un documento', 'Va nell\'archivio') + '</div>';
@@ -3141,7 +3150,7 @@ azioni['unisci-ospiti'] = async () => {
 };
 function vOspiti(q) {
   const ex = q.get('vista') === 'ex';
-  const destra = '<a class="pill pieno" href="#/nuovo-ospite">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a>';
+  const destra = (ex ? '' : effiePill('ospiti')) + '<a class="pill pieno" href="#/nuovo-ospite">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a>';
   const lista = ex ? S.ospiti.filter(o => o.attivo === false).sort(perNome) : ospitiAttivi();
   let h = testata(ex ? 'Non più ospiti' : 'Ospiti', { sub: ex ? '' : plur(lista.length, 'ospite', 'ospiti'), destra, indietro: ex }) + '<main class="pad">';
   const doppi = ex ? [] : ospitiDoppi();
@@ -3183,7 +3192,7 @@ function vOspite(id, sotto, q) {
     case 'ricette': return vOspiteRicette(o);
   }
   const t = oggi();
-  const destra = '<a class="pill" href="#/nuovo-ospite?id=' + o.id + '">' + ic('edit', 20, 2.2) + '<span>Modifica</span></a>';
+  const destra = (o.attivo !== false ? effiePill('ospite/' + o.id) : '') + '<a class="pill" href="#/nuovo-ospite?id=' + o.id + '">' + ic('edit', 20, 2.2) + '<span>Modifica</span></a>';
   let h = testata(o.nome, { indietro: true, sub: [o.codice, o.nascita ? 'nato/a il ' + fmtLungo(o.nascita).replace(/^\S+ /, '') : null].filter(Boolean).join(' · '), destra }) + '<main class="pad">';
   if (o.foto) h += '<div class="foto-ospite">' + avatar(o, 88) + '</div>';
   if (o.attivo === false) h += banner('amber', 'Non è più ospite della casa' + (o.usciteIl ? ' dal ' + esc(fmtLungo(o.usciteIl)) : '') + '. I suoi dati restano in archivio.');
@@ -4112,15 +4121,20 @@ moduli.controllo = async form => {
 // Riservatezza: i nomi degli ospiti NON escono dal telefono. Prima di spedire la frase, ogni nome diventa un
 // codice (O1, O2…) e le cose da fare diventano V1, V2…; solo il telefono sa a chi corrispondono. La frase passa
 // dal servizio (che non la salva) a Claude, e la risposta torna con i codici. La chat resta solo in memoria.
-const EFFIE = { chat: [], attesa: false, umore: 'saluta', codO: {}, codV: {}, nO: 0, nV: 0 };
+const EFFIE = { chat: [], attesa: false, umore: 'saluta', cod: {}, n: {} };
 function effieHtml(opz) {
   if (typeof Effie === 'undefined') return '';
   try { Effie.inserisciStile(); return Effie.html(Object.assign({ festa: 'auto' }, opz)); } catch (e) { return ''; }
 }
-function effieIngresso() {
+// Il pulsante per chiamare Effie da ogni pagina. «da» dice da dove la chiami: dalla scheda di un ospite, Effie sa di chi parli.
+function effiePill(da) {
   if (typeof Effie === 'undefined') return '';
-  return '<a class="effie-entra" href="#/effie" aria-label="Effie: dimmi cosa hai fatto, lo segno io">' + effieHtml({ umore: 'riposo', dimensione: 48 }) +
-    '<span class="ee-t"><b>Effie</b><span>Dimmi cosa hai fatto: lo segno io</span></span>' + ic('chev', 20, 2.4) + '</a>';
+  return '<a class="pill effie-pill" href="#/effie' + (da ? '?da=' + encodeURIComponent(da) : '') + '" aria-label="Chiedi a Effie">' + effieHtml({ umore: 'riposo', dimensione: 34 }) + '<span class="ep-t">Effie</span></a>';
+}
+function effieIngresso(da) {
+  if (typeof Effie === 'undefined') return '';
+  return '<a class="effie-entra" href="#/effie' + (da ? '?da=' + encodeURIComponent(da) : '') + '" aria-label="Effie: dimmi cosa hai fatto o cosa c\'è da fare">' + effieHtml({ umore: 'riposo', dimensione: 48 }) +
+    '<span class="ee-t"><b>Effie</b><span>Dimmi cosa hai fatto o cosa c\'è da fare</span></span>' + ic('chev', 20, 2.4) + '</a>';
 }
 const effieNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function effieDist(a, b) {
@@ -4132,13 +4146,38 @@ function effieDist(a, b) {
       i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? d[i - 2][j - 2] + 1 : 99);   // «Anotnio» = «Antonio»
   return d[a.length][b.length];
 }
-function effieCodO(id) { if (!EFFIE.codO[id]) EFFIE.codO[id] = 'O' + (++EFFIE.nO); return EFFIE.codO[id]; }
-function effieCodV(id) { if (!EFFIE.codV[id]) EFFIE.codV[id] = 'V' + (++EFFIE.nV); return EFFIE.codV[id]; }
-// Le parole dei nomi degli ospiti (anche di quelli usciti: un nome non deve uscire dal telefono in nessun caso)
-function effieParole() {
-  return S.ospiti.map(o => ({ c: effieCodO(o.id), parole: effieNorm(o.nome).split(/[^a-z]+/).filter(w => w.length >= 3) }));
+// Codici stabili per tutta la chat: O ospiti, V cose da fare, F medicine, W visite, T uscite, G guasti, M medici, P altre persone
+EFFIE.cod = EFFIE.cod || {}; EFFIE.n = EFFIE.n || {};
+function effieCod(pre, id) { const k = pre + ':' + id; if (!EFFIE.cod[k]) { EFFIE.n[pre] = (EFFIE.n[pre] || 0) + 1; EFFIE.cod[k] = pre + EFFIE.n[pre]; } return EFFIE.cod[k]; }
+function effieIdDi(c) { const m = /^([A-Z])\d+$/.exec(String(c || '')); if (!m) return null; const k = Object.keys(EFFIE.cod).find(x => EFFIE.cod[x] === c && x.startsWith(m[1] + ':')); return k ? k.slice(2) : null; }
+const effieCodO = id => effieCod('O', id);
+const effieCodV = id => effieCod('V', id);
+// Le parole dei nomi da nascondere: ospiti (anche quelli usciti, e anche scritti male), medici e familiari (esatti).
+const EFFIE_NON_NOMI = new Set(['dott', 'dottor', 'dottore', 'dottoressa', 'dottssa', 'ssa', 'prof', 'professor', 'professore', 'professoressa', 'medico', 'medica', 'base', 'esempio',
+  'cardiologo', 'cardiologa', 'neurologo', 'neurologa', 'psichiatra', 'diabetologo', 'diabetologa', 'oculista', 'dentista', 'pediatra', 'specialista', 'geriatra', 'fisiatra',
+  'urologo', 'urologa', 'ginecologo', 'ginecologa', 'dermatologo', 'dermatologa', 'ospedale', 'studio', 'asl', 'ambulatorio', 'presidio', 'nipote', 'figlio', 'figlia', 'fratello',
+  'sorella', 'moglie', 'marito', 'cugino', 'cugina', 'zio', 'zia', 'madre', 'padre', 'mamma', 'papa', 'tutore', 'tutrice', 'amministratore', 'amministratrice', 'sostegno']);
+function effieNomiDi(testo) {   // le parole con la maiuscola di un nome («Dott.ssa Pili (esempio)» → ['pili'])
+  return (String(testo || '').match(/[A-ZÀ-Ý][A-Za-zÀ-ÿ']+/g) || []).map(w => effieNorm(w).replace(/'/g, '')).filter(w => w.length >= 3 && !EFFIE_NON_NOMI.has(w));
 }
-// Sostituisce i nomi degli ospiti con i codici: esatti, o sbagliati di una lettera (nomi di almeno 5 lettere).
+function effieParole() {
+  const out = S.ospiti.map(o => ({ c: effieCodO(o.id), parole: effieNorm(o.nome).split(/[^a-z]+/).filter(w => w.length >= 3), simili: true }));
+  const medici = new Map(), persone = new Map();
+  const medico = t => { const w = effieNomiDi(t); if (w.length) medici.set(w.join(' '), w); };
+  for (const o of S.ospiti) {
+    medico(o.medico);
+    for (const x of o.info || []) if (/famil|parent|figli|nipot|frat|sorell|contatt|tutor|amministr|referent|moglie|marito|madre|padre|cugin/i.test(String(x.k || '') + ' ' + String(x.v || ''))) {
+      const w = effieNomiDi(x.v); if (w.length) persone.set(w.join(' '), w);
+    }
+  }
+  for (const f of S.farmaci) medico(f.medico);
+  for (const v of S.voci) if (v.ricetta) medico(v.ricetta.medico);
+  for (const [k, w] of medici) out.push({ c: effieCod('M', k), parole: w, simili: false, chi: w.map(x => x[0].toUpperCase() + x.slice(1)).join(' ') });
+  for (const [k, w] of persone) out.push({ c: effieCod('P', k), parole: w, simili: false, chi: w.map(x => x[0].toUpperCase() + x.slice(1)).join(' ') });
+  EFFIE.chi = Object.fromEntries(out.filter(x => x.chi).map(x => [x.c, x.chi]));
+  return out;
+}
+// Sostituisce i nomi con i codici. Ospiti: esatti o sbagliati di una lettera (nomi di almeno 5 lettere). Medici e familiari: esatti.
 function effieAnonimo(testo, parole) {
   parole = parole || effieParole();
   let out = '', saltaIniziale = false;
@@ -4147,37 +4186,75 @@ function effieAnonimo(testo, parole) {
     const n = effieNorm(pezzo).replace(/'/g, '');
     if (saltaIniziale && /^[a-z]$/.test(n)) { out = out.replace(/\s*$/, ''); saltaIniziale = 'punto'; continue; }   // «Giovanni P.» → «O1»
     saltaIniziale = false;
-    const chi = parole.filter(o => o.parole.some(w => n === w || (w.length >= 5 && n.length >= 4 && effieDist(n, w) <= 1))).map(o => o.c);
+    const chi = [...new Set(parole.filter(o => o.parole.some(w => n === w || (o.simili && w.length >= 5 && n.length >= 4 && effieDist(n, w) <= 1))).map(o => o.c))];
     if (chi.length) { out += chi.length === 1 ? chi[0] : '[' + chi.join(' o ') + ']'; saltaIniziale = true; } else out += pezzo;
   }
   // nome e cognome insieme sono una persona sola: «Maria Rossi» → O2 (non «[O2 o O3] O2»), «Giovanni Pellegrino» → O1
   const unico = (lista, c) => lista.split(' o ').includes(c);
-  return out.replace(/(O\d+|\])\.(?=\s|$)/g, '$1')
-    .replace(/\[(O\d+(?: o O\d+)+)\]\s+(O\d+)\b/g, (m, l, c) => unico(l, c) ? c : m)
-    .replace(/\b(O\d+)\s+\[(O\d+(?: o O\d+)+)\]/g, (m, c, l) => unico(l, c) ? c : m)
-    .replace(/\b(O\d+)(\s+\1\b)+/g, '$1');
+  return out.replace(/([OMP]\d+|\])\.(?=\s|$)/g, '$1')
+    .replace(/\[([OMP]\d+(?: o [OMP]\d+)+)\]\s+([OMP]\d+)\b/g, (m, l, c) => unico(l, c) ? c : m)
+    .replace(/\b([OMP]\d+)\s+\[([OMP]\d+(?: o [OMP]\d+)+)\]/g, (m, c, l) => unico(l, c) ? c : m)
+    .replace(/\b([OMP]\d+)(\s+\1\b)+/g, '$1');
 }
-// Quello che Effie deve sapere: oggi, i codici degli ospiti, le cose aperte (senza nomi di ospiti dentro).
+// Tutto quello che esce dal telefono passa di qui: prima i numeri e i codici personali, poi i nomi, poi i medici non conosciuti.
+function effieCensura(testo, parole) {
+  if (testo == null || testo === '') return testo;
+  let t = String(testo)
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[EMAIL]')
+    .replace(/\bIT\s?\d{2}\s?[A-Z]\s?(?:[0-9A-Z]\s?){22}\b/gi, '[IBAN]')
+    .replace(/\bIT\s?\d{3}\s?E\s?\d{6,10}\b/gi, '[POD]')
+    .replace(/\b[A-Z]{6}\s?\d{2}\s?[A-Z]\s?\d{2}\s?[A-Z]\s?\d{3}\s?[A-Z]\b/gi, '[CODICE FISCALE]')
+    .replace(/\b(?=[0-9A-Z]*\d)(?=[0-9A-Z]*[A-Z])[0-9A-Z]{15}\b/g, '[CODICE]')                       // NRE della ricetta e simili
+    .replace(/(?:\+39\s?)?\b3\d{2}[\s.-]?\d{3}[\s.-]?\d{3,4}\b/g, '[TELEFONO]')
+    .replace(/(?:\+39\s?)?\b0\d{1,3}[\s./-]?\d{5,8}\b/g, '[TELEFONO]')
+    .replace(/\b\d(?: ?\d){7,}\b/g, '[NUMERO]')                                                    // PDR, tessere, conti, carte… (non le date: 2026-12-20)
+    .replace(/\b(via|viale|piazza|piazzetta|corso|vicolo|largo|contrada|strada)\s+[A-Za-zÀ-ÿ' .]{2,40}?\s*,?\s*\d{1,4}[a-z]?\b/gi, '[INDIRIZZO]');
+  t = effieAnonimo(t, parole || effieParole());
+  return t.replace(/\b(dott\.?(?:ssa)?|dottor(?:essa)?|dr\.?|prof\.?(?:ssa)?)\s+(?![OMP]\d)(?!\[)([A-Za-zÀ-ÿ']{3,})/gi, '$1 [MEDICO]');
+}
+// Quello che Effie deve sapere, senza nomi: oggi, ospiti, cose da fare, terapie, visite, ultime misure, spesa, guasti, uscite, cose fatte.
 function effieContesto() {
-  const parole = effieParole(), t = oggi();
-  const cose = attive().filter(v => v.prossima >= piuGiorni(t, -120) && v.prossima <= piuGiorni(t, 45)).sort(perData).slice(0, 80).map(v => {
-    const x = { c: effieCodV(v.id), nome: effieAnonimo(v.nome, parole), quando: v.prossima };
+  const parole = effieParole(), t = oggi(), cen = x => effieCensura(x, parole);
+  const att = new Set(ospitiAttivi().map(o => o.id));
+  const O = id => id ? effieCodO(id) : undefined;
+  const cose = attive().filter(v => v.prossima >= piuGiorni(t, -120) && v.prossima <= piuGiorni(t, 60)).sort(perData).slice(0, 80).map(v => {
+    const x = { c: effieCodV(v.id), nome: cen(v.nome), quando: v.prossima };
     if (v.importo != null) x.importo = v.importo;
     if (ePagamento(v)) x.pagamento = true;
+    if (v.domiciliato) x.domiciliato = true;
     if (v.ricetta) x.ricetta = true;
     if (v.tipo === 'misura') x.misura = v.parametro;
-    if (v.ospiteId) x.ospite = effieCodO(v.ospiteId);
+    if (v.ospiteId) x.ospite = O(v.ospiteId);
     return x;
   });
+  const terapie = S.farmaci.filter(f => att.has(f.ospiteId) && farmacoAttivo(f, t)).slice(0, 80)
+    .map(f => ({ c: effieCod('F', f.id), ospite: O(f.ospiteId), nome: cen(f.nome), come: cen(descTerapia(f)) }));
+  const visite = visitePreviste().filter(v => v.data <= piuGiorni(t, 120) && (!v.ospiteId || att.has(v.ospiteId))).slice(0, 40)
+    .map(v => ({ c: effieCod('W', v.id), ospite: O(v.ospiteId), tipo: cen(v.tipo), data: v.data, ora: v.ora || undefined, dove: cen(v.dove) || undefined, accompagna: v.accompagna || undefined }));
+  const ultimeMisure = [];
+  for (const id of att) for (const p of PARAMETRI) {
+    const m = misure(id, p.k);
+    if (m.length) ultimeMisure.push({ ospite: O(id), tipo: p.k, ultime: m.slice(-3).map(x => ({ valore: x.valore, data: x.data })) });
+  }
+  const spesa = S.lista.filter(x => !x.preso).slice(0, 60).map(x => cen(x.testo));
+  const guasti = guastiAperti().slice(0, 20).map(e => ({ c: effieCod('G', e.id), cosa: cen(e.cosa), dove: cen(e.dove) || undefined, urgente: e.urgente || undefined, stato: e.stato || 'aperto' }));
+  const uscite = trasportiPrevisti().filter(e => !e.data || e.data >= piuGiorni(t, -1)).slice(0, 20)
+    .map(e => ({ c: effieCod('T', e.id), dove: cen(e.dove), perche: cen(e.perche) || undefined, ospite: O(e.ospiteId), data: e.data, ora: e.ora || undefined, accompagna: e.accompagna || undefined }));
+  const fatte = S.eventi.filter(e => (e.tipo === 'pagato' || e.tipo === 'fatto') && e.voceId && e.data >= piuGiorni(t, -10)).sort(recenti).slice(0, 30)
+    .map(e => { const v = voce(e.voceId); return { cosa: v ? cen(v.nome) : 'una cosa', come: e.tipo, data: e.data, chi: e.chi || undefined, importo: e.importo != null ? e.importo : undefined }; });
   return { contesto: { oggi: t, giorno: ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'][new Date(t + 'T12:00:00').getDay()],
-    ospiti: ospitiAttivi().map(o => ({ c: effieCodO(o.id) })), cose }, parole };
+    ospiti: ospitiAttivi().map(o => ({ c: effieCodO(o.id) })), cose, terapie, visite, misure: ultimeMisure, spesa, guasti, uscite, fatte,
+    ospite_aperto: EFFIE.ospiteAperto ? effieCodO(EFFIE.ospiteAperto) : undefined }, parole };
 }
 // Dai codici ai nomi veri, solo qui sul telefono
-const effieOspiteDi = c => { const id = Object.keys(EFFIE.codO).find(k => EFFIE.codO[k] === c); return id ? ospite(id) : null; };
-const effieVoceDi = c => { const id = Object.keys(EFFIE.codV).find(k => EFFIE.codV[k] === c); return id ? voce(id) : null; };
+const effieOspiteDi = c => { const id = /^O\d+$/.test(c) ? effieIdDi(c) : null; return id ? ospite(id) : null; };
+const effieVoceDi = c => { const id = /^V\d+$/.test(c) ? effieIdDi(c) : null; return id ? voce(id) : null; };
 function effieInChiaro(testo) {
   return String(testo || '').replace(/\[?\b(O\d+)\b\]?/g, (m, c) => { const o = effieOspiteDi(c); return o ? o.nome : 'l\'ospite'; })
-    .replace(/\b(V\d+)\b/g, (m, c) => { const v = effieVoceDi(c); return v ? '«' + v.nome + '»' : m; });
+    .replace(/\b([MP]\d+)\b/g, (m, c) => (EFFIE.chi || {})[c] || m)
+    .replace(/\b(V\d+)\b/g, (m, c) => { const v = effieVoceDi(c); return v ? '«' + v.nome + '»' : m; })
+    .replace(/\b(F\d+)\b/g, (m, c) => { const f = farmaco(effieIdDi(c)); return f ? '«' + f.nome + '»' : m; })
+    .replace(/\b(W\d+)\b/g, (m, c) => { const v = visita(effieIdDi(c)); return v ? '«' + v.tipo + '»' : m; });
 }
 // Una proposta di Claude → una scheda da confermare (tutto controllato qui: Claude non tocca niente)
 function effieScheda(a) {
@@ -4189,6 +4266,46 @@ function effieScheda(a) {
     const verbo = pag ? (v.domiciliato ? 'Segno controllato' : 'Segno pagato') : v.ricetta ? 'Segno ritirata in farmacia' : 'Segno fatto';
     return { tipo: 'fatto', id: v.id, pag, titolo: verbo + ': ' + v.nome,
       dett: [v.importo != null ? euro(v.importo) : null, o && !String(v.nome).includes(o.nome) ? o.nome : null, 'scadenza ' + fmtGiorno(v.prossima).toLowerCase()].filter(Boolean).join(' · ') };
+  }
+  if (a.tipo === 'modulo') {
+    const m = EFFIE_MODULI[a.modulo];
+    if (!m) return null;
+    const v = a.modulo === 'pagato' ? effieVoceDi(a.cosa) : null;
+    if (a.modulo === 'pagato' && (!v || v.attiva === false)) return null;
+    const campi = {};
+    for (const [k, x] of Object.entries(a.campi || {})) {
+      if (k === 'ospite') { const o = effieOspiteDi(x); if (o) campi.ospite = o.id; }
+      else campi[k] = Array.isArray(x) ? x : x === true ? true : effieInChiaro(x);
+    }
+    const o = campi.ospite ? ospite(campi.ospite) : null;
+    let rotta = v ? '#/segna?voce=' + v.id : m.rotta, form = m.form, titolo = m.titolo + (v ? ': ' + v.nome : ''), nota = 'Si apre il modulo già compilato: controlla e premi «Salva».';
+    if (a.modifica) {   // 1.8.2: una cosa già salvata, con i soli campi che cambiano
+      const pre = a.modifica[0], id = effieIdDi(a.modifica);
+      const ogg = pre === 'V' ? voce(id) : pre === 'F' ? farmaco(id) : pre === 'W' ? visita(id) : pre === 'T' || pre === 'G' ? evento(id) : null;
+      if (!ogg || ogg.eliminato) return null;
+      rotta = { V: '#/nuova-voce?id=', F: '#/nuovo-farmaco?id=', W: '#/nuova-visita?id=', T: '#/trasporto?id=', G: '#/guasto?id=' }[pre] + id;
+      form = { V: 'voce', F: 'farmaco', W: 'visita', T: 'trasporto', G: 'guasto' }[pre];
+      const oo = ospite(ogg.ospiteId);
+      const nomeDi = { V: ogg.nome, F: ogg.nome, W: ogg.tipo, T: ogg.dove, G: ogg.cosa }[pre] || '';
+      titolo = 'Modifica: ' + nomeDi + (oo && !String(nomeDi).includes(oo.nome) ? ' · ' + oo.nome : '');
+      nota = 'Si apre la scheda già salvata con le modifiche: controlla e premi «Salva».';
+    }
+    return { tipo: 'modulo', modulo: a.modulo, rotta, form, campi, titolo, dett: effieInChiaro(a.riassunto || '') || (o ? o.nome : ''), nota };
+  }
+  if (a.tipo === 'pagina') {   // 1.8.2: Effie porta a una pagina (solo pagine normali)
+    const P = { oggi: ['#/oggi', 'Oggi'], scadenze: ['#/scadenze', 'Scadenze da pagare'], 'da-fare': ['#/scadenze?vista=fare', 'Scadenze da fare'], posta: ['#/scadenze?vista=posta', 'La posta arrivata'],
+      fatte: ['#/scadenze?vista=fatte', 'Già pagati e fatti'], messaggi: ['#/messaggi', 'Messaggi'], ospiti: ['#/ospiti', 'Ospiti'], casa: ['#/casa', 'Casa'] };
+    const PO = { ospite: ['', 'Scheda di '], terapia: ['/terapia', 'Terapia di '], visite: ['/visite', 'Visite di '], misure: ['/parametri', 'Misure di '],
+      documenti: ['/documenti', 'Documenti di '], ricette: ['/ricette', 'Ricette di '], 'scadenze-ospite': ['/scadenze', 'Scadenze di '] };
+    if (PO[a.pagina]) { const o = effieOspiteDi(a.ospite); return o ? { tipo: 'apri', titolo: PO[a.pagina][1] + o.nome, href: '#/ospite/' + o.id + PO[a.pagina][0] } : null; }
+    if (a.pagina === 'cosa') {
+      const pre = String(a.cosa || '')[0], id = effieIdDi(a.cosa);
+      const x = pre === 'V' ? voce(id) : pre === 'F' ? farmaco(id) : pre === 'W' ? visita(id) : evento(id);
+      if (!x) return null;
+      const href = { V: '#/voce/', F: '#/farmaco/', W: '#/visita/' }[pre] ? { V: '#/voce/', F: '#/farmaco/', W: '#/visita/' }[pre] + id : (pre === 'T' ? '#/trasporto?id=' : '#/guasto?id=') + id;
+      return { tipo: 'apri', titolo: 'Apri: ' + ({ V: x.nome, F: x.nome, W: x.tipo, T: x.dove, G: x.cosa }[pre] || ''), href };
+    }
+    return P[a.pagina] ? { tipo: 'apri', titolo: 'Apri: ' + P[a.pagina][1], href: P[a.pagina][0] } : null;
   }
   if (a.tipo === 'misura') {
     const o = effieOspiteDi(a.ospite);
@@ -4215,18 +4332,24 @@ function htmlEffieScheda(sc, i, j) {
   if (sc.stato === 'fatta') h += '<div class="ef-esito">' + ic('check', 18, 2.6) + ' ' + esc(sc.esito || 'Segnato') + '</div>';
   else if (sc.stato === 'no') h += '<div class="ef-esito">Lasciato stare</div>';
   else if (sc.tipo === 'apri') h += '<div class="ef-bott"><a class="btn btn-primary" href="' + sc.href + '">Apri</a></div>';
+  else if (sc.tipo === 'modulo') h += '<div class="ef-sd">' + esc(sc.nota) + '</div><div class="ef-bott"><button class="btn btn-primary" data-action="effie-apri" data-k="' + k + '">' + ic('edit', 20, 2.4) + ' Apri e controlla</button>' +
+    '<button class="btn" data-action="effie-no" data-k="' + k + '">No</button></div>';
   else h += '<div class="ef-bott"><button class="btn btn-primary" data-action="effie-si" data-k="' + k + '">' + ic('check', 20, 2.6) + ' Sì, segna</button>' +
     '<button class="btn" data-action="effie-no" data-k="' + k + '">No</button></div>';
   return h + '</div>';
 }
-function vEffie() {
-  const su = testata('Effie', { indietro: true, sub: 'Scrivi cosa hai fatto: lo segno io' });
+function vEffie(q) {
+  const da = q ? q.get('da') || '' : '';
+  const mo = /^ospite\/(.+)$/.exec(da);
+  EFFIE.ospiteAperto = mo && ospite(mo[1]) && ospite(mo[1]).attivo !== false ? mo[1] : null;
+  const su = testata('Effie', { indietro: true, sub: 'Scrivi o detta: ci penso io, tu confermi' });
   let h = '<main class="pad"><div class="effie-testa" id="effie-grande">' + effieHtml({ umore: EFFIE.umore, dimensione: 104 }) + '</div>';
   if (EFFIE.umore === 'saluta') EFFIE.umore = 'riposo';    // saluta una volta sola
   if (!collegato()) {
     return su + h + '<div class="ef-chat"><div class="ef-msg da-effie">Ciao! Per aiutarti ho bisogno che l\'app sia collegata agli altri telefoni (Altro → Collegamenti). Intanto puoi segnare tutto con i pulsanti, come sempre.</div></div></main>';
   }
-  h += '<div class="ef-chat" aria-live="polite"><div class="ef-msg da-effie">Ciao! Dimmi cosa hai fatto, anche più cose insieme. Prima di segnare ti chiedo sempre conferma.</div>';
+  if (EFFIE.ospiteAperto) h += '<div style="display:flex;justify-content:center"><span class="ef-guarda">' + ic('user', 16, 2.4) + ' Parliamo di ' + esc(ospite(EFFIE.ospiteAperto).nome) + '</span></div>';
+  h += '<div class="ef-chat" aria-live="polite"><div class="ef-msg da-effie">Ciao! Dimmi cosa hai fatto o cosa c\'è da fare, anche più cose insieme: segno, preparo i moduli, rispondo alle domande. Prima di salvare ti chiedo sempre conferma.</div>';
   EFFIE.chat.forEach((m, i) => {
     if (m.chi === 'tu') h += '<div class="ef-msg tu">' + esc(m.testo) + '</div>';
     else {
@@ -4236,7 +4359,7 @@ function vEffie() {
   });
   if (EFFIE.attesa) h += '<div class="ef-attesa">Effie ci pensa…</div>';
   h += '</div>';
-  if (!EFFIE.chat.length) h += '<div class="ef-esempi">' + ['Ho pagato la bolletta della luce', 'Ho ritirato la ricetta in farmacia', 'Pressione ' + ((ospitiAttivi()[0] || {}).nome || 'di un ospite').split(' ')[0] + ' 130/80']
+  if (!EFFIE.chat.length) h += '<div class="ef-esempi">' + ['Ho pagato la bolletta della luce', 'Pressione ' + ((ospitiAttivi()[0] || {}).nome || 'di un ospite').split(' ')[0] + ' 130/80', 'Quando scade la bolletta del gas?']
     .map(t => '<button type="button" data-action="effie-esempio">' + esc(t) + '</button>').join('') + '</div>';
   h += '<form data-form="effie" novalidate><div class="field"><label for="f-effie">Scrivi a Effie</label><textarea id="f-effie" name="testo" rows="2" maxlength="500" placeholder="Es. ho pagato la bolletta del gas"' + (EFFIE.attesa ? ' disabled' : '') + '>' + esc(EFFIE.bozza || '') + '</textarea>' +
     '<p class="hint">Puoi anche dettare con il microfono della tastiera. I nomi degli ospiti non escono dal telefono.</p></div>' +
@@ -4259,13 +4382,13 @@ moduli.effie = async form => {
   const testo = String(ta.value || '').trim();
   if (!testo || EFFIE.attesa) return;
   const { contesto, parole } = effieContesto();
-  const storia = EFFIE.chat.slice(-6).map(m => ({ chi: m.chi === 'tu' ? 'tu' : 'effie', testo: effieAnonimo(m.chi === 'tu' ? m.testo : (m.testo || ''), parole) })).filter(m => m.testo);
+  const storia = EFFIE.chat.slice(-6).map(m => ({ chi: m.chi === 'tu' ? 'tu' : 'effie', testo: effieCensura(m.chi === 'tu' ? m.testo : (m.testo || ''), parole) })).filter(m => m.testo);
   EFFIE.chat.push({ chi: 'tu', testo });
   EFFIE.bozza = '';
   EFFIE.attesa = true; EFFIE.umore = 'cerca';
   render();
   let risposta;
-  try { risposta = await api('POST', '/api/effie', { testo: effieAnonimo(testo, parole), contesto, storia }, { attesa: 45000, dettagli: true }); }
+  try { risposta = await api('POST', '/api/effie', { testo: effieCensura(testo, parole), contesto, storia }, { attesa: 45000, dettagli: true }); }
   catch (e) {
     const [msg, u] = effieErrore(e);
     EFFIE.chat.push({ chi: 'effie', testo: msg, errore: true });
@@ -4279,6 +4402,65 @@ moduli.effie = async form => {
   render(); effieScorri();
 };
 function effieScorri() { const f = document.querySelector('form[data-form=effie]'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'end' }); }
+// 1.8.1: i moduli che Effie può preparare (stessi nomi dei campi del servizio). L'app li apre compilati: salva chi li controlla.
+const EFFIE_MODULI = {
+  scadenza: { rotta: '#/nuova-voce', form: 'voce', titolo: 'Nuova scadenza' },
+  pagamento: { rotta: '#/avviso-pagamento', form: 'avviso-pagamento', titolo: 'Nuovo pagamento da fare' },
+  medicina: { rotta: '#/nuovo-farmaco', form: 'farmaco', titolo: 'Nuova medicina' },
+  visita: { rotta: '#/nuova-visita', form: 'visita', titolo: 'Nuova visita' },
+  trasporto: { rotta: '#/trasporto', form: 'trasporto', titolo: 'Nuova uscita' },
+  consegna: { rotta: '#/consegne', form: 'consegna', titolo: 'Consegne di fine turno' },
+  nota: { rotta: '#/nota', form: 'nota', titolo: 'Nuova nota' },
+  guasto: { rotta: '#/guasto', form: 'guasto', titolo: 'Un guasto' },
+  spesa: { rotta: '#/spesa-fatta', form: 'spesa-fatta', titolo: 'Spesa fatta' },
+  messaggio: { rotta: '#/messaggi', form: 'messaggio', titolo: 'Messaggio ai colleghi' },
+  pagato: { rotta: '#/segna', form: 'segna', titolo: 'Segnare pagato' }
+};
+// Riempie un modulo con i valori di Effie: solo i campi che il modulo ha, solo valori che esistono tra le scelte.
+function effieCompila(form, campi) {
+  const cambia = (e, tipo) => e.dispatchEvent(new Event(tipo || 'change', { bubbles: true }));
+  let n = 0;
+  for (const [k, v] of Object.entries(campi)) {
+    const els = [...form.querySelectorAll('[name]')].filter(e => e.name === k);
+    const e = els[0];
+    if (!e || e.type === 'file' || e.type === 'hidden') continue;
+    if (e.type === 'radio') {
+      const r = els.find(x => x.value === String(v));
+      if (!r) continue;
+      const lab = r.closest('label');
+      if (lab) lab.classList.remove('in-piu');    // una scelta nascosta dietro «Altro…» si fa vedere
+      r.checked = true; cambia(r); n++;
+    } else if (e.type === 'checkbox') {
+      const voluti = Array.isArray(v) ? v.map(String) : [v === true ? e.value : String(v)];
+      for (const c of els) { const on = voluti.includes(c.value); if (c.checked !== on) { c.checked = on; cambia(c); } if (on) n++; }
+    } else if (e.tagName === 'SELECT') {
+      if (![...e.options].some(o => o.value === String(v))) continue;
+      e.value = String(v); cambia(e); n++;
+    } else { e.value = Array.isArray(v) ? v.join(', ') : String(v); cambia(e, 'input'); cambia(e); n++; }
+    // quello che Effie ha scritto si deve vedere: le parti chiuse («Periodo, medico…») si aprono
+    for (const x of els) { const det = x.closest('details'); if (det && !det.open && (x.checked || (x.type !== 'radio' && x.type !== 'checkbox' && x.value))) det.open = true; }
+  }
+  return n;
+}
+// Dopo che la pagina del modulo è disegnata: lo riempie una volta, e da lì in poi è del tutto nelle mani di chi lo controlla
+function effieDopoRender() {
+  const d = EFFIE.daCompilare;
+  if (!d || !location.hash.startsWith(d.rotta.split('?')[0])) return;
+  const f = document.querySelector('form[data-form="' + d.form + '"]') || document.querySelector('main form[data-form]:not([data-form=effie])');
+  EFFIE.daCompilare = null;
+  if (!f) return;
+  const n = effieCompila(f, d.campi);
+  formSporco = true;   // un aggiornamento dagli altri telefoni non deve cancellare quello che ha scritto Effie
+  avvisa(n ? 'Effie ha compilato il modulo: controlla e premi «Salva»' : 'Effie non è riuscita a compilare il modulo: scrivilo tu');
+}
+azioni['effie-apri'] = el => {
+  const [i, j] = el.dataset.k.split('-').map(Number);
+  const sc = EFFIE.chat[i] && EFFIE.chat[i].schede && EFFIE.chat[i].schede[j];
+  if (!sc || sc.stato) return;
+  sc.stato = 'fatta'; sc.esito = 'Aperto il modulo';
+  EFFIE.daCompilare = { rotta: sc.rotta, form: sc.form, campi: sc.campi };
+  vai(sc.rotta);
+};
 azioni['effie-esempio'] = el => { const ta = document.getElementById('f-effie'); if (ta) { ta.value = el.textContent; EFFIE.bozza = ta.value; ta.focus(); } };
 azioni['effie-no'] = el => { const [i, j] = el.dataset.k.split('-').map(Number); const sc = EFFIE.chat[i] && EFFIE.chat[i].schede[j]; if (sc && !sc.stato) { sc.stato = 'no'; render(); } };
 azioni['effie-si'] = async el => {
@@ -4423,7 +4605,7 @@ azioni['elimina-misura'] = async el => {
 
 function vServizi(q) {
   const mod = q.get('modifica') === '1';
-  let h = testata('Casa', mod ? { fine: '#/casa', sub: 'Tocca un riquadro per rinominarlo, − per toglierlo, le frecce per spostarlo.' } : { aggiungi: '#/aggiungi?da=casa', sub: 'Le cose di tutti i giorni' }) + '<main class="pad"><div class="tiles">';
+  let h = testata('Casa', mod ? { fine: '#/casa', sub: 'Tocca un riquadro per rinominarlo, − per toglierlo, le frecce per spostarlo.' } : { aggiungi: '#/aggiungi?da=casa', destra: effiePill('casa'), sub: 'Le cose di tutti i giorni' }) + '<main class="pad"><div class="tiles">';
   const lista = serviziOrdinati();
   h += lista.map((sv, i) => {
     const info = riassuntoServizio(sv);
@@ -6739,7 +6921,7 @@ function vMessaggi() {
   }).join('');
   // Scorrendo, l'intestazione grande esce dallo schermo: al suo posto scende una barra fissa con le
   // conversazioni (Tutti, Rita, Michele…), così si sa sempre dove si è e si cambia con un tocco.
-  let h = testata('Messaggi', { sub: con === 'tutti' ? 'A tutti: ' + elencoNomi(UTENTI) : 'Solo tra te e ' + con }) + '<div class="pad-x">' + segmMessaggi('chat') +
+  let h = testata('Messaggi', { destra: effiePill('messaggi'), sub: con === 'tutti' ? 'A tutti: ' + elencoNomi(UTENTI) : 'Solo tra te e ' + con }) + '<div class="pad-x">' + segmMessaggi('chat') +
     '<nav class="conv" id="conv-grande" aria-label="A chi">' + chips + '</nav></div>' +
     '<div class="chat-su" id="chat-su" inert><span class="chat-su-t">' + esc(con === 'tutti' ? 'Messaggi a tutti' : 'Con ' + con) + '</span><nav class="conv" aria-label="A chi">' + chips + '</nav></div>' +
     '<main class="chat" id="chat">';
@@ -8844,7 +9026,7 @@ const VISTE = {
   'nuova-visita': (p, q) => vFormVisita(q),
   esito: p => vEsitoVisita(p[1]),
   misura: (p, q) => vMisura(q),
-  effie: () => vEffie(),
+  effie: (p, q) => vEffie(q),
   parametro: p => vParametro(p[1], p[2]),
   casa: (p, q) => vServizi(q),
   servizi: (p, q) => vServizi(q),
@@ -8927,6 +9109,7 @@ function render() {
   const c = document.getElementById('cerca');
   if (c && SY_CERCA[location.hash.split('?')[0]]) { c.value = SY_CERCA[location.hash.split('?')[0]]; filtraRicerca(c.value); }
   if (accessoFatto() && !bloccato && chiaveMia()) aggiornaMiei();
+  if (EFFIE.daCompilare) effieDopoRender();
 }
 const SY_CERCA = {};
 let ultimoHtml = '';

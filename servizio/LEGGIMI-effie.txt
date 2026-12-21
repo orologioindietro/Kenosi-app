@@ -8,11 +8,27 @@ In «Oggi» c'è Effie. Le scrivi (o detti) cosa hai fatto, per esempio «ho pag
 finché non premi «Sì, segna». A quel punto l'app fa esattamente quello che fanno i pulsanti di sempre
 («Pagato», «Fatto», «Ritirata», la misura con la media), con gli stessi controlli e lo stesso «Annulla».
 
+Dalla 1.8.1 Effie fa anche tutto il resto passando dai moduli dell'app: nuove scadenze e pagamenti da fare,
+medicine (anche una dose sola), visite, uscite, consegne, note, guasti, spese, messaggi ai colleghi, i dettagli
+di un pagamento già fatto. Effie apre il modulo già compilato (le parti chiuse con dentro qualcosa si aprono):
+si controlla e si preme «Salva». Senza «Salva» non si salva niente. Effie risponde anche alle domande sulle
+scadenze («quando scade il gas?»).
+
+Dalla 1.8.2 Effie vede anche (sempre senza nomi) terapie in corso, visite in programma, ultime misure, lista
+della spesa, guasti aperti, uscite in programma e cose pagate o fatte negli ultimi 10 giorni. Può cambiare cose
+già salvate (visite, medicine, scadenze, uscite, guasti: si apre la scheda con le sole modifiche, poi «Salva»)
+e portare a una pagina («aprimi la terapia di…»). Non può cancellare, né toccare impostazioni, collegamenti,
+codice della comunità o «Cancella tutto»: il servizio non glielo lascia fare nemmeno se lo chiede.
+
 Riservatezza
 ------------
 - I nomi degli ospiti NON escono dal telefono. Prima di spedire la frase, il telefono sostituisce ogni nome
   (anche scritto un po' male, anche solo il cognome) con un codice: O1, O2… Le cose da fare diventano V1, V2…
   Solo il telefono sa a chi corrispondono, e rimette i nomi veri nelle schede.
+- Anche medici (M1…) e familiari (P1…) diventano codici. Prima di spedire, il telefono nasconde anche: codici
+  fiscali, IBAN, email, numeri di telefono, codici delle ricette, POD e PDR delle bollette, numeri lunghi
+  (tessere, conti, carte), indirizzi, e i nomi dopo «dott.», «dottoressa», «prof.» anche se il medico non è
+  nell'app. Restano importi, date, ore e i nomi delle medicine (senza sapere di chi sono).
 - La frase (già con i codici) passa dal servizio Cloudflare a Claude (Anthropic) e torna indietro. Il servizio
   non la salva e non la scrive nei log: conta solo quante domande sono state fatte nel giorno.
 - La chat con Effie resta solo nella memoria del telefono: si cancella chiudendo l'app.
