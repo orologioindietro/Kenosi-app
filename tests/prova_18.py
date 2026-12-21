@@ -13,7 +13,7 @@ B = 'http://localhost:8770/nuova/'
 SRV = 'http://127.0.0.1:8797'
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CARTELLA = os.path.join(RADICE, 'tests', 'schermate')
-NOMI = ['Giovanni', 'Pellegrino', 'Maria', 'Rossi', 'Bianchi', 'Sofia', 'Pili', 'Rossini', 'Carli', 'Luca', '333 123', 'IT001E', 'Roma 12', 'RSSMRA80', 'luca.p@']
+NOMI = ['Giovanni', 'Pellegrino', 'Maria', 'Rossi', 'Bianchi', 'Lucia', 'Neri', 'Rossini', 'Carli', 'Luca', '333 123', 'IT001E', 'Roma 12', 'RSSMRA80', 'luca.p@']
 superate = 0
 def bene(t):
     global superate
@@ -154,7 +154,7 @@ try:
         A.evaluate("([u, c]) => collegaDispositivo(u, c, true, c)", [SRV, codice]); A.wait_for_timeout(1200)
         A.evaluate("""async () => {
           for (const [id, nome] of [['ospgio1', 'Giovanni Pellegrino'], ['ospmar1', 'Maria Rossi'], ['ospmar2', 'Maria Bianchi']])
-            await salva('ospiti', { id, nome, attivo: true, creato: adesso(), medico: id === 'ospgio1' ? 'Dott.ssa Sofia Pili' : null,
+            await salva('ospiti', { id, nome, attivo: true, creato: adesso(), medico: id === 'ospgio1' ? 'Dott.ssa Lucia Neri' : null,
               info: id === 'ospgio1' ? [{ k: 'Familiare', v: 'Luca, nipote — 333 123 4567, luca.p@esempio.it' }] : [] });
           await salva('farmaci', { id: 'fargio1', ospiteId: 'ospgio1', nome: 'Brufen 400', giorni: 'tutti', orari: ['08:00'], qta: 1, unita: 'compresse', dal: piuGiorni(oggi(), -10), medico: 'Dott. Rossini', creato: adesso() });
           await salva('visite', { id: 'visgio1', ospiteId: 'ospgio1', tipo: 'Dentista', data: piuGiorni(oggi(), 3), ora: '10:00', dove: 'Studio dott. Carli, via Roma 12, Tricase', stato: 'prevista', creato: adesso() });
@@ -189,7 +189,7 @@ try:
         cz = A.evaluate("""() => { const p = effieParole(); const c = t => effieCensura(t, p); return {
           cf: c('il codice fiscale è RSSMRA80A01H501U'), iban: c('IBAN IT60 X054 2811 1010 0000 0123 456'), mail: c('scrivi a luca.p@esempio.it'),
           tel: c('chiama lo 0833 123456 o il 333 123 4567'), nre: c('ricetta 1234567890ABCDE'), pod: c('POD IT001E12345678'), pdr: c('PDR 01234567890123'),
-          medico: c('dalla dottoressa pili'), ignoto: c('dal dott. Ferri'), ind: c('abita in via Roma 12, Tricase'), fam: c('ha chiamato Luca'),
+          medico: c('dalla dottoressa neri'), ignoto: c('dal dott. Ferri'), ind: c('abita in via Roma 12, Tricase'), fam: c('ha chiamato Luca'),
           normale: c('ho pagato 80,50 euro il 2026-12-20 alle 18:00 per 3 compresse') }; }""")
         assert cz['cf'] == 'il codice fiscale è [CODICE FISCALE]' and cz['iban'] == 'IBAN [IBAN]' and cz['mail'] == 'scrivi a [EMAIL]', cz
         assert cz['tel'] == 'chiama lo [TELEFONO] o il [TELEFONO]' and cz['nre'] == 'ricetta [CODICE]' and cz['pod'] == 'POD [POD]' and cz['pdr'] == 'PDR [NUMERO]', cz
