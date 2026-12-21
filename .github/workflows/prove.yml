@@ -91,6 +91,8 @@ jobs:
         run: python tests/prova_173.py
       - name: Effie che segna le cose, con un Claude finto (1.8)
         run: python tests/prova_18.py
+      - name: Effie, parole che somigliano ai nomi e pagine «solo per me» (1.8.4)
+        run: python tests/prova_184.py
       - name: Pubblicazione del servizio con un Cloudflare finto (1.8.2)
         run: node --no-warnings tests/prova_pubblica.mjs
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
