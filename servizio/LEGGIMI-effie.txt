@@ -17,7 +17,8 @@ scadenze («quando scade il gas?»).
 Dalla 1.8.2 Effie vede anche (sempre senza nomi) terapie in corso, visite in programma, ultime misure, lista
 della spesa, guasti aperti, uscite in programma e cose pagate o fatte negli ultimi 10 giorni. Può cambiare cose
 già salvate (visite, medicine, scadenze, uscite, guasti: si apre la scheda con le sole modifiche, poi «Salva»)
-e portare a una pagina («aprimi la terapia di…»). Non può cancellare, né toccare impostazioni, collegamenti,
+e portare a una pagina («aprimi la terapia di…»). Dalla 1.8.4 prepara anche le pagine «solo per me» (diario
+personale e cose da fare tue): si aprono già scritte, chiuse con la tua parola segreta come sempre. Non può cancellare, né toccare impostazioni, collegamenti,
 codice della comunità o «Cancella tutto»: il servizio non glielo lascia fare nemmeno se lo chiede.
 
 Riservatezza
@@ -25,6 +26,10 @@ Riservatezza
 - I nomi degli ospiti NON escono dal telefono. Prima di spedire la frase, il telefono sostituisce ogni nome
   (anche scritto un po' male, anche solo il cognome) con un codice: O1, O2… Le cose da fare diventano V1, V2…
   Solo il telefono sa a chi corrispondono, e rimette i nomi veri nelle schede.
+  Dalla 1.8.4 «scritto male» vuol dire un errore di battitura vero (un tasto vicino, una lettera doppia o
+  saltata, due lettere scambiate), e le parole normali non diventano mai un nome per somiglianza: «diario»
+  non è più l'ospite «Dario». Una parola uguale a un nome invece diventa sempre un codice: meglio un codice
+  in più che un nome che esce.
 - Anche medici (M1…) e familiari (P1…) diventano codici. Prima di spedire, il telefono nasconde anche: codici
   fiscali, IBAN, email, numeri di telefono, codici delle ricette, POD e PDR delle bollette, numeri lunghi
   (tessere, conti, carte), indirizzi, e i nomi dopo «dott.», «dottoressa», «prof.» anche se il medico non è
@@ -37,7 +42,8 @@ Riservatezza
 
 Costi e limiti
 --------------
-- Modello: Claude Haiku 5.5, il più economico. Ogni frase costa meno di mezzo centesimo di dollaro.
+- Modello: Claude Haiku 5.5, il più economico. Ogni frase costa circa un decimo di centesimo di dollaro
+  (al massimo tre decimi con tantissimi dati in casa).
 - Tetto: 300 domande al giorno per tutta la casa. Oltre, Effie risponde «riprova domani» e i crediti
   non possono scappare.
 
