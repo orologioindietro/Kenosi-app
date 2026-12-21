@@ -849,7 +849,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.8.2';
+const VERSIONE = '1.8.3';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
@@ -3249,7 +3249,7 @@ function vOspiteAltro(o) {
   const info = (o.info || []).concat([{ k: '', v: '' }, { k: '', v: '' }]);
   let h = testata('Contatti e informazioni', { indietro: true, sub: o.nome }) + '<main class="pad">';
   h += '<form class="box" data-form="ospite-info" data-id="' + o.id + '" novalidate><p class="hint" style="margin:0">A sinistra cosa, a destra il valore: familiare, telefono, taglia, abitudini, necessità. Per togliere una riga, svuotala.</p>' +
-    info.map((x, i) => '<div class="two" style="margin-top:10px"><input type="text" name="k' + i + '" value="' + esc(x.k) + '" placeholder="es. Familiare" aria-label="Voce ' + (i + 1) + '" style="flex:0 0 38%"><input type="text" name="v' + i + '" value="' + esc(x.v) + '" placeholder="es. Anna (figlia) 333 1234567" aria-label="Valore ' + (i + 1) + '"></div>').join('') +
+    info.map((x, i) => '<div class="two" style="margin-top:10px"><input type="text" name="k' + i + '" value="' + esc(x.k) + '" placeholder="es. Familiare" aria-label="Voce ' + (i + 1) + '" style="flex:0 0 38%"><input type="text" name="v' + i + '" value="' + esc(x.v) + '" placeholder="es. Anna (figlia) 333 000 0000" aria-label="Valore ' + (i + 1) + '"></div>').join('') +
     '<input type="hidden" name="n" value="' + info.length + '"><div class="actions" style="margin-top:14px"><button class="btn btn-primary btn-sm" type="submit">Salva</button></div></form>';
   if (o.medico) h += '<p class="hint" style="margin:4px 2px">Medico di base: <b>' + esc(o.medico) + '</b> (si cambia con la matita in alto nella scheda)</p>';
   return h + '</main>' + barra('ospiti');
@@ -3284,7 +3284,7 @@ function vFormOspite(q) {
     '<span class="hint" data-nomefile>Nel giro delle medicine la foto aiuta a non sbagliare persona. Serve il consenso dell\'ospite o del tutore.</span><p class="err" id="err-file"></p></div>' +
     campo('codice', 'Codice', testo('codice', 'codice', o ? o.codice : prossimoCodice(), 'maxlength="20"'), 'Lo stesso delle cartelle sul PC, così i documenti si ritrovano.') +
     campo('nascita', 'Data di nascita (facoltativa)', '<input type="date" id="f-nascita" name="nascita" value="' + esc(o ? o.nascita || '' : '') + '">') +
-    campo('medico', 'Medico di base (facoltativo)', testo('medico', 'medico', o ? o.medico || '' : '', 'maxlength="80" placeholder="es. Dott. Rossi, 0833 123456"')) +
+    campo('medico', 'Medico di base (facoltativo)', testo('medico', 'medico', o ? o.medico || '' : '', 'maxlength="80" placeholder="es. Dott. Rossi, 0833 000000"')) +
     campo('cf', 'Codice fiscale (facoltativo)', testo('cf', 'cf', o ? o.cf || '' : '', 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="16 tra lettere e numeri"'),
       'Serve a riconoscere le ricette che arrivano per email: resta cifrato, come tutto il resto.') +
     campo('note', 'Da sapere (facoltativo)', '<textarea id="f-note" name="note" maxlength="1000" placeholder="Allergie, attenzioni particolari, cose importanti">' + esc(o ? o.note || '' : '') + '</textarea>', 'Compare in evidenza in cima alla sua cartella e nel giro delle medicine.') +
@@ -4157,7 +4157,7 @@ const EFFIE_NON_NOMI = new Set(['dott', 'dottor', 'dottore', 'dottoressa', 'dott
   'cardiologo', 'cardiologa', 'neurologo', 'neurologa', 'psichiatra', 'diabetologo', 'diabetologa', 'oculista', 'dentista', 'pediatra', 'specialista', 'geriatra', 'fisiatra',
   'urologo', 'urologa', 'ginecologo', 'ginecologa', 'dermatologo', 'dermatologa', 'ospedale', 'studio', 'asl', 'ambulatorio', 'presidio', 'nipote', 'figlio', 'figlia', 'fratello',
   'sorella', 'moglie', 'marito', 'cugino', 'cugina', 'zio', 'zia', 'madre', 'padre', 'mamma', 'papa', 'tutore', 'tutrice', 'amministratore', 'amministratrice', 'sostegno']);
-function effieNomiDi(testo) {   // le parole con la maiuscola di un nome («Dott.ssa Pili (esempio)» → ['pili'])
+function effieNomiDi(testo) {   // le parole con la maiuscola di un nome («Dott.ssa Neri (esempio)» → ['neri'])
   return (String(testo || '').match(/[A-ZÀ-Ý][A-Za-zÀ-ÿ']+/g) || []).map(w => effieNorm(w).replace(/'/g, '')).filter(w => w.length >= 3 && !EFFIE_NON_NOMI.has(w));
 }
 function effieParole() {
@@ -5389,7 +5389,7 @@ function vGuasto(q) {
     campo('dove', 'Dove?', testo('dove', 'dove', e ? e.dove || '' : '', 'maxlength="60" placeholder="es. bagno del piano di sopra"')) +
     '<div class="field"><div class="chips"><label><input type="checkbox" name="urgente"' + (e && e.urgente ? ' checked' : '') + '><span>È urgente</span></label></div></div>' +
     '<div class="field"><span class="lab">A che punto è?</span>' + chipsRadio('stato', Object.entries(STATI_GUASTO), e ? e.stato : 'aperto') + '</div>' +
-    campo('tecnico', 'Tecnico (facoltativo)', testo('tecnico', 'tecnico', e ? e.tecnico || '' : '', 'maxlength="80" placeholder="es. Idraulico Rossi, 333 1234567"')) +
+    campo('tecnico', 'Tecnico (facoltativo)', testo('tecnico', 'tecnico', e ? e.tecnico || '' : '', 'maxlength="80" placeholder="es. Idraulico Rossi, 333 000 0000"')) +
     campo('importo', 'Costo (facoltativo)', testo('importo', 'importo', e && e.importo != null ? numIt(e.importo) : '', 'inputmode="decimal"')) +
     campo('nota', 'Note (facoltative)', '<textarea id="f-nota" name="nota" maxlength="1000">' + esc(e ? e.nota || '' : '') + '</textarea>') +
     campoFile('Foto (facoltativa)') + bottoniFine() +
@@ -5516,7 +5516,7 @@ function vFarmaciaConf() {
   const conf = sv.conf || {};
   return testata('Farmacia', { indietro: true }) + '<main class="pad"><form data-form="farmacia-conf" data-id="' + sv.id + '" novalidate>' +
     campo('nomef', 'Nome della farmacia (facoltativo)', testo('nomef', 'nome', conf.nome || '', 'maxlength="60" placeholder="es. Farmacia Centrale"')) +
-    campo('tel', 'Numero WhatsApp della farmacia', '<input type="tel" id="f-tel" name="telefono" value="' + esc(conf.telefono || '') + '" placeholder="es. 333 1234567">') +
+    campo('tel', 'Numero WhatsApp della farmacia', '<input type="tel" id="f-tel" name="telefono" value="' + esc(conf.telefono || '') + '" placeholder="es. 333 000 0000">') +
     '<div class="field"><span class="lab">Nel messaggio, gli ospiti come si chiamano?</span>' + chipsRadio('nomi', [['iniziali', 'Solo le iniziali'], ['completi', 'Nome e cognome'], ['nessuno', 'Non scriverli']], conf.nomi || 'iniziali') +
     '<span class="hint">Il messaggio passa da WhatsApp: con le iniziali si dice il meno possibile.</span></div>' + bottoniFine() + '</form></main>' + barra('casa');
 }
