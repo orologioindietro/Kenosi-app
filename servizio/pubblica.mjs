@@ -12,6 +12,8 @@ const CONTATTO = 'mailto:cs.effata@gmail.com';
 const TOKEN = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
 const API = process.env.CF_API || 'https://api.cloudflare.com/client/v4';
 
+// 1.8.2: il registro è pubblico: dai messaggi d'errore si tolgono identificativi, email e chiavi
+const pulisci = m => String(m || '').replace(/sk-[A-Za-z0-9_-]+/g, '…').replace(/\b[0-9a-f]{32}\b/gi, '…').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '…');
 if (!TOKEN) {
   console.log('Manca il segreto CLOUDFLARE_API_TOKEN: niente da fare.');
   console.log('Istruzioni: servizio/LEGGIMI-avvisi.txt, parte A.');
@@ -50,7 +52,7 @@ const impostazioni = await cf('GET', base + '/settings');
 const legami = (impostazioni.bindings || [])
   .filter(b => b.type !== 'secret_text' && b.type !== 'secret_key' && !(b.name === 'CONTATTO'))
   .concat([{ type: 'plain_text', name: 'CONTATTO', text: CONTATTO }]);
-console.log('Collegamenti tenuti: ' + legami.map(b => b.type + ':' + b.name).join(', '));
+console.log('Collegamenti tenuti: ' + legami.length + '.');   // 1.8.2: nel registro pubblico solo il numero
 const metadata = {
   main_module: 'kenosis-worker.js',
   compatibility_date: impostazioni.compatibility_date || '2024-11-01',
@@ -68,7 +70,7 @@ console.log('Codice pubblicato.');
 // 2) l'orologio: ogni minuto il servizio controlla se c'è un avviso da mandare
 await cf('PUT', base + '/schedules', [{ cron: OROLOGIO }]);
 const orologi = await cf('GET', base + '/schedules');
-console.log('Orologio: ' + JSON.stringify((orologi.schedules || orologi || []).map(x => x.cron)));
+console.log('Orologio: ' + ((orologi.schedules || orologi || []).length ? 'impostato.' : 'NON impostato!'));
 
 const db = legami.find(b => b.type === 'd1');
 const dbId = db ? (db.id || db.database_id) : null;
@@ -88,7 +90,7 @@ if (dbId) {
       console.log('Chiave degli avvisi tolta dal database.');
     } else console.log('Chiave degli avvisi: ' + (giaSegreto ? 'già nel segreto.' : 'non ancora creata.'));
   } catch (e) {
-    console.log('Chiave degli avvisi non spostata (si riprova al prossimo giro): ' + e.message);
+    console.log('Chiave degli avvisi non spostata (si riprova al prossimo giro): ' + pulisci(e.message));
   }
 }
 
@@ -100,16 +102,17 @@ if (CHIAVE_CLAUDE) {
   try {
     await cf('PUT', base + '/secrets', { name: 'CLAUDE_KEY', text: CHIAVE_CLAUDE, type: 'secret_text' });
     console.log('Chiave di Effie messa nel servizio.');
-  } catch (e) { console.log('Chiave di Effie non messa (si riprova al prossimo giro): ' + e.message.replace(/sk-[A-Za-z0-9_-]+/g, '…')); }
+  } catch (e) { console.log('Chiave di Effie non messa (si riprova al prossimo giro): ' + pulisci(e.message)); }
 } else console.log('Chiave di Effie: ' + (giaClaude ? 'già nel servizio.' : 'non c\'è ancora (Effie resta spenta). Vedi servizio/LEGGIMI-effie.txt.'));
 
 // 4) un controllo: quanti telefoni sono pronti a ricevere gli avvisi (solo numeri)
 if (db) {
   try {
     const r = (await query("SELECT (SELECT COUNT(*) FROM dispositivo) AS telefoni, (SELECT COUNT(*) FROM dispositivo WHERE sub IS NOT NULL) AS conAvvisi, (SELECT v FROM config WHERE k = 'ultimoCron') AS ultimoOrologio"))[0] || {};
-    console.log('Telefoni registrati: ' + r.telefoni + ' · pronti per gli avvisi: ' + r.conAvvisi + ' · ultimo giro dell\'orologio: ' + (r.ultimoOrologio || 'mai'));
+    // 1.8.2: il registro delle Actions è pubblico: niente numeri di telefoni né orari, solo se va tutto bene
+    console.log('Controllo del database: ' + (r.telefoni > 0 ? 'ok.' : 'nessun telefono collegato.') + (r.ultimoOrologio ? '' : ' L\'orologio non è ancora passato.'));
   } catch (e) {
-    console.log('Controllo del database non riuscito (al token manca il permesso D1?): ' + e.message);
+    console.log('Controllo del database non riuscito (al token manca il permesso D1?): ' + pulisci(e.message));
   }
 }
 console.log('Fatto.');

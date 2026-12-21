@@ -26,8 +26,12 @@ jobs:
         run: node --no-warnings tests/prova_servizio.mjs
       - name: Avvisi cifrati (RFC 8291)
         run: node tests/prova_avvisi_cifrati.mjs servizio/kenosis-worker.js
+      - name: Pubblicazione con un Cloudflare finto (registro pulito)
+        run: node --no-warnings tests/prova_pubblica.mjs
   pubblica:
     needs: prove
+    # 1.8.2: si pubblica solo da main, anche lanciandolo a mano da un altro ramo
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

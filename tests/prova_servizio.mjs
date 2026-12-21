@@ -91,7 +91,7 @@ await prova('tre messaggi di fila: tre avvisi, ognuno col suo messaggio', async 
     assert.equal(aRita.length, 3, 'Rita deve ricevere 3 avvisi, non ' + aRita.length);
     assert.equal(inviati.filter(x => x.url.endsWith('/telmio1')).length, 0, 'chi scrive non riceve il suo avviso');
     const st = await call('GET', '/api/avvisi-stato?id=telrita1', undefined, T2);
-    assert.equal(st.j.versione, 12);
+    assert.equal(st.j.versione, 13);
     assert.ok(Array.isArray(st.j.telefoni) && st.j.telefoni.some(t => t.id === 'telrita1' && t.sub === true), 'lo stato degli avvisi elenca i telefoni con l\'iscrizione');
   } finally { globalThis.fetch = fetchVero; }
 });
@@ -214,6 +214,16 @@ await prova('Effie: senza chiave è spenta, con la chiave propone solo azioni co
       { tipo: 'pagina', pagina: 'cosa', ospite: null, cosa: 'W1' },
       { tipo: 'pagina', pagina: 'scadenze', ospite: null, cosa: null }]);
     assert.ok(/Non puoi cancellare niente/.test(arrivato.b.system) && arrivato.b.tools.some(t => t.name === 'apri_pagina'));
+    // 13 (1.8.4): le pagine «solo per me»: solo genere, testo, data, entro; non si modificano da Effie
+    risposta = () => new Response(JSON.stringify({ content: [
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'personale', riassunto: 'una pagina del tuo diario', campi: { genere: 'diario', testo: 'Oggi giornata lunga', data: '2026-12-21', ospite: 'O1', chi: 'Rita' } } },
+      { type: 'tool_use', name: 'prepara_modulo', input: { modulo: 'personale', modifica: 'V1', riassunto: 'non si modifica', campi: { testo: 'x' } } }   // via
+    ] }), { status: 200 });
+    const mod3 = await call('POST', '/api/effie', corpo, T2);
+    assert.deepEqual(mod3.j.azioni, [{ tipo: 'modulo', modulo: 'personale', cosa: null, riassunto: 'una pagina del tuo diario', campi: { genere: 'diario', testo: 'Oggi giornata lunga', data: '2026-12-21' } }]);
+    assert.ok(/modulo «personale»/.test(arrivato.b.system) && /diario della casa, che leggono tutti/.test(arrivato.b.system), 'Effie sa che le cose personali non vanno nel diario di tutti');
+    assert.ok(/non ha senso come persona/.test(arrivato.b.system), 'Effie sa che un codice può essere una parola normale');
+    assert.ok(arrivato.b.tools.find(t => t.name === 'prepara_modulo').input_schema.properties.modulo.enum.includes('personale'));
     // Claude occupato o chiave sbagliata: un errore chiaro, niente azioni
     risposta = () => new Response('{}', { status: 529 });
     assert.equal((await call('POST', '/api/effie', corpo, T2)).j.errore, 'effie-occupata');

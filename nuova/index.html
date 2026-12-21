@@ -849,7 +849,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.8.2';
+const VERSIONE = '1.8.4';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
@@ -3249,7 +3249,7 @@ function vOspiteAltro(o) {
   const info = (o.info || []).concat([{ k: '', v: '' }, { k: '', v: '' }]);
   let h = testata('Contatti e informazioni', { indietro: true, sub: o.nome }) + '<main class="pad">';
   h += '<form class="box" data-form="ospite-info" data-id="' + o.id + '" novalidate><p class="hint" style="margin:0">A sinistra cosa, a destra il valore: familiare, telefono, taglia, abitudini, necessità. Per togliere una riga, svuotala.</p>' +
-    info.map((x, i) => '<div class="two" style="margin-top:10px"><input type="text" name="k' + i + '" value="' + esc(x.k) + '" placeholder="es. Familiare" aria-label="Voce ' + (i + 1) + '" style="flex:0 0 38%"><input type="text" name="v' + i + '" value="' + esc(x.v) + '" placeholder="es. Anna (figlia) 333 1234567" aria-label="Valore ' + (i + 1) + '"></div>').join('') +
+    info.map((x, i) => '<div class="two" style="margin-top:10px"><input type="text" name="k' + i + '" value="' + esc(x.k) + '" placeholder="es. Familiare" aria-label="Voce ' + (i + 1) + '" style="flex:0 0 38%"><input type="text" name="v' + i + '" value="' + esc(x.v) + '" placeholder="es. Anna (figlia) 333 000 0000" aria-label="Valore ' + (i + 1) + '"></div>').join('') +
     '<input type="hidden" name="n" value="' + info.length + '"><div class="actions" style="margin-top:14px"><button class="btn btn-primary btn-sm" type="submit">Salva</button></div></form>';
   if (o.medico) h += '<p class="hint" style="margin:4px 2px">Medico di base: <b>' + esc(o.medico) + '</b> (si cambia con la matita in alto nella scheda)</p>';
   return h + '</main>' + barra('ospiti');
@@ -3284,7 +3284,7 @@ function vFormOspite(q) {
     '<span class="hint" data-nomefile>Nel giro delle medicine la foto aiuta a non sbagliare persona. Serve il consenso dell\'ospite o del tutore.</span><p class="err" id="err-file"></p></div>' +
     campo('codice', 'Codice', testo('codice', 'codice', o ? o.codice : prossimoCodice(), 'maxlength="20"'), 'Lo stesso delle cartelle sul PC, così i documenti si ritrovano.') +
     campo('nascita', 'Data di nascita (facoltativa)', '<input type="date" id="f-nascita" name="nascita" value="' + esc(o ? o.nascita || '' : '') + '">') +
-    campo('medico', 'Medico di base (facoltativo)', testo('medico', 'medico', o ? o.medico || '' : '', 'maxlength="80" placeholder="es. Dott. Rossi, 0833 123456"')) +
+    campo('medico', 'Medico di base (facoltativo)', testo('medico', 'medico', o ? o.medico || '' : '', 'maxlength="80" placeholder="es. Dott. Rossi, 0833 000000"')) +
     campo('cf', 'Codice fiscale (facoltativo)', testo('cf', 'cf', o ? o.cf || '' : '', 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="16 tra lettere e numeri"'),
       'Serve a riconoscere le ricette che arrivano per email: resta cifrato, come tutto il resto.') +
     campo('note', 'Da sapere (facoltativo)', '<textarea id="f-note" name="note" maxlength="1000" placeholder="Allergie, attenzioni particolari, cose importanti">' + esc(o ? o.note || '' : '') + '</textarea>', 'Compare in evidenza in cima alla sua cartella e nel giro delle medicine.') +
@@ -4137,14 +4137,54 @@ function effieIngresso(da) {
     '<span class="ee-t"><b>Effie</b><span>Dimmi cosa hai fatto o cosa c\'è da fare</span></span>' + ic('chev', 20, 2.4) + '</a>';
 }
 const effieNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-function effieDist(a, b) {
-  if (Math.abs(a.length - b.length) > 1) return 2;
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? d[i - 2][j - 2] + 1 : 99);   // «Anotnio» = «Antonio»
-  return d[a.length][b.length];
+// 1.8.4: un nome «scritto male» è un errore di battitura vero: un tasto vicino sulla tastiera, una lettera doppia o
+// saltata in mezzo, due lettere scambiate. E le parole normali (quelle che usa l'app stessa, più qualche altra) non
+// diventano mai un nome per somiglianza: «diario» non è «Dario», «carta» non è «Carla», «mattina» non è «Martina».
+// Uguale a un nome invece sì, sempre: meglio un codice in più che un nome che esce dal telefono.
+const effieVicini = (() => {
+  const pos = {};
+  ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].forEach((r, y) => [...r].forEach((c, i) => { pos[c] = [i + [0.5, 1, 2][y], y]; }));
+  return (a, b) => { const p = pos[a], q = pos[b]; if (!p || !q || a === b) return false; const dy = Math.abs(p[1] - q[1]), dx = Math.abs(p[0] - q[0]); return dy <= 1 && dx <= 1.01; };
+})();
+function effieRefuso(n, w) {   // «n» è «w» battuto male?
+  if (n === w) return true;
+  const ln = n.length, lw = w.length;
+  if (ln === lw) {
+    const d = [];
+    for (let i = 0; i < ln; i++) if (n[i] !== w[i]) d.push(i);
+    if (d.length === 1) return effieVicini(n[d[0]], w[d[0]]);                                                        // «Dsrio»
+    return d.length === 2 && d[1] === d[0] + 1 && n[d[0]] === w[d[1]] && n[d[1]] === w[d[0]];                      // «Anotnio»
+  }
+  if (ln === lw - 1) { for (let k = 1; k < lw - 1; k++) if (w.slice(0, k) + w.slice(k + 1) === n) return true; return false; }   // «Giovani»
+  if (ln === lw + 1) {                                                                                                 // «Giovannni»
+    for (let k = 1; k < ln; k++) if (n.slice(0, k) + n.slice(k + 1) === w) {
+      const c = n[k], a = n[k - 1], b = n[k + 1];
+      if (c === a || c === b || effieVicini(c, a) || (b && effieVicini(c, b))) return true;
+    }
+  }
+  return false;
+}
+const EFFIE_ALTRE_PAROLE = ('luci lucine albero alce banca banco capito darla darlo farlo fonte madia mango pero pezzi riccio tocco ' +
+  'mattina mattino pomeriggio sera serata notte stamattina stasera stanotte ieri oggi domani dopodomani lunedi martedi mercoledi giovedi venerdi sabato domenica ' +
+  'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre settimana mese anno ' +
+  'diario diari nota note appunto appunti pagina pagine carta carte parola parole pietra pietre muro muri palla palle villa pera pere mela mele tonno pane pasta latte ' +
+  'acqua carne pesce frutta verdura olio sale zucchero caffe biscotti formaggio uova pollo riso sugo vino birra succo yogurt detersivo sapone carta igienica ' +
+  'casa cucina bagno camera stanza sala salone giardino cortile terrazzo porta porte finestra finestre letto letti armadio sedia sedie tavolo tavoli lampada ' +
+  'medico medici farmacia farmaco farmaci ricetta ricette visita visite pressione febbre tosse dolore pillola pillole sciroppo pomata garza cerotto ' +
+  'mano mani piede piedi testa gamba gambe braccio occhi bocca denti schiena pancia cuore ' +
+  'cosa cose fatto fatta fatti fatte detto detta messo messa preso presa dato data dati dare fare dire andare venire tornare portare comprare pagare ' +
+  'mare monte campagna paese citta strada piazza chiesa messa scuola ospedale banca posta ufficio comune negozio mercato supermercato ' +
+  'rosso rossa rossi bianco bianca bianchi nero nera neri verde verdi giallo gialla blu grigio marrone rosa viola azzurro ' +
+  'primo prima secondo seconda terzo ultimo ultima tanto tanta tanti molto molta poco poca tutto tutta tutti tutte ' +
+  'bello bella brutto grande piccolo piccola nuovo nuova vecchio vecchia caldo fredda freddo pieno piena vuoto vuota');
+let EFFIE_PAROLE_COMUNI = null;
+function effieParolaComune(n) {
+  if (!EFFIE_PAROLE_COMUNI) {
+    let t = EFFIE_ALTRE_PAROLE;
+    try { for (const s of document.scripts) if (!s.src) t += ' ' + s.textContent; } catch (e) { /* bastano le altre */ }
+    EFFIE_PAROLE_COMUNI = new Set((t.match(/[a-zà-ÿ]{4,}/g) || []).map(effieNorm));
+  }
+  return EFFIE_PAROLE_COMUNI.has(n);
 }
 // Codici stabili per tutta la chat: O ospiti, V cose da fare, F medicine, W visite, T uscite, G guasti, M medici, P altre persone
 EFFIE.cod = EFFIE.cod || {}; EFFIE.n = EFFIE.n || {};
@@ -4157,7 +4197,7 @@ const EFFIE_NON_NOMI = new Set(['dott', 'dottor', 'dottore', 'dottoressa', 'dott
   'cardiologo', 'cardiologa', 'neurologo', 'neurologa', 'psichiatra', 'diabetologo', 'diabetologa', 'oculista', 'dentista', 'pediatra', 'specialista', 'geriatra', 'fisiatra',
   'urologo', 'urologa', 'ginecologo', 'ginecologa', 'dermatologo', 'dermatologa', 'ospedale', 'studio', 'asl', 'ambulatorio', 'presidio', 'nipote', 'figlio', 'figlia', 'fratello',
   'sorella', 'moglie', 'marito', 'cugino', 'cugina', 'zio', 'zia', 'madre', 'padre', 'mamma', 'papa', 'tutore', 'tutrice', 'amministratore', 'amministratrice', 'sostegno']);
-function effieNomiDi(testo) {   // le parole con la maiuscola di un nome («Dott.ssa Pili (esempio)» → ['pili'])
+function effieNomiDi(testo) {   // le parole con la maiuscola di un nome («Dott.ssa Neri (esempio)» → ['neri'])
   return (String(testo || '').match(/[A-ZÀ-Ý][A-Za-zÀ-ÿ']+/g) || []).map(w => effieNorm(w).replace(/'/g, '')).filter(w => w.length >= 3 && !EFFIE_NON_NOMI.has(w));
 }
 function effieParole() {
@@ -4177,7 +4217,7 @@ function effieParole() {
   EFFIE.chi = Object.fromEntries(out.filter(x => x.chi).map(x => [x.c, x.chi]));
   return out;
 }
-// Sostituisce i nomi con i codici. Ospiti: esatti o sbagliati di una lettera (nomi di almeno 5 lettere). Medici e familiari: esatti.
+// Sostituisce i nomi con i codici. Ospiti: esatti, o battuti male (nomi di almeno 5 lettere, e non se è una parola normale). Medici e familiari: esatti.
 function effieAnonimo(testo, parole) {
   parole = parole || effieParole();
   let out = '', saltaIniziale = false;
@@ -4186,7 +4226,8 @@ function effieAnonimo(testo, parole) {
     const n = effieNorm(pezzo).replace(/'/g, '');
     if (saltaIniziale && /^[a-z]$/.test(n)) { out = out.replace(/\s*$/, ''); saltaIniziale = 'punto'; continue; }   // «Giovanni P.» → «O1»
     saltaIniziale = false;
-    const chi = [...new Set(parole.filter(o => o.parole.some(w => n === w || (o.simili && w.length >= 5 && n.length >= 4 && effieDist(n, w) <= 1))).map(o => o.c))];
+    const comune = n.length >= 4 && effieParolaComune(n);
+    const chi = [...new Set(parole.filter(o => o.parole.some(w => n === w || (o.simili && !comune && w.length >= 5 && n.length >= 4 && effieRefuso(n, w)))).map(o => o.c))];
     if (chi.length) { out += chi.length === 1 ? chi[0] : '[' + chi.join(' o ') + ']'; saltaIniziale = true; } else out += pezzo;
   }
   // nome e cognome insieme sono una persona sola: «Maria Rossi» → O2 (non «[O2 o O3] O2»), «Giovanni Pellegrino» → O1
@@ -4289,6 +4330,14 @@ function effieScheda(a) {
       const nomeDi = { V: ogg.nome, F: ogg.nome, W: ogg.tipo, T: ogg.dove, G: ogg.cosa }[pre] || '';
       titolo = 'Modifica: ' + nomeDi + (oo && !String(nomeDi).includes(oo.nome) ? ' · ' + oo.nome : '');
       nota = 'Si apre la scheda già salvata con le modifiche: controlla e premi «Salva».';
+    }
+    if (a.modulo === 'personale') {   // 1.8.4: le pagine «solo per me»: le vedi solo tu, chiuse con la tua parola segreta
+      const fare = campi.genere === 'fare';
+      delete campi.genere;
+      if (fare) delete campi.data; else delete campi.entro;
+      rotta = '#/mio?genere=' + (fare ? 'fare' : 'diario');
+      titolo = fare ? 'Una cosa da fare solo mia' : 'Una pagina del mio diario';
+      nota = 'La vedi solo tu. Si apre già scritta: controlla e premi «Salva».';
     }
     return { tipo: 'modulo', modulo: a.modulo, rotta, form, campi, titolo, dett: effieInChiaro(a.riassunto || '') || (o ? o.nome : ''), nota };
   }
@@ -4414,7 +4463,8 @@ const EFFIE_MODULI = {
   guasto: { rotta: '#/guasto', form: 'guasto', titolo: 'Un guasto' },
   spesa: { rotta: '#/spesa-fatta', form: 'spesa-fatta', titolo: 'Spesa fatta' },
   messaggio: { rotta: '#/messaggi', form: 'messaggio', titolo: 'Messaggio ai colleghi' },
-  pagato: { rotta: '#/segna', form: 'segna', titolo: 'Segnare pagato' }
+  pagato: { rotta: '#/segna', form: 'segna', titolo: 'Segnare pagato' },
+  personale: { rotta: '#/mio?genere=diario', form: 'mio', titolo: 'Una pagina del mio diario' }   // 1.8.4: «solo per me»
 };
 // Riempie un modulo con i valori di Effie: solo i campi che il modulo ha, solo valori che esistono tra le scelte.
 function effieCompila(form, campi) {
@@ -4443,10 +4493,22 @@ function effieCompila(form, campi) {
   return n;
 }
 // Dopo che la pagina del modulo è disegnata: lo riempie una volta, e da lì in poi è del tutto nelle mani di chi lo controlla
-function effieDopoRender() {
+function effieDopoRender(adesso) {
   const d = EFFIE.daCompilare;
+  if (d && d.form === 'mio' && !adesso) {   // 1.8.4: le pagine personali. Se sono chiuse, prima la parola segreta, poi Effie scrive.
+    if (location.hash !== d.rotta) { if (d.visto) EFFIE.daCompilare = null; return; }   // andato altrove: non resta niente in sospeso
+    d.visto = true;
+    if (!document.querySelector('form[data-form="mio"]')) {
+      if (!d.avvisato) { d.avvisato = true; avvisa('Prima scrivi la tua parola segreta: poi trovi la pagina già scritta da Effie'); }
+      return;
+    }
+    // dopo la parola la pagina si ridisegna più volte di fila: si scrive quando ha finito
+    clearTimeout(d.timer);
+    d.timer = setTimeout(() => { if (EFFIE.daCompilare === d && location.hash === d.rotta) effieDopoRender(true); }, 80);
+    return;
+  }
   if (!d || !location.hash.startsWith(d.rotta.split('?')[0])) return;
-  const f = document.querySelector('form[data-form="' + d.form + '"]') || document.querySelector('main form[data-form]:not([data-form=effie])');
+  const f = document.querySelector('form[data-form="' + d.form + '"]') || (d.form === 'mio' ? null : document.querySelector('main form[data-form]:not([data-form=effie])'));
   EFFIE.daCompilare = null;
   if (!f) return;
   const n = effieCompila(f, d.campi);
@@ -5389,7 +5451,7 @@ function vGuasto(q) {
     campo('dove', 'Dove?', testo('dove', 'dove', e ? e.dove || '' : '', 'maxlength="60" placeholder="es. bagno del piano di sopra"')) +
     '<div class="field"><div class="chips"><label><input type="checkbox" name="urgente"' + (e && e.urgente ? ' checked' : '') + '><span>È urgente</span></label></div></div>' +
     '<div class="field"><span class="lab">A che punto è?</span>' + chipsRadio('stato', Object.entries(STATI_GUASTO), e ? e.stato : 'aperto') + '</div>' +
-    campo('tecnico', 'Tecnico (facoltativo)', testo('tecnico', 'tecnico', e ? e.tecnico || '' : '', 'maxlength="80" placeholder="es. Idraulico Rossi, 333 1234567"')) +
+    campo('tecnico', 'Tecnico (facoltativo)', testo('tecnico', 'tecnico', e ? e.tecnico || '' : '', 'maxlength="80" placeholder="es. Idraulico Rossi, 333 000 0000"')) +
     campo('importo', 'Costo (facoltativo)', testo('importo', 'importo', e && e.importo != null ? numIt(e.importo) : '', 'inputmode="decimal"')) +
     campo('nota', 'Note (facoltative)', '<textarea id="f-nota" name="nota" maxlength="1000">' + esc(e ? e.nota || '' : '') + '</textarea>') +
     campoFile('Foto (facoltativa)') + bottoniFine() +
@@ -5516,7 +5578,7 @@ function vFarmaciaConf() {
   const conf = sv.conf || {};
   return testata('Farmacia', { indietro: true }) + '<main class="pad"><form data-form="farmacia-conf" data-id="' + sv.id + '" novalidate>' +
     campo('nomef', 'Nome della farmacia (facoltativo)', testo('nomef', 'nome', conf.nome || '', 'maxlength="60" placeholder="es. Farmacia Centrale"')) +
-    campo('tel', 'Numero WhatsApp della farmacia', '<input type="tel" id="f-tel" name="telefono" value="' + esc(conf.telefono || '') + '" placeholder="es. 333 1234567">') +
+    campo('tel', 'Numero WhatsApp della farmacia', '<input type="tel" id="f-tel" name="telefono" value="' + esc(conf.telefono || '') + '" placeholder="es. 333 000 0000">') +
     '<div class="field"><span class="lab">Nel messaggio, gli ospiti come si chiamano?</span>' + chipsRadio('nomi', [['iniziali', 'Solo le iniziali'], ['completi', 'Nome e cognome'], ['nessuno', 'Non scriverli']], conf.nomi || 'iniziali') +
     '<span class="hint">Il messaggio passa da WhatsApp: con le iniziali si dice il meno possibile.</span></div>' + bottoniFine() + '</form></main>' + barra('casa');
 }
