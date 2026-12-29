@@ -11,6 +11,10 @@
  *     legge il messaggio originale e riconosce solleciti, diffide e avvisi di pagamento
  *   - le ricette elettroniche del medico ("Notifica avvenuto invio Promemoria"): numero della ricetta,
  *     data e prime lettere del codice fiscale; l'app le abbina all'ospite (1.7)
+ *   - una bolletta che si riconosce ma di cui non si leggono importo o scadenza (PDF chiuso, «è disponibile
+ *     nell'area clienti»…) arriva lo stesso, da completare a mano: prima si perdeva in silenzio (1.8.6)
+ *   - le mail dei medici, anche quando non sono ricette: chi ha già mandato una ricetta, chi si firma «Dott.» o
+ *     «Dott.ssa», e i medici scritti nelle schede degli ospiti e delle medicine (1.8.6)
  * e li manda all'app Kenosis, dove diventano scadenze da pagare o avvisi da leggere.
  *
  * Tutto parte già CIFRATO: il servizio online non può leggere niente.
@@ -29,17 +33,24 @@
  *      lo script l'avete scritto voi e non è passato dal controllo di Google.)
  *   5. Fatto. Nell'app, in Altro, vedrai "Lo script ha controllato la posta …".
  *
- * FACOLTATIVO, per leggere anche le bollette in PDF: a sinistra "Servizi" → "+" →
- * "Drive API" → "Aggiungi". Poi di nuovo "avvia" → "Esegui".
+ * PER LEGGERE LE BOLLETTE IN PDF: a sinistra "Servizi" → "+" → "Drive API" → "Aggiungi".
+ * Poi di nuovo "avvia" → "Esegui". Senza, le bollette in PDF arrivano nell'app ma importo e
+ * scadenza vanno scritti a mano (l'app lo dice in Altro → Collegamenti).
  *
  * Per spegnerlo: funzione "ferma" → "Esegui".
  */
 
 const CHIAVE = 'INCOLLA-QUI-LA-CHIAVE';
+// I cognomi dei medici scritti nell'app: li mette «Copia lo script». Qui nel repository, che è pubblico, resta vuoto.
+// A mano si aggiungono così, in minuscolo: [['rossi'], ['maria', 'bianchi']]
+const MEDICI = [];
 
 const PRIMA_VOLTA_GIORNI = 400;   // alla prima accensione guarda le email degli ultimi 400 giorni
 const OGNI_MINUTI = 10;
 const VERSIONE_ = '2';
+// Il numero di questo script: lo manda all'app, che dice se quello incollato su Google è rimasto indietro (1.8.6).
+// Va alzato insieme a SCRIPT_POSTA in nuova/index.html ogni volta che lo script cambia.
+const SCRIPT_ = 3;
 // Alla prima accensione di questa versione: rilegge le fatture della lavanderia e le PEC degli ultimi 120 giorni.
 const RECUPERO_ = '{from:coopsocialelibera@gmail.com subject:"posta certificata" filename:postacert.eml}';
 const RECUPERO_GIORNI = 120;
@@ -77,6 +88,7 @@ function controllaPosta() {
     const giaVisti = new Set(visti);
     const pacco = [];
     let messaggi = 0, trovate = 0;
+    MEDICI_NOTI_ = mediciNoti_(pr, io);
 
     // Una volta sola: le fatture della lavanderia e le PEC già arrivate (le vecchie versioni non le leggevano).
     if (pr.getProperty('versione') !== VERSIONE_) {
@@ -124,6 +136,27 @@ function controllaPosta() {
       pr.setProperty('ricette', '1');
     }
 
+    // 1.8.6, una volta sola: rilegge gli ultimi 10 giorni, per ritrovare le bollette e le mail dei medici che le versioni di prima scartavano
+    // senza dirlo. Quello che era già arrivato ha lo stesso codice: il servizio e l'app non lo prendono due volte.
+    if (pr.getProperty('bollette186') !== '1') {
+      const letti = new Set(JSON.parse(pr.getProperty('letti186') || '[]'));   // se il tempo non basta, si riprende da qui
+      let finito = true;
+      for (const t of GmailApp.search(filtro_() + ' newer_than:10d -in:spam -in:trash -in:chats -in:sent', 0, 200)) {
+        for (const msg of t.getMessages()) {
+          if (Date.now() - inizio > 3 * 60 * 1000) { finito = false; continue; }
+          if (letti.has(msg.getId()) || msg.getDate().getTime() < Date.now() - 10 * 864e5 || (io && String(msg.getFrom()).toLowerCase().includes(io))) continue;
+          letti.add(msg.getId());
+          const trovati = leggiMessaggio_(msg);
+          trovate += trovati.length;
+          for (const x of trovati) pacco.push({ id: idArrivo_(ch, x.impronta), dati: cifra_(ch, x.dati) });
+          if (pacco.length >= 40) manda_(ch, pacco.splice(0, pacco.length), '');
+        }
+      }
+      if (pacco.length) manda_(ch, pacco.splice(0, pacco.length), '');
+      if (finito) { pr.setProperty('bollette186', '1'); pr.deleteProperty('letti186'); }
+      else pr.setProperty('letti186', JSON.stringify([...letti].slice(-400)));
+    }
+
     while (true) {
       const A = ultimo;
       let B = Math.min(Date.now() - 60 * 1000, A + 30 * 864e5);
@@ -147,7 +180,7 @@ function controllaPosta() {
       ultimo = Math.max(ultimo, B - 60 * 60 * 1000);   // un'ora di margine: Gmail a volte indicizza in ritardo
       if (B >= Date.now() - 2 * 60 * 1000) break;
     }
-    const info = 'controllate ' + messaggi + ' email, trovate ' + trovate + ' fatture, avvisi o ricette';
+    const info = 'controllate ' + messaggi + ' email, trovate ' + trovate + ' fatture, avvisi, ricette o mail dei medici · script n. ' + SCRIPT_ + ' · pdf ' + (pdfAcceso_() ? 'sì' : 'no');
     manda_(ch, pacco, info);   // anche vuoto: dice all'app che lo script è vivo
     if (visti.length > 400) visti = visti.slice(-400);
     pr.setProperties({ ultimo: String(ultimo), visti: JSON.stringify(visti) });
@@ -162,9 +195,13 @@ function controllaPosta() {
 
 const FILTRO_ = '{has:attachment fattura fatture bolletta bollette "avviso di pagamento" pagopa f24 scadenza "da pagare" premio zucchetti "tieni il conto" from:coopsocialelibera@gmail.com subject:"posta certificata"}';
 
+// Il filtro con i medici (1.8.6)
+const filtro_ = () => FILTRO_.slice(0, -1) + ' from:dott from:dottoressa from:dottore from:dottor from:dottssa from:dr' +
+  [...MEDICI_NOTI_].map(a => ' from:' + a).join('') + MEDICI.filter(m => m.length).map(m => ' from:(' + m.join(' ') + ')').join('') + '}';
+
 // Le email tra A e B (in millisecondi), dalla più vecchia. null = troppe, serve una finestra più piccola.
 function cercaMessaggi_(A, B) {
-  const q = FILTRO_ + ' after:' + Math.floor(A / 1000) + ' before:' + Math.ceil(B / 1000) + ' -in:spam -in:trash -in:chats -in:sent';
+  const q = filtro_() + ' after:' + Math.floor(A / 1000) + ' before:' + Math.ceil(B / 1000) + ' -in:spam -in:trash -in:chats -in:sent';
   const thread = GmailApp.search(q, 0, 400);
   if (thread.length >= 400 && B - A > 36e5) return null;
   const out = [];
@@ -184,7 +221,18 @@ function leggiMessaggio_(msg) {
   if (ePec_(base, msg)) return leggiPec_(msg, base);
   // 1.7: le ricette elettroniche del medico («Notifica avvenuto invio Promemoria»): numero, data, prime lettere del CF
   const corpoRicetta = String(msg.getPlainBody() || '').slice(0, 20000);
-  if (eRicetta_(base.oggetto, corpoRicetta)) return leggiRicetta_(corpoRicetta, base);
+  if (eRicetta_(base.oggetto, corpoRicetta)) {
+    const ricette = leggiRicetta_(corpoRicetta, base);
+    return ricette.length ? ricette : leggiMailMedico_(msg, base);   // 1.8.6: una ricetta scritta in un altro modo non si perde
+  }
+  if (!eMedico_(msg, base)) return leggiPagamento_(msg, base);
+  // 1.8.6: un medico può mandare anche la sua fattura; tutto il resto è una mail da leggere
+  const paga = leggiPagamento_(msg, base).filter(x => x.dati.tipo === 'fattura' || (x.dati.importo != null && x.dati.scadenza));
+  return paga.length ? paga : leggiMailMedico_(msg, base);
+}
+
+// Fatture, bollette e avvisi di pagamento.
+function leggiPagamento_(msg, base) {
   const lav = LAVANDERIA_.test(base.mittente);
   const out = [];
   let pdf = null;
@@ -213,14 +261,90 @@ function leggiMessaggio_(msg) {
     if (pdf) { const t = testoPdf_(pdf); if (t) testo += '\n' + t.slice(0, 20000); }
     return [{ impronta: 'l|' + msg.getId(), dati: leggiLavanderia_(testo, base) }];
   }
-  if (!notifica && !PAROLE_PAGAMENTO_.test(base.oggetto + ' ' + testo.slice(0, 3000))) return [];
+  if (!notifica && !PAROLE_PAGAMENTO_.test(base.oggetto + ' ' + testo.slice(0, 3000) + ' ' + (pdf ? String(pdf.getName() || '').replace(/[_-]+/g, ' ') : ''))) return [];
+  let pdfLetto = false;
   if (pdf) {
     const t = testoPdf_(pdf);
+    pdfLetto = String(t || '').trim().length > 20;
     if (t) testo += '\n' + t.slice(0, 20000);
   }
-  const a = leggiAvviso_(testo, base, notifica);
+  const a = leggiAvviso_(testo, base, notifica) || bollettaDaLeggere_(testo, base, pdf, pdfLetto);
   if (a) out.push({ impronta: 'm|' + msg.getId(), dati: a });
   return out;
+}
+
+/* ---------------------------------------------- le mail dei medici (1.8.6) */
+
+// Una mail del medico che non è una ricetta (una terapia, un certificato, una risposta) prima si perdeva: lo script
+// cercava solo fatture e ricette. Chi è un medico: chi ha già mandato una ricetta alla cooperativa (lo impara da solo),
+// chi si firma «Dott.», e i cognomi scritti nell'app. Meglio una mail in più da segnare «Letta» che una persa.
+let MEDICI_NOTI_ = new Set();
+const indirizzo_ = m => ((String(m).match(/[\w.+-]+@[\w.-]+/g) || []).pop() || '').toLowerCase();
+const norm_ = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function mediciNoti_(pr, io) {
+  let c = {};
+  try { c = JSON.parse(pr.getProperty('medici') || '{}'); } catch (e) { c = {}; }
+  if (c.t && Date.now() - c.t < 864e5) return new Set(c.l);
+  const l = new Set(c.l || []);
+  try {
+    for (const t of GmailApp.search('subject:"avvenuto invio Promemoria" newer_than:365d -in:spam -in:trash -in:sent', 0, 60)) {
+      for (const msg of t.getMessages()) {
+        const a = indirizzo_(msg.getFrom());
+        // quelle inoltrate da un collega non fanno di lui un medico
+        if (a && a !== io && /^\s*notifica avvenuto invio promemoria/i.test(String(msg.getSubject() || ''))) l.add(a);
+      }
+    }
+    pr.setProperty('medici', JSON.stringify({ t: Date.now(), l: [...l].slice(-20) }));
+  } catch (e) { console.warn('Medici: ' + e); }
+  return new Set([...l].slice(-20));
+}
+function eMedico_(msg, base) {
+  const a = indirizzo_(base.mittente);
+  if (MEDICI_NOTI_.has(a)) return true;
+  const nome = ' ' + norm_(String(base.mittente).replace(/<[^>]*>/g, ' ')) + ' ', casella = a.split('@')[0];
+  if (MEDICI.some(m => m.length && (m.every(p => nome.includes(' ' + p + ' ')) || m.every(p => p.length >= 4 && casella.includes(p))))) return true;
+  return / (?:dott|dottssa|dottoressa|dottore|dottor|dr|drssa) /.test(nome) && !diMassa_(msg);
+}
+// Pubblicità e newsletter («Dott. … ti invita al webinar») hanno il pulsante per cancellarsi.
+function diMassa_(msg) {
+  try { return !!msg.getHeader('List-Unsubscribe'); } catch (e) { return false; }
+}
+function leggiMailMedico_(msg, base) {
+  let t = String(msg.getPlainBody() || '').replace(/\r/g, '');
+  const intera = t;
+  const taglio = t.search(/\n\s*(?:Il|On)\s[^\n]{0,160}(?:\n[^\n]{0,80})?(?:ha scritto|wrote):|\n-{2,}\s*(?:Messaggio originale|Original message)/i);   // la risposta, non la mail di prima
+  if (taglio >= 0) t = t.slice(0, taglio);
+  t = t.split('\n').filter(x => !/^\s*>/.test(x)).join('\n').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
+  if (!t) t = intera.trim();
+  const allegati = msg.getAttachments({ includeInlineImages: false }).map(x => String(x.getName() || '').slice(0, 100)).filter(Boolean).slice(0, 8);
+  return [{ impronta: 'd|' + msg.getId(), dati: Object.assign({}, base, {
+    v: 1, tipo: 'mail', attendibile: false, fonte: 'email', fornitore: nomeMittente_(base.mittente).replace(/\.$/, ''), piva: '', numero: '',
+    data: base.ricevuto.slice(0, 10), scadenza: null, stimata: false, importo: null, testo: t.length > 1500 ? t.slice(0, 1499) + '…' : t, allegati, descrizione: ''
+  }) }];
+}
+
+/* ---------------------------------------------- le bollette che non si leggono (1.8.6) */
+
+// Una bolletta riconosciuta di cui non si trovano importo o scadenza entra lo stesso: l'app avvisa e li chiede a chi
+// la apre. Meglio una mail in più da mettere da parte («Non serve») che una bolletta persa senza saperlo.
+// daLeggere = il motivo: 'pdf' (allegato che non si è potuto aprire), 'dati' (aperto, ma manca qualcosa), 'link' (non è allegata).
+const BOLLETTA_ = /bollett|fattura\b|fatture\b|documento contabile|fornitura di (?:gas|energia|luce|acqua)|avviso di pagamento|importo dovuto|da pagare|\bf24\b|pago\s?pa|premio (?:assicurativ|di polizza|annu)|quietanzamento/i;
+const NON_BOLLETTA_ = /offert|scont[oi]\b|promo|risparmi|newsletter|webinar|black friday|auguri|ricevuta|quietanza\b|pagamento (?:ricevuto|effettuato|eseguito|riuscito|confermato|completato|andato)|(?:conferma|avvenuto) (?:di |del |dell['’])?(?:avvenuto )?pagamento|grazie per/i;
+function bollettaDaLeggere_(testo, base, pdf, pdfLetto) {
+  if (NON_BOLLETTA_.test(base.oggetto)) return null;
+  const inizio = String(testo).slice(0, 3000);
+  const nome = pdf ? String(pdf.getName() || '').replace(/[_-]+/g, ' ') : '';
+  const si = pdf
+    ? BOLLETTA_.test(base.oggetto) || BOLLETTA_.test(nome) || /(?:la|una) (?:sua|tua|vostra|copia (?:di cortesia )?della|nuova) (?:bolletta|fattura)|documento contabile|avviso di pagamento/i.test(inizio)
+    : /bollett|fattura\b|fatture\b|documento contabile|avviso di pagamento/i.test(base.oggetto) && /disponibil|scaric|consult|visualizz|area (?:clienti|riservata|personale)|emess[ao]/i.test(base.oggetto + ' ' + inizio);
+  if (!si) return null;
+  const tutto = base.oggetto + '\n' + String(testo).replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ');
+  return Object.assign({}, base, {
+    v: 1, tipo: 'avviso', attendibile: false, fonte: 'email', daLeggere: pdf ? (pdfLetto ? 'dati' : 'pdf') : 'link',
+    fornitore: nomeMittente_(base.mittente), piva: '', numero: '', data: base.ricevuto.slice(0, 10),
+    scadenza: leggiData_(tutto, SCADENZE_), stimata: false, importo: leggiImporto_(tutto),
+    domiciliata: DOMICILIATA_.test(tutto), pagopa: /pago\s?pa/i.test(tutto), f24: /\bf24\b/i.test(tutto), descrizione: base.oggetto
+  });
 }
 
 /* ================================================================ Ricette (1.7) */
@@ -234,26 +358,32 @@ function eRicetta_(oggetto, testo) {
 }
 function leggiRicetta_(testo, base) {
   const t = String(testo).replace(/\r/g, '');
-  const n = t.match(RICETTA_NRE_);
-  if (!n) return [];
-  const nre = n[1].toUpperCase();
-  const dopo = t.slice(n.index, n.index + 400);
-  const d = dopo.match(/\bdel\s+(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/i);
-  const data = d ? d[3] + '-' + ('0' + d[2]).slice(-2) + '-' + ('0' + d[1]).slice(-2) : base.ricevuto.slice(0, 10);
-  const c = dopo.match(/\bCF\s*:?\s*([A-Z0-9]{3,16})\s*\*?/i);
-  const cf = c ? c[1].toUpperCase() : '';
+  const trovate = [...t.matchAll(new RegExp(RICETTA_NRE_.source, 'gi'))];   // 1.8.6: in una mail ce ne può essere più di una
+  if (!trovate.length) return [];
   // il medico: il nome di chi manda (o, se l'ha inoltrata un collega, quello scritto nella mail inoltrata)
   const nomeDi = s => String(s || '').replace(/<[^>]*>/g, '').replace(/"/g, '').trim().replace(/\.$/, '');
   let medico = /dott/i.test(base.mittente) ? nomeDi(base.mittente) : '';
   if (!medico) { const m = t.match(/(?:Da|From)\s*:\s*"?((?:Dott|Dr)[^<\n"]{2,60})/i); if (m) medico = nomeDi(m[1]); }
-  return [{ impronta: 'r|' + nre, dati: Object.assign({}, base, {
-    v: 1, tipo: 'ricetta', fonte: 'email', nre, data, cf: cf.slice(0, 16), medico: medico.slice(0, 80)
-  }) }];
+  const visti = new Set();
+  return trovate.map((n, i) => {
+    const nre = n[1].toUpperCase();
+    if (visti.has(nre)) return null;
+    visti.add(nre);
+    const dopo = t.slice(n.index, Math.min(n.index + 400, trovate[i + 1] ? trovate[i + 1].index : Infinity));
+    const d = dopo.match(/\bdel\s+(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/i);
+    const data = d ? d[3] + '-' + ('0' + d[2]).slice(-2) + '-' + ('0' + d[1]).slice(-2) : base.ricevuto.slice(0, 10);
+    const c = dopo.match(/\bCF\s*:?\s*([A-Z0-9]{3,16})\s*\*?/i);
+    const cf = c ? c[1].toUpperCase() : '';
+    return { impronta: 'r|' + nre, dati: Object.assign({}, base, {
+      v: 1, tipo: 'ricetta', fonte: 'email', nre, data, cf: cf.slice(0, 16), medico: medico.slice(0, 80)
+    }) };
+  }).filter(Boolean);
 }
 
 // Testo di un PDF con il riconoscimento di Google Drive (solo se "Drive API" è attivo).
+function pdfAcceso_() { return typeof Drive !== 'undefined' && !!Drive.Files && !!Drive.Files.create; }
 function testoPdf_(allegato) {
-  if (typeof Drive === 'undefined' || !Drive.Files || !Drive.Files.create) return '';
+  if (!pdfAcceso_()) return '';
   let id = null;
   try {
     const f = Drive.Files.create({ name: 'kenosis-lettura-temporanea', mimeType: 'application/vnd.google-apps.document' }, allegato.copyBlob(), { ocrLanguage: 'it' });
@@ -553,11 +683,13 @@ function nomeMittente_(m) {
   return parte ? parte.charAt(0).toUpperCase() + parte.slice(1) : '';
 }
 
+const SCADENZE_ = ['data di scadenza', 'scadenza', 'scade il', 'scadente il', 'da pagare entro', 'pagare entro', 'entro il', 'termine di pagamento', 'entro e non oltre il'];
+const DOMICILIATA_ = /addebit\w* (?:diretto|automatico|su(?:l)? (?:suo |vostro )?conto|in conto)|domiciliazion|domiciliat[ao]|\bsdd\b|\brid\b/i;
 function leggiAvviso_(testo, base, notifica) {
   const t = String(testo).replace(/ /g, ' ').replace(/[ \t]+/g, ' ');
   const tutto = base.oggetto + '\n' + t;
   const importo = leggiImporto_(tutto);
-  const scadenza = leggiData_(tutto, ['data di scadenza', 'scadenza', 'scade il', 'scadente il', 'da pagare entro', 'pagare entro', 'entro il', 'termine di pagamento', 'entro e non oltre il']);
+  const scadenza = leggiData_(tutto, SCADENZE_);
   let fornitore = '', numero = '';
   if (notifica) {
     const f = t.match(/(?:fornitore|cedente(?:\/prestatore)?|emessa da|mittente|da parte di)\s*[:\-]?\s*([^\n]{2,80}?)(?:\s+(?:p\.?\s?iva|partita|numero|n\.|del\b)|\n|$)/i);
@@ -570,7 +702,7 @@ function leggiAvviso_(testo, base, notifica) {
     v: 1, tipo: notifica ? 'notifica' : 'avviso', attendibile: false, fonte: 'email',
     fornitore: fornitore || nomeMittente_(base.mittente), piva: '', numero,
     data: base.ricevuto.slice(0, 10), scadenza, stimata: false, importo,
-    domiciliata: /addebit\w* (?:diretto|automatico|su(?:l)? (?:suo |vostro )?conto|in conto)|domiciliazion|domiciliat[ao]|\bsdd\b|\brid\b/i.test(t),
+    domiciliata: DOMICILIATA_.test(t),
     pagopa: /pago\s?pa/i.test(tutto), f24: /\bf24\b/i.test(tutto),
     descrizione: base.oggetto
   });

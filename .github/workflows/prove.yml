@@ -17,7 +17,7 @@ permissions:
 jobs:
   prove:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -84,6 +84,7 @@ jobs:
         run: |
           node tests/prova_ricette_script.mjs servizio/Kenosis-fatture.gs
           node tests/prova_bollette_script.mjs servizio/Kenosis-fatture.gs
+          node tests/prova_posta_script.mjs servizio/Kenosis-fatture.gs
           python tests/prova_17.py
       - name: Documenti con più pagine, fronte e retro (1.7.2)
         run: python tests/prova_172.py
@@ -95,6 +96,8 @@ jobs:
         run: python tests/prova_184.py
       - name: Moduli lasciati a metà, registro, importi e nomi (1.8.5)
         run: python tests/prova_185.py
+      - name: Bollette che lo script non riesce a leggere (1.8.6)
+        run: python tests/prova_186.py
       - name: Pubblicazione del servizio con un Cloudflare finto (1.8.2)
         run: node --no-warnings tests/prova_pubblica.mjs
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)
