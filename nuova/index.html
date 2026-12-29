@@ -277,7 +277,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--greenline);borde
 details.altre{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 details.altre summary{cursor:pointer;padding:14px 16px;font-size:16px;font-weight:750;color:var(--greenink);list-style:none;min-height:50px;box-sizing:border-box}
 details.altre summary::-webkit-details-marker{display:none}
-details.altre summary::before{content:"＋ ";font-weight:800}
+details.altre summary::before{content:"＋ ";font-weight:800;flex:none;margin-right:8px}
 details.altre[open] summary::before{content:"− "}
 .altre-in{padding:0 14px 14px}
 .altre-in>.field:first-child{margin-top:4px}
@@ -379,6 +379,7 @@ body.con-velo{overflow:hidden}
 .pagcard .pc-link{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
 .pc-importo{display:block;font-size:21px;font-weight:850;letter-spacing:-.01em;margin-top:2px}
 .chip-stato{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:800;padding:4px 9px;border-radius:8px;background:var(--plumbg);color:var(--plum);margin-top:5px}
+.chip-stato svg{flex:none}
 .chip-stato.mio{background:var(--okbg);color:var(--ok)}
 .chip-stato.rust{background:var(--rust);color:#fff}
 .sommario{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -849,7 +850,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.8.4';
+const VERSIONE = '1.8.5';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
@@ -862,7 +863,13 @@ function aggiornaPersone() {
 }
 const elencoNomi = l => l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
 const idNome = n => semplifica(n).replace(/[^a-z0-9]/g, '').slice(0, 30);
-const RESPONSABILI = ['Rita', 'Michele', 'Entrambi'];
+// Chi può occuparsi di una cosa: tutti gli account, anche quelli aggiunti dopo (1.8.5; prima solo Rita e Michele).
+// «Entrambi» resta la parola salvata nei dati, da sempre: vuol dire «di nessuno in particolare», e adesso si legge «Tutti».
+// Chi è già segnato resta tra le scelte anche se il suo account non c'è più.
+const nomiCon = attuale => UTENTI.concat(attuale && !UTENTI.includes(attuale) ? [attuale] : []);
+const chiSeNeOccupa = r => !r || r === 'Entrambi' ? 'Tutti' : r;
+const sceltaResponsabile = r => [['Entrambi', 'Tutti']].concat(nomiCon(r && r !== 'Entrambi' ? r : '').map(n => [n, n]));
+const sceltaAccompagna = (a, altre) => nomiCon(a && !altre.includes(a) ? a : '').concat(altre);
 const CATEGORIE = ['Pagamenti', 'Servizi della casa', 'Salute ospiti', 'Personale', 'Autorizzazioni e certificati', 'Ospiti', 'Altro'];
 // categorie della versione precedente, ancora valide nei dati già inseriti
 const CATEGORIE_VECCHIE = { 'Bollette e utenze': 'Pagamenti', 'Assicurazioni': 'Pagamenti', 'Quote e adesioni': 'Pagamenti', 'Servizi': 'Servizi della casa', 'Farmaci': 'Salute ospiti' };
@@ -1058,7 +1065,23 @@ function fmtGiorno(s) {
   return fmtBreve(s);
 }
 function fmtOra(o) { return o ? String(o).replace(/^0(\d)/, '$1') : ''; }
-function euro(n) { return n == null || isNaN(n) ? '' : Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }); }
+// 1.8.5: «1.250,00 €», con il punto delle migliaia anche sotto i diecimila (i telefoni vecchi, che non sanno farlo, scrivono «1250,00 €»)
+function euro(n) { return n == null || isNaN(n) ? '' : Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }); }
+// Un importo dentro una casella: sempre con i centesimi («184,50», non «184,5»).
+function importoIt(n) { return n == null || isNaN(n) ? '' : Number(n).toFixed(2).replace('.', ','); }
+// 1.8.5: un importo scritto a mano. Capisce «45», «45,5», «1.250,00», «€ 45», «45 euro». Se non è una cifra non la
+// butta via in silenzio (prima «€ 45» si salvava senza importo): restituisce null e segna l'errore sotto la casella.
+// Vuoto va bene (l'importo è facoltativo): { n: null }.
+function leggiImporto(fd, campo = 'importo') {
+  const t = String(fd.get(campo) == null ? '' : fd.get(campo)).toLowerCase().replace(/€|euro|eur/g, '').replace(/[\s\u00a0]/g, '').replace(/[.,]$/, '');
+  if (!String(fd.get(campo) || '').trim()) return { n: null };
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t) || /^\d+(,\d{1,2})?$/.test(t)) return { n: Number(t.replace(/\./g, '').replace(',', '.')) };
+  if (/^\d+\.\d{1,2}$/.test(t)) return { n: Number(t) };
+  errore('err-' + campo, 'Non capisco questa cifra: scrivila così, 184,50');
+  const e = document.getElementById('err-' + campo);
+  if (e) e.scrollIntoView({ block: 'center' });
+  return null;
+}
 function numero(x) { const n = parseFloat(String(x == null ? '' : x).trim().replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isNaN(n) ? null : n; }
 function numIt(n) { return n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ','); }
 function iniziali(nome) { return String(nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join(''); }
@@ -1178,6 +1201,8 @@ async function carica() {
   delete CACHE.scorte;
   S.kv = {};
   (await DB.all('kv')).forEach(x => { S.kv[x.id] = x.v; });
+  BOZZE.mem.clear(); BOZZE.rimetti = null;
+  Object.keys(SCRITTI_CHAT).forEach(k => { delete SCRITTI_CHAT[k]; });
   aggiornaPersone();
   await semina();
 }
@@ -1199,8 +1224,10 @@ async function semina() {
   S.kv.seminato = true;
   await DB.put('kv', { id: 'seminato', v: true });
 }
+let quantiSalvati = 0;   // 1.8.5: quante cose ha salvato chi usa questo telefono (serve alle bozze dei moduli)
 async function salva(store, obj, opz = {}) {
   if (!opz.remoto) {
+    quantiSalvati++;
     obj.agg = adesso();
     obj.da = obj.da || utente();
   }
@@ -1865,8 +1892,8 @@ function rigaSlot(s, opz = {}) {
   const finito = !s.mancano;
   const inRitardo = !finito && ritardo > 30;
   const cls = finito ? 'row-ok' : inRitardo ? 'row-rust' : '';
-  const meta = finito ? 'Tutto segnato' + (s.nonDati ? ' · ' + s.nonDati + ' non date' : '')
-    : (s.dati ? s.dati + ' date · ' : '') + plur(s.mancano, 'da dare', 'da dare') + (inRitardo && oggiG ? ' · ' + descRitardo(ritardo) : '');
+  const meta = finito ? 'Tutto segnato' + (s.nonDati ? ' · ' + plur(s.nonDati, 'dose non data', 'dosi non date') : '')
+    : (s.dati ? plur(s.dati, 'dose data', 'dosi date') + ' · ' : '') + plur(s.mancano, 'da dare', 'da dare') + (inRitardo && oggiG ? ' · ' + descRitardo(ritardo) : '');
   const passato = inRitardo;
   return '<a class="row ' + cls + '" href="#/giro/' + s.data + '/' + s.ora.replace(':', '') + (opz.ospite ? '?ospite=' + opz.ospite : '') + '">' +
     '<span class="dicon ' + (finito ? '' : passato ? 'rust' : 'plum') + '">' + ic(finito ? 'check' : 'clock', 21) + '</span>' +
@@ -2465,7 +2492,7 @@ function riepilogoTurno() {
     else if (d.sm.esito === 'nondato') nonDate.push(d.f.nome + ' (' + primoNome(d.f.ospiteId) + ', ' + fmtOra(s.ora) + ': ' + String(d.sm.motivo || '').toLowerCase() + ')');
   }
   const dati = slots.reduce((a, s) => a + s.dati, 0);
-  if (slots.length) righe.push('Medicine fin qui: ' + plur(dati, 'data', 'date') + (nonDate.length ? ', ' + nonDate.length + ' non date' : '') + (senzaEsito.length ? ', ' + senzaEsito.length + ' ancora da segnare' : '') + '.');
+  if (slots.length) righe.push('Medicine fin qui: ' + plur(dati, 'dose data', 'dosi date') + (nonDate.length ? ', ' + nonDate.length + ' non ' + (nonDate.length === 1 ? 'data' : 'date') : '') + (senzaEsito.length ? ', ' + senzaEsito.length + ' ancora da segnare' : '') + '.');
   const punti = (titolo, l) => { l = l.map(x => String(x || '').trim()).filter(Boolean); if (l.length) righe.push(titolo + ':\n' + l.map(x => '• ' + x).join('\n')); };
   punti('Non date', nonDate);
   punti('Da segnare', senzaEsito);
@@ -2845,7 +2872,7 @@ function vVoce(id) {
     '<div class="kv"><span class="k">' + (v.attiva === false ? 'Era prevista' : ePagamento(v) ? 'Scadenza' : 'Prossima') + '</span><span class="v">' + esc(fmtLungo(v.prossima)) + '</span></div>' +
     '<div class="kv"><span class="k">Si ripete</span><span class="v">' + esc(descRic(v.ric)) + '</span></div>' +
     (v.importo != null ? '<div class="kv"><span class="k">Importo</span><span class="v">' + esc(euro(v.importo)) + '</span></div>' : '') +
-    '<div class="kv"><span class="k">Se ne occupa</span><span class="v">' + esc(v.domiciliato ? 'Addebito in banca' : v.responsabile || '—') + '</span></div>' +
+    '<div class="kv"><span class="k">Se ne occupa</span><span class="v">' + esc(v.domiciliato ? 'Addebito in banca' : chiSeNeOccupa(v.responsabile)) + '</span></div>' +
     '<div class="kv"><span class="k">Avviso</span><span class="v">' + esc(descAvviso(v.avviso || 0)) + '</span></div>' +
     (o ? '<div class="kv"><span class="k">Ospite</span><span class="v"><a href="#/ospite/' + o.id + '">' + esc(o.nome) + '</a></span></div>' : '') +
     (sv ? '<div class="kv"><span class="k">Servizio</span><span class="v"><a href="#/servizio/' + sv.id + '">' + esc(sv.nome) + '</a></span></div>' : '') +
@@ -2890,7 +2917,7 @@ function vFormVoce(q) {
   h += '<div class="field"><div class="chips"><label><input type="checkbox" name="importante"' + (v && v.importante ? ' checked' : '') + '><span>Importante: compare in Oggi una settimana prima e resta lì finché non è fatta</span></label></div></div>';
   if (libera) h += '<div class="field"><div class="chips"><label><input type="checkbox" name="epag" data-mostra="box-pag box-dom"><span>È un pagamento</span></label></div></div>';
   if (puoPag) h += '<div id="box-pag" class="' + (pag ? '' : 'hidden') + '"><div class="field"><span class="lab">Di che tipo?</span>' + chipsPagamento(pagSel) + '</div>' +
-    campo('importo', 'Quanto? (se lo sai)', testo('importo', 'importo', v && v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 450,00"')) + '</div>';
+    campo('importo', 'Quanto? (se lo sai)', testo('importo', 'importo', v && v.importo != null ? importoIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 450,00"')) + '</div>';
   // Modifica di una bolletta: come quando la si crea, niente «Si ripete?» (arriva per email). Se però era già
   // stata messa come fissa (prima della 1.5), «Si ripete?» resta, così si può passare a «Una volta sola».
   const bol = puoPag && eBolletta(pagSel), bolFissa = bol && v && v.ric;
@@ -2901,7 +2928,7 @@ function vFormVoce(q) {
   if (!pag) altre += '<div class="field"><label for="f-categoria">Che genere di cosa?</label>' + selezione('categoria', CATEGORIE, cat) + '</div>' +
     '<div class="field"><label for="f-servizio">Mostrala anche in Casa, nel riquadro</label>' + selezione('servizio', [['', 'Nessuno']].concat(serviziOrdinati().map(x => [x.id, x.nome])), servizioId) + '</div>';
   altre += '<div class="field"><label for="f-ospite">Riguarda un ospite?</label><select name="ospite" id="f-ospite">' + opzioniOspiti(v ? v.ospiteId : q.get('ospite')) + '</select></div>' +
-    '<div class="field"><span class="lab">Chi se ne occupa?</span>' + chipsRadio('responsabile', RESPONSABILI, v ? v.responsabile : 'Entrambi') + '</div>' +
+    '<div class="field"><span class="lab">Chi se ne occupa?</span>' + chipsRadio('responsabile', sceltaResponsabile(v && v.responsabile), v ? v.responsabile || 'Entrambi' : 'Entrambi') + '</div>' +
     campoAvviso(v ? v.avviso || 0 : (pag ? 7 : 1)) +
     (pag || libera ? '' : '<div class="field"><span class="lab">Per chiuderla serve</span>' + chipsRadio('chiusura', [['fatto', 'Segnarla fatta'], ['pagato', 'Pagarla']], v ? v.chiusura : 'fatto') + '</div>') +
     '<div class="field"><label for="f-note">Note</label><textarea id="f-note" name="note" maxlength="1000" placeholder="es. numero del tecnico, codice cliente, IBAN">' + esc(v ? v.note || '' : '') + '</textarea></div>';
@@ -2919,6 +2946,8 @@ moduli.voce = async form => {
   const vecchia = form.dataset.id ? voce(form.dataset.id) : null;
   const pag = fd.get('chiusura') === 'pagato' || fd.get('epag') === 'on';
   const p = pag && fd.has('pag') ? String(fd.get('pag')) : null;
+  const imp = pag && fd.has('importo') ? leggiImporto(fd) : { n: null };
+  if (!imp) return;
   const v = Object.assign({}, vecchia || { creato: adesso(), attiva: true }, {
     id: vecchia ? vecchia.id : uid(), nome, prossima, ric: leggiRic(fd),
     categoria: pag ? 'Pagamenti' : String(fd.get('categoria') || 'Altro'),
@@ -2933,7 +2962,7 @@ moduli.voce = async form => {
   if (pag) {
     // un tipo scritto a mano ("Condominio") resta com'era, se non si sceglie uno dell'elenco
     v.pag = p && p !== 'Altro' ? p : (vecchia && vecchia.pag && !CAT_PAG.includes(vecchia.pag) ? vecchia.pag : nome);
-    if (fd.has('importo')) v.importo = numero(fd.get('importo'));
+    if (fd.has('importo')) v.importo = imp.n;
     v.domiciliato = fd.get('domiciliato') === 'on';
   }
   v.ancora = ancoraDi(prossima, v.ric);
@@ -2985,7 +3014,7 @@ function vSegna(q) {
     '<div class="field ' + (avvisi.length ? '' : 'hidden') + '" id="box-conferma"><div class="chips"><label><input type="checkbox" name="conferma"><span>Ho controllato: va segnato lo stesso</span></label></div><p class="err" id="err-conferma"></p></div>';
   h += poi +
     (!v ? campo('cosa', 'Cosa hai fatto? (facoltativo)', testo('cosa', 'cosa', '', 'maxlength="80" placeholder="es. sistemato il cancello"')) : '') +
-    (pagato ? campo('importo', 'Quanto hai pagato?', testo('importo', 'importo', v && v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 184,50"')) : '<input type="hidden" name="importo" value="">') +
+    (pagato ? campo('importo', 'Quanto hai pagato?', testo('importo', 'importo', v && v.importo != null ? importoIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 184,50"')) : '<input type="hidden" name="importo" value="">') +
     '<div class="field"><span class="lab">Chi?</span>' + chipsRadio('chi', UTENTI, utente()) + '</div>' +
     altreOpzioni(campoData('data', 'data', 'Quando?', oggi(), { max: oggi(), passato: true }) +
       (pagato && v && !v.domiciliato ? '<div class="field"><span class="lab">Come?</span>' + chipsRadio('come', ['Bonifico', 'Bollettino', 'Contanti', 'Carta'], 'Bonifico') + '</div>' : '') +
@@ -3000,7 +3029,9 @@ moduli.segna = async form => {
   const servizioId = v ? sid(v.servizio) : form.dataset.servizio || null;
   const data = dataValida(fd.get('data')) ? String(fd.get('data')) : oggi();
   const pagato = v ? ePagamento(v) : (servizio(servizioId) || {}).tipo === 'pagamenti';
-  const importo = pagato ? numero(fd.get('importo')) : null;
+  const imp = pagato ? leggiImporto(fd) : { n: null };
+  if (!imp) return;
+  const importo = imp.n;
   if (v && pagato) {
     // Prima di segnare si chiede agli altri telefoni: se nel frattempo un collega l'ha pagato, ci si ferma qui.
     const pulsante = form.querySelector('button[type=submit]');
@@ -3074,7 +3105,7 @@ function vGiaFatto(q) {
     campoData('data', 'data', 'Quando?', q.get('data') || '', { max: oggi(), passato: true, hint: 'Anche una data passata. Se ricordi solo il mese, metti un giorno qualsiasi di quel mese.' }) +
     '<div class="field"><span class="lab">Chi l\'ha fatto?</span>' + chipsRadio('chi', UTENTI.concat(['Non ricordo']), utente()) + '</div>' +
     '<div class="field"><div class="chips"><label><input type="checkbox" name="pagato"' + (v && ePagamento(v) ? ' checked' : '') + '><span>C\'è stato un pagamento</span></label></div>' +
-    '<div id="box-importo" class="' + (v && ePagamento(v) ? '' : 'hidden') + '"><label for="f-importo" class="hint">Importo (facoltativo)</label><input type="text" id="f-importo" name="importo" inputmode="decimal" placeholder="es. 38,00"></div></div>' +
+    '<div id="box-importo" class="' + (v && ePagamento(v) ? '' : 'hidden') + '"><label for="f-importo" class="hint">Importo (facoltativo)</label><input type="text" id="f-importo" name="importo" inputmode="decimal" placeholder="es. 38,00"><p class="err" id="err-importo"></p></div></div>' +
     campoFile('Ricevuta o foto (facoltativa)') +
     '<div class="actions"><button class="btn btn-primary" type="submit" name="poi" value="altra">Salva e aggiungi un\'altra</button>' +
     '<button class="btn" type="submit" name="poi" value="fine">Salva e chiudi</button></div></form>';
@@ -3091,7 +3122,9 @@ moduli.fatto = async (form, e) => {
   const v = sel.startsWith('v:') ? voce(sel.slice(2)) : null;
   const servizioId = sel.startsWith('s:') ? sel.slice(2) : (v ? sid(v.servizio) : null);
   const pagato = fd.get('pagato') === 'on';
-  const importo = pagato ? numero(fd.get('importo')) : null;
+  const imp = pagato ? leggiImporto(fd) : { n: null };
+  if (!imp) return;
+  const importo = imp.n;
   const chi = String(fd.get('chi') || '');
   const docId = await salvaFileDelModulo(form, { nome: (pagato ? 'Ricevuta ' : 'Foto ') + (cosa || (v ? v.nome : (servizio(servizioId) || {}).nome) || '') + ' ' + fmt(data),
     tipo: pagato ? 'Ricevuta' : 'Altro', ospiteId: v ? v.ospiteId || null : null, voceId: v ? v.id : null, data });
@@ -3681,12 +3714,15 @@ function vGiro(data, hhmm, q) {
   const prec = tutti[i - 1], succ = tutti[i + 1];
   const futuro = data > oggi();
   const passato = data < oggi();
+  const indietroCon = x => !futuro && !!x.mancano && (passato || x.ora <= oraAdesso());   // passata, con qualcosa ancora da segnare
+  // 1.8.5: anche le ore più lontane, se manca qualcosa (dal giro delle 20 non si vedeva quello delle 8 rimasto a metà)
+  const altre = tutti.filter(x => x.ora !== ora && (x === prec || x === succ || indietroCon(x)));
   // 1.6.1: le altre ore stanno in fondo, scritte per intero («Medicine delle 13:00 · 2 da dare»). Prima in alto
   // c'era solo «13:00 ›»: non si capiva cosa fosse e stava sopra le medicine da dare adesso.
-  const altraOra = x => '<a class="gi" href="#/giro/' + data + '/' + x.ora.replace(':', '') + '"><span class="dicon">' + ic('pill', 22) + '</span>' +
+  const altraOra = x => '<a class="gi" href="#/giro/' + data + '/' + x.ora.replace(':', '') + '"><span class="dicon' + (indietroCon(x) ? ' rust' : '') + '">' + ic(indietroCon(x) ? 'warn' : 'pill', 22) + '</span>' +
     '<span class="row-main"><span class="row-title">Medicine delle ' + fmtOra(x.ora) + '</span><span class="row-meta">' +
     esc(futuro ? plur(x.dosi.length, 'medicina', 'medicine') : x.mancano ? plur(x.mancano, passato ? 'senza esito' : 'da dare', passato ? 'senza esito' : 'da dare') : 'tutto segnato') + '</span></span>' + ic('chev', 20) + '</a>';
-  const nav = prec || succ ? sezione('Le altre ore') + '<div class="group">' + (prec ? altraOra(prec) : '') + (succ ? altraOra(succ) : '') + '</div>' : '';
+  const nav = altre.length ? sezione('Le altre ore') + '<div class="group">' + altre.map(altraOra).join('') + '</div>' : '';
   let h = testata('Medicine delle ' + fmtOra(ora), { indietro: true, sub: fmtGiorno(data) + (filtro && ospite(filtro) ? ' · ' + ospite(filtro).nome : '') + (futuro ? '' : ' · segni come ' + (utente() || '—')) }) + '<main class="pad">';
   if (!s) return h + '<p class="empty">A quest\'ora non c\'è niente da dare.</p>' + (filtro ? '' : nav) + '</main>' + barra('oggi');
   if (futuro) h += banner('amber', 'Sono le medicine di <b>' + esc(fmtGiorno(data).toLowerCase()) + '</b>: si segnano quel giorno.', 'clock');
@@ -3917,11 +3953,12 @@ function vRegistroTerapia(q) {
     for (const s of slots) {
       const nd = s.dosi.filter(x => x.sm && x.sm.esito === 'nondato');
       const mancano = s.mancano && (d < oggi() || s.ora <= oraAdesso());
+      const piuTardi = !!s.mancano && !mancano;   // 1.8.5: l'ora non è ancora arrivata: orologio, non la spunta di «fatto»
       const dopo = s.dosi.filter(x => x.sm && (x.sm.segnataDopo || x.sm.fuoriOrario)).length;
       const chi = [...new Set(s.dosi.filter(x => x.sm).map(x => x.sm.chi).filter(Boolean))].join(', ');
-      h += '<a class="gi" href="#/giro/' + d + '/' + s.ora.replace(':', '') + (filtro ? '?ospite=' + filtro : '') + '"><span class="dicon ' + (mancano ? 'rust' : nd.length ? 'amber' : '') + '">' + ic(mancano ? 'warn' : 'check', 20) + '</span>' +
-        '<span class="row-main"><span class="row-title">Ore ' + fmtOra(s.ora) + ' · ' + s.dati + ' su ' + s.dosi.length + ' date</span><span class="row-meta">' +
-        esc((mancano ? s.mancano + ' senza esito · ' : '') + (nd.length ? nd.map(x => x.f.nome + ' (' + (x.sm.motivo || 'non dato').toLowerCase() + ')').join(', ') + ' · ' : '') + (dopo ? plur(dopo, 'fuori orario o segnata dopo', 'fuori orario o segnate dopo') + ' · ' : '') + (chi ? 'segnato da ' + chi : '')) + '</span></span>' + ic('chev', 20) + '</a>';
+      h += '<a class="gi" href="#/giro/' + d + '/' + s.ora.replace(':', '') + (filtro ? '?ospite=' + filtro : '') + '"><span class="dicon ' + (mancano ? 'rust' : nd.length ? 'amber' : '') + '">' + ic(mancano ? 'warn' : piuTardi ? 'clock' : 'check', 20) + '</span>' +
+        '<span class="row-main"><span class="row-title">Ore ' + fmtOra(s.ora) + ' · ' + (piuTardi && !s.dati ? plur(s.mancano, 'dose da dare', 'dosi da dare') : plur(s.dati, 'dose data', 'dosi date') + ' su ' + s.dosi.length) + '</span><span class="row-meta">' +
+        esc((piuTardi ? 'più tardi' + (nd.length || dopo || chi ? ' · ' : '') : '') + (mancano ? s.mancano + ' senza esito · ' : '') + (nd.length ? nd.map(x => x.f.nome + ' (' + (x.sm.motivo || 'non dato').toLowerCase() + ')').join(', ') + ' · ' : '') + (dopo ? plur(dopo, 'fuori orario o segnata dopo', 'fuori orario o segnate dopo') + ' · ' : '') + (chi ? 'segnato da ' + chi : '')) + '</span></span>' + ic('chev', 20) + '</a>';
     }
     h += bisogno.map(x => '<div class="gi" style="cursor:default"><span class="dicon plum">' + ic('pill', 20) + '</span><span class="row-main"><span class="row-title">Al bisogno · ore ' + fmtOra(x.ora) + '</span><span class="row-meta">' + esc(((farmaco(x.farmacoId) || {}).nome || x.nome || '') + (filtro ? '' : ' · ' + ((ospite(x.ospiteId) || {}).nome || '')) + (x.chi ? ' · ' + x.chi : '') + (x.nota ? ' · ' + x.nota : '')) + '</span></span></div>').join('');
     h += '</div>';
@@ -3991,7 +4028,7 @@ function vFormVisita(q) {
     '<div class="field"><label for="f-ora">Ora</label><input type="time" id="f-ora" name="ora" value="' + esc(v ? v.ora || '' : '') + '"></div></div>' +
     campo('dove', 'Dove', testo('dove', 'dove', v ? v.dove || '' : '', 'maxlength="100" placeholder="es. Ospedale di Tricase, ambulatorio 3"'));
   if (giaFatta) h += campo('esito', 'Com\'è andata?', '<textarea id="f-esito" name="esito" maxlength="2000" placeholder="Cosa ha detto il medico, cosa cambia"></textarea>') + campoFile('Referto (facoltativo)');
-  else h += '<div class="field"><span class="lab">Chi accompagna?</span>' + chipsRadio('accompagna', ['Rita', 'Michele', 'Un familiare', 'Nessuno', 'Da decidere'], v ? v.accompagna || 'Da decidere' : 'Da decidere') + '</div>' +
+  else h += '<div class="field"><span class="lab">Chi accompagna?</span>' + chipsRadio('accompagna', sceltaAccompagna(v && v.accompagna, ['Un familiare', 'Nessuno', 'Da decidere']), v ? v.accompagna || 'Da decidere' : 'Da decidere') + '</div>' +
     altreOpzioni(campo('portare', 'Da portare', testo('portare', 'portare', v ? v.portare || '' : 'Impegnativa, tessera sanitaria', 'maxlength="160"')) +
       '<div class="field"><span class="lab">Ricordamelo</span>' + chipsRadio('avviso', [[0, 'Il giorno stesso'], [1, 'Il giorno prima'], [3, '3 giorni prima'], [7, 'Una settimana prima']], v ? v.avviso == null ? 1 : v.avviso : 1) + '</div>' +
       campo('note', 'Note', '<textarea id="f-note" name="note" maxlength="1000" placeholder="es. a digiuno, portare le analisi precedenti">' + esc(v ? v.note || '' : '') + '</textarea>'), 'Cosa portare, avviso, note');
@@ -4081,7 +4118,7 @@ azioni['elimina-visita'] = async el => {
 /* ======================================================= Parametri */
 
 function vOspiteParametri(o) {
-  let h = testata('Parametri', { indietro: true, sub: o.nome }) + '<main class="pad">';
+  let h = testata('Misure', { indietro: true, sub: o.nome }) + '<main class="pad">';
   h += '<a class="btn btn-primary" href="#/misura?ospite=' + o.id + '">' + ic('plus', 21) + ' Nuova misura</a>';
   const tipi = [...new Set(PARAMETRI.map(p => p.k).concat(S.parametri.filter(p => p.ospiteId === o.id).map(p => p.tipo)))];
   h += '<div class="tiles" style="margin-top:6px">' + tipi.map(k => {
@@ -4395,7 +4432,8 @@ function vEffie(q) {
   let h = '<main class="pad"><div class="effie-testa" id="effie-grande">' + effieHtml({ umore: EFFIE.umore, dimensione: 104 }) + '</div>';
   if (EFFIE.umore === 'saluta') EFFIE.umore = 'riposo';    // saluta una volta sola
   if (!collegato()) {
-    return su + h + '<div class="ef-chat"><div class="ef-msg da-effie">Ciao! Per aiutarti ho bisogno che l\'app sia collegata agli altri telefoni (Altro → Collegamenti). Intanto puoi segnare tutto con i pulsanti, come sempre.</div></div></main>';
+    return su + h + '<div class="ef-chat"><div class="ef-msg da-effie">Ciao! Per aiutarti ho bisogno che questo telefono sia collegato agli altri. Intanto puoi segnare tutto con i pulsanti, come sempre.</div></div>' +
+      '<a class="btn btn-primary" style="margin-top:14px" href="#/collega">' + ic('link', 21) + ' Collega questo telefono</a></main>';
   }
   if (EFFIE.ospiteAperto) h += '<div style="display:flex;justify-content:center"><span class="ef-guarda">' + ic('user', 16, 2.4) + ' Parliamo di ' + esc(ospite(EFFIE.ospiteAperto).nome) + '</span></div>';
   h += '<div class="ef-chat" aria-live="polite"><div class="ef-msg da-effie">Ciao! Dimmi cosa hai fatto o cosa c\'è da fare, anche più cose insieme: segno, preparo i moduli, rispondo alle domande. Prima di salvare ti chiedo sempre conferma.</div>';
@@ -4994,7 +5032,7 @@ function vVocePagamento(v) {
   h += '<div class="card" style="margin-top:6px">' +
     '<div class="kv"><span class="k">Sezione</span><span class="v"><a href="#/pagamenti?g=' + g.k + '">' + esc(g.nome) + '</a>' + (v.pag && v.pag !== 'Altro' && !g.tipi.includes(v.nome) ? ' · ' + esc(v.pag) : '') + '</span></div>' +
     '<div class="kv"><span class="k">Si ripete</span><span class="v">' + esc(descRic(v.ric)) + '</span></div>' +
-    '<div class="kv"><span class="k">Chi lo paga</span><span class="v">' + esc(v.domiciliato ? 'Addebito in banca' : v.responsabile || 'Entrambi') + '</span></div>' +
+    '<div class="kv"><span class="k">Chi lo paga</span><span class="v">' + esc(v.domiciliato ? 'Addebito in banca' : chiSeNeOccupa(v.responsabile)) + '</span></div>' +
     '<div class="kv"><span class="k">Avviso</span><span class="v">' + esc(descAvviso(v.avviso || 0)) + '</span></div>' +
     (o ? '<div class="kv"><span class="k">Ospite</span><span class="v"><a href="#/ospite/' + o.id + '">' + esc(o.nome) + '</a></span></div>' : '') +
     (v.note ? '<div class="kv"><span class="k">Note</span><span class="v" style="font-weight:500;white-space:pre-wrap">' + esc(v.note) + '</span></div>' : '') + '</div>';
@@ -5038,7 +5076,7 @@ function vSegnaPagamento(v) {
   h += '<form data-form="segna" data-voce="' + v.id + '" data-scadenza="' + esc(v.prossima) + '" novalidate>' +
     '<div id="avvisi-doppio" style="display:flex;flex-direction:column;gap:8px">' + avvisi.map(a => banner('rust', esc(a), 'warn')).join('') + '</div>' +
     '<div class="field ' + (avvisi.length ? '' : 'hidden') + '" id="box-conferma"><div class="chips"><label><input type="checkbox" name="conferma"><span>Ho controllato: va segnato lo stesso</span></label></div><p class="err" id="err-conferma"></p></div>';
-  h += campo('importo', v.domiciliato ? 'Quanto è stato addebitato?' : 'Quanto hai pagato?', testo('importo', 'importo', v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 184,50"'));
+  h += campo('importo', v.domiciliato ? 'Quanto è stato addebitato?' : 'Quanto hai pagato?', testo('importo', 'importo', v.importo != null ? importoIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 184,50"'));
   h += '<div class="field"><span class="lab">' + (v.domiciliato ? 'Chi ha controllato?' : 'Chi ha pagato?') + '</span>' + chipsRadio('chi', UTENTI, utente()) + '</div>';
   h += v.domiciliato ? '<input type="hidden" name="come" value="Addebito in banca">'
     : '<div class="field"><span class="lab">Come?</span>' + chipsRadio('come', COME_PAGATO.filter(c => c !== 'Addebito in banca'), 'Bonifico') + '</div>';
@@ -5078,7 +5116,7 @@ function vAvvisoPagamento(q) {
     bannerBolletta(eBolletta(sel)) +
     altreOpzioni('<div class="field"><label for="f-ospite">Riguarda un ospite?</label><select name="ospite" id="f-ospite">' + opzioniOspiti(q.get('ospite') || '') + '</select></div>' +
       '<div class="field"><div class="chips"><label><input type="checkbox" name="domiciliato"><span>Si paga da solo (addebito in banca)</span></label></div></div>' +
-      '<div class="field"><span class="lab">Chi lo paga?</span>' + chipsRadio('responsabile', RESPONSABILI, 'Entrambi') + '</div>' + campoAvviso(3), 'Altre opzioni: addebito, chi lo paga, avviso') +
+      '<div class="field"><span class="lab">Chi lo paga?</span>' + chipsRadio('responsabile', sceltaResponsabile(), 'Entrambi') + '</div>' + campoAvviso(3), 'Altre opzioni: addebito, chi lo paga, avviso') +
     '<div id="box-gia" class="hidden"></div>' +
     '<input type="hidden" name="servizio" value="' + esc(sv ? sv.id : '') + '">' +
     bottoniFine('Salva: te lo ricordo io') + '</form></main>' + barra('casa');
@@ -5091,7 +5129,9 @@ moduli['avviso-pagamento'] = async form => {
   const pag = String(fd.get('pag') || 'Altro');
   const altro = String(fd.get('altro') || '').trim();
   const emittente = String(fd.get('emittente') || '').trim();
-  const importo = numero(fd.get('importo'));
+  const imp = leggiImporto(fd);
+  if (!imp) return;
+  const importo = imp.n;
   const gia = giaInserito(pag === 'Altro' ? altro || 'Altro' : pag, importo, scad);
   const box = document.getElementById('box-gia');
   if (gia && !fd.get('conferma_gia')) {
@@ -5252,7 +5292,9 @@ moduli['spesa-fatta'] = async form => {
   const fd = new FormData(form);
   const svId = form.dataset.servizio;
   const soldi = String(fd.get('soldi') || '');
-  const importo = numero(fd.get('importo'));
+  const imp = leggiImporto(fd);
+  if (!imp) return;
+  const importo = imp.n;
   const chi = String(fd.get('chi') || utente());
   if (!soldi) { errore('err-soldi', 'Tocca con quali soldi avete pagato.'); document.getElementById('err-soldi').scrollIntoView({ block: 'center' }); return; }
   if (soldi === 'miei' && importo == null) { errore('err-importo', 'Scrivi quanto hai speso: serve per il rimborso.'); document.getElementById('f-importo').focus(); return; }
@@ -5452,7 +5494,7 @@ function vGuasto(q) {
     '<div class="field"><div class="chips"><label><input type="checkbox" name="urgente"' + (e && e.urgente ? ' checked' : '') + '><span>È urgente</span></label></div></div>' +
     '<div class="field"><span class="lab">A che punto è?</span>' + chipsRadio('stato', Object.entries(STATI_GUASTO), e ? e.stato : 'aperto') + '</div>' +
     campo('tecnico', 'Tecnico (facoltativo)', testo('tecnico', 'tecnico', e ? e.tecnico || '' : '', 'maxlength="80" placeholder="es. Idraulico Rossi, 333 000 0000"')) +
-    campo('importo', 'Costo (facoltativo)', testo('importo', 'importo', e && e.importo != null ? numIt(e.importo) : '', 'inputmode="decimal"')) +
+    campo('importo', 'Costo (facoltativo)', testo('importo', 'importo', e && e.importo != null ? importoIt(e.importo) : '', 'inputmode="decimal"')) +
     campo('nota', 'Note (facoltative)', '<textarea id="f-nota" name="nota" maxlength="1000">' + esc(e ? e.nota || '' : '') + '</textarea>') +
     campoFile('Foto (facoltativa)') + bottoniFine() +
     (e ? '<div class="actions"><button type="button" class="btn btn-sm btn-danger" data-action="elimina-evento" data-id="' + e.id + '">Elimina</button></div>' : '') + '</form>';
@@ -5463,11 +5505,13 @@ moduli.guasto = async form => {
   const fd = new FormData(form);
   const cosa = String(fd.get('cosa') || '').trim();
   if (!cosa) { errore('err-cosa', 'Scrivi cosa non va.'); return; }
+  const imp = leggiImporto(fd);
+  if (!imp) return;
   const vecchio = form.dataset.id ? evento(form.dataset.id) : null;
   const statoG = String(fd.get('stato') || 'aperto');
   const e = Object.assign({}, vecchio || { id: uid(), tipo: 'guasto', data: oggi(), ora: oraAdesso(), chi: utente(), creato: adesso() }, {
     servizio: form.dataset.servizio || null, cosa, dove: String(fd.get('dove') || '').trim() || null, urgente: fd.get('urgente') === 'on',
-    stato: statoG, tecnico: String(fd.get('tecnico') || '').trim() || null, importo: numero(fd.get('importo')), nota: String(fd.get('nota') || '').trim() || null
+    stato: statoG, tecnico: String(fd.get('tecnico') || '').trim() || null, importo: imp.n, nota: String(fd.get('nota') || '').trim() || null
   });
   if (statoG === 'risolto' && (!vecchio || vecchio.stato !== 'risolto')) { e.risoltoIl = oggi(); e.risoltoChi = utente(); }
   await salva('eventi', e);
@@ -5511,7 +5555,7 @@ function vTrasporto(q) {
     '<div class="field"><label for="f-ospite">Chi va?</label><select name="ospite" id="f-ospite">' + opzioniOspiti(e ? e.ospiteId : q.get('ospite'), '— nessun ospite —') + '</select></div>' +
     '<div class="two"><div class="field"><label for="f-data">Giorno</label><input type="date" id="f-data" name="data" value="' + esc(e ? e.data : '') + '"><p class="err" id="err-data"></p></div>' +
     '<div class="field"><label for="f-ora">Ora</label><input type="time" id="f-ora" name="ora" value="' + esc(e ? e.ora || '' : '') + '"></div></div>' +
-    '<div class="field"><span class="lab">Chi accompagna?</span>' + chipsRadio('accompagna', ['Rita', 'Michele', 'Da decidere'], e ? e.accompagna : 'Da decidere') + '</div>' +
+    '<div class="field"><span class="lab">Chi accompagna?</span>' + chipsRadio('accompagna', sceltaAccompagna(e && e.accompagna, ['Da decidere']), e ? e.accompagna || 'Da decidere' : 'Da decidere') + '</div>' +
     '<div class="field"><span class="lab">Con cosa?</span>' + chipsRadio('mezzo', ['Pulmino', 'Auto', 'Ambulanza', 'Mezzi pubblici', 'A piedi'], e ? e.mezzo : 'Pulmino') + '</div>' +
     campo('nota', 'Note (facoltative)', testo('nota', 'nota', e ? e.nota || '' : '', 'maxlength="200"')) + bottoniFine() +
     (e ? '<div class="actions"><button type="button" class="btn btn-sm btn-danger" data-action="elimina-evento" data-id="' + e.id + '">Elimina</button></div>' : '') + '</form></main>' + barra('casa');
@@ -5709,7 +5753,7 @@ function vociFatto(filtroOspite, filtroServizio) {
     const chi = [...new Set(xs.map(x => x.chi).filter(Boolean))].join(', ');
     const nomeF = x => (farmaco(x.farmacoId) || {}).nome || x.nome || '';
     const nomi = nd.map(x => nomeF(x) + (filtroOspite ? '' : ' a ' + ((ospite(x.ospiteId) || {}).nome || '')) + ' (' + (x.motivo || '').toLowerCase() + ')');
-    out.push({ icona: 'pill', cls: nd.length ? 'amber' : 'plum', titolo: 'Medicine delle ' + fmtOra(ora) + ': ' + plur(xs.length - nd.length, 'data', 'date') + (nd.length ? ', ' + nd.length + ' non ' + (nd.length === 1 ? 'data' : 'date') : ''),
+    out.push({ icona: 'pill', cls: nd.length ? 'amber' : 'plum', titolo: 'Medicine delle ' + fmtOra(ora) + ': ' + (xs.length > nd.length || !nd.length ? plur(xs.length - nd.length, 'dose data', 'dosi date') + (nd.length ? ', ' + nd.length + ' non ' + (nd.length === 1 ? 'data' : 'date') : '') : plur(nd.length, 'dose non data', 'dosi non date')),
       meta: (nomi.length ? nomi.join(', ') + ' · ' : '') + (chi ? 'segnato da ' + chi : ''), extra: xs.map(x => nomeF(x) + ' ' + ((ospite(x.ospiteId) || {}).nome || '')).join(' '),
       f: 'terapia', data: d, ora, ord: d + ora, href: '#/giro/' + d + '/' + ora.replace(':', '') + (filtroOspite ? '?ospite=' + filtroOspite : '') });
   }
@@ -7018,6 +7062,7 @@ moduli.messaggio = async form => {
   await salva('messaggi', m);
   await salva('messaggi', { id: idLetto(utente(), con), tipo: 'letto', nome: utente(), con, fino: m.quando });
   formSporco = false;
+  delete SCRITTI_CHAT[utente() + '|' + con];
   CHAT.inFondo = true;   // chi scrive vuole vedere il suo messaggio
   render();
   suonaCampanello(m.id);
@@ -7076,8 +7121,11 @@ async function inviaMessaggiSubito() {
 // Se stai leggendo più su, resta dove sei e compare «Nuovi messaggi ↓».
 const CHAT = { inFondo: true, visti: 0 };
 const chatInFondo = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 140;
+const SCRITTI_CHAT = {};
 function dopoChat(apertura) {
   const con = convAperta();
+  const casella = document.querySelector('.scrivi textarea'), aMeta = SCRITTI_CHAT[utente() + '|' + con];
+  if (casella && !casella.value && aMeta) { casella.value = aMeta; casella.style.height = 'auto'; casella.style.height = Math.min(casella.scrollHeight, 140) + 'px'; misuraScrivi(); }
   const n = messaggiDi(con).length;
   const nuovi = n > CHAT.visti && !apertura;
   if (apertura || CHAT.inFondo) {
@@ -8288,6 +8336,7 @@ async function collegaDispositivo(url, codice, crea, grezzo) {
   if (ciSonoDati && !invia) {
     for (const s of STORES_CONDIVISI) await DB.clear(s);
     await DB.del('kv', 'seminato');
+    await DB.del('kv', 'bozze');
     await carica();
   } else if (ciSonoDati) {
     for (const d of S.documenti) { delete d.fileSu; delete d.fileGrande; await DB.put('documenti', d); }
@@ -8817,7 +8866,7 @@ function vArrivoPec(v) {
   if (fatto) return h + (v.scartata ? '' : '<a class="btn" href="#/voce/' + v.id + '">Apri il pagamento</a>') + '</main>' + barra('');
   if (v.importo != null || p.categoria !== 'comunicazione') {
     h += '<form class="box" data-form="arrivo" data-id="' + v.id + '" novalidate style="margin-top:8px"><h3>È da pagare?</h3>' +
-      campo('importo', 'Quanto?', testo('importo', 'importo', v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 312,00"')) +
+      campo('importo', 'Quanto?', testo('importo', 'importo', v.importo != null ? importoIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 312,00"')) +
       campoData('scadenza', 'scadenza', 'Entro quando?', v.prossima) + '<input type="hidden" name="pag" value="' + esc(CAT_PAG.includes(v.pag) ? v.pag : 'Altro') + '">' +
       '<div class="actions"><button class="btn btn-primary" type="submit">' + ic('check', 21, 2.6) + ' Mettila tra i pagamenti</button></div></form>';
   }
@@ -8877,7 +8926,7 @@ function vArrivo(id) {
   const addebito = '<div class="field"><div class="chips"><label><input type="checkbox" name="domiciliato"' + (v.domiciliato ? ' checked' : '') + '><span>Si paga da solo (addebito in banca)</span></label></div></div>';
   h += '<form data-form="arrivo" data-id="' + v.id + '" novalidate>' +
     (generico ? diCosa : '<p class="hint" style="margin:14px 2px 0">Di cosa: <b>' + esc(pag) + '</b></p>') +
-    campo('importo', 'Quanto?', testo('importo', 'importo', v.importo != null ? numIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 84,20"')) +
+    campo('importo', 'Quanto?', testo('importo', 'importo', v.importo != null ? importoIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 84,20"')) +
     campoData('scadenza', 'scadenza', 'Quando scade?', v.importo != null || a.tipo !== 'notifica' ? v.prossima : '') +
     (v.domiciliato ? addebito : '') +
     altreOpzioni((generico ? '' : diCosa) + (v.domiciliato ? '' : addebito), generico ? 'Si paga da solo?' : 'Cambia il tipo, addebito in banca') +
@@ -8891,7 +8940,9 @@ moduli.arrivo = async form => {
   if (!v) return;
   const fd = new FormData(form);
   const scad = String(fd.get('scadenza') || '');
-  const importo = numero(fd.get('importo'));
+  const imp = leggiImporto(fd);
+  if (!imp) return;
+  const importo = imp.n;
   if (!dataValida(scad)) { errore('err-scadenza', 'Scrivi quando scade.'); return; }
   const pag = String(fd.get('pag') || 'Fornitore');
   const breve = nomeBreve(v.auto.fornitore);
@@ -9125,8 +9176,179 @@ const VISTE = {
 };
 
 let ultimaRotta = '';
+/* ------------------------------------------------ bozze dei moduli (1.8.5) */
+// Un modulo lasciato a metà non si perde più: si tocca «Casa» per sbaglio, squilla il telefono e scatta il
+// blocco, l'iPhone chiude l'app… Prima spariva tutto senza dirlo. Adesso:
+//  - se si va via, un messaggio dice che non è salvato e offre «Riprendi»;
+//  - tornando su quel modulo, in cima c'è «Avevi iniziato a scrivere qui» con «Riprendi» e «Butta via»;
+//  - se la pagina si ridisegna da sola (blocco, novità degli altri telefoni), quello che c'era torna al suo posto.
+// Niente si salva da solo tra i dati: una bozza resta una bozza finché qualcuno non preme «Salva».
+// Dove sta: solo su questo telefono, insieme agli altri dati dell'app (archivio «kv», nessun cambio di struttura),
+// mai inviata agli altri telefoni né messa nelle copie. È di chi l'ha scritta e dopo due giorni si cancella.
+// Le pagine «solo per me» non si scrivono sul telefono: restano in memoria finché l'app è aperta. Anche le foto.
+const MODULI_BOZZA = ['consegna', 'voce', 'segna', 'fatto', 'ospite-info', 'ospite', 'farmaco', 'nondato', 'visita', 'esito', 'misura',
+  'avviso-pagamento', 'spesa-fatta', 'lavanderia', 'guasto', 'trasporto', 'nota', 'doc', 'arrivo', 'mio'];
+const BOZZA_SOLO_MEMORIA = ['mio'];
+const BOZZA_MAI = ['conferma', 'conferma_gia'];   // «ho controllato» si deve toccare ogni volta
+const BOZZA_DURA = 48 * 3600 * 1000, MAX_BOZZE = 12;
+// rimetti: { k, b } da riscrivere appena il modulo ricompare; annulla: si è toccato «Annulla», non la freccia
+const BOZZE = { mem: new Map(), rimetti: null, annulla: false, timer: null };
+const formBozza = () => [...document.querySelectorAll('#app form[data-form]')].find(f => MODULI_BOZZA.includes(f.dataset.form)) || null;
+const chiaveBozza = form => utente() + '|' + form.dataset.form + '|' + location.hash;
+// Quello che c'è scritto nel modulo. null se non c'è niente che valga la pena tenere (solo una scelta toccata, o niente).
+function leggiBozza(form) {
+  const visti = {}, campi = [];
+  let scritto = false;
+  for (const e of form.elements) {
+    if (!e.name || BOZZA_MAI.includes(e.name) || ['hidden', 'file', 'submit', 'button', 'password'].includes(e.type)) continue;
+    const i = visti[e.name] = e.name in visti ? visti[e.name] + 1 : 0;
+    const spunta = e.type === 'radio' || e.type === 'checkbox';
+    const v = spunta ? e.checked : e.value;
+    let c;   // cambiato da chi scrive, rispetto a com'era la pagina appena aperta
+    if (spunta) c = e.checked !== e.defaultChecked;
+    else if (e.tagName === 'SELECT') { const d = [...e.options].find(o => o.defaultSelected) || e.options[0]; c = !!d && d.value !== e.value; }
+    else { c = e.value !== e.defaultValue; if (c && e.type !== 'date' && e.type !== 'time') scritto = true; }
+    if (spunta ? (c || v) : (c || e.type === 'date' || e.type === 'time')) campi.push({ n: e.name, i, v, c });
+  }
+  const doc = form.dataset.form === 'doc';
+  const file = doc ? null : fileScelto(form);
+  const pagine = doc ? PAGINE.slice() : [];
+  if (!scritto && !file && !pagine.length) return null;
+  return { form: form.dataset.form, hash: location.hash, quando: Date.now(), campi, scritto, foto: file || pagine.length ? 1 : 0, file, pagine };
+}
+function bozzeSulTelefono() {
+  const ora = Date.now(), tutte = S.kv.bozze || {};
+  return Object.fromEntries(Object.entries(tutte).filter(([, b]) => b && ora - b.quando < BOZZA_DURA && b.quando <= ora + 60000).sort((a, b) => b[1].quando - a[1].quando).slice(0, MAX_BOZZE));
+}
+const trovaBozza = k => BOZZE.mem.get(k) || bozzeSulTelefono()[k] || null;
+function mettiBozza(k, b) {
+  BOZZE.mem.set(k, b);
+  if (BOZZA_SOLO_MEMORIA.includes(b.form) || !b.scritto) return;
+  const { file, pagine, ...resto } = b;
+  setKV('bozze', Object.assign(bozzeSulTelefono(), { [k]: resto })).catch(() => {});
+}
+function togliBozza(k) {
+  BOZZE.mem.delete(k);
+  if (!S.kv.bozze || !(k in S.kv.bozze)) return;
+  const t = bozzeSulTelefono();
+  delete t[k];
+  setKV('bozze', t).catch(() => {});
+}
+const moduloSalvato = form => form.dataset.occupato === '1' && quantiSalvati > (form.__salvati || 0);
+// Prima che la pagina cambi (la chiama render): mette da parte il modulo che c'è. Se chi scrive se ne sta andando
+// senza salvare, restituisce cosa dirgli. form.__mia: la bozza di questa pagina l'ha scritta (o ripresa) questo modulo;
+// una bozza di prima, ancora da «Riprendere», non si tocca finché non si scrive altro.
+function tieniBozza() {
+  clearTimeout(BOZZE.timer);
+  const form = formBozza(), k = form && form.__bozza;
+  if (!k) return null;
+  if (moduloSalvato(form)) { togliBozza(k); return null; }
+  const b = leggiBozza(form);
+  if (!b) { if (form.__mia) togliBozza(k); return null; }   // ha cancellato quello che aveva scritto
+  b.hash = form.__hash;
+  if (BOZZE.annulla) { togliBozza(k); return { k, b, annullato: true }; }   // si butta, ma per qualche secondo si può ripensare
+  mettiBozza(k, b);
+  if (bloccato || !accessoFatto() || location.hash === form.__hash) { BOZZE.rimetti = { k, b, blocco: bloccato }; return null; }
+  return { k, b };
+}
+// Dopo che la pagina è disegnata: rimette quello che c'era, oppure lo propone.
+function bozzaDopoRender(via) {
+  const form = accessoFatto() && !bloccato ? formBozza() : null, da = BOZZE.rimetti;
+  if (da && accessoFatto() && !bloccato && (form || location.hash !== da.b.hash)) BOZZE.rimetti = null;
+  if (form) {
+    const k = form.__bozza = chiaveBozza(form);
+    form.__hash = location.hash;
+    form.__salvati = quantiSalvati;
+    const b = da && da.k === k ? da.b : trovaBozza(k);
+    if (da && da.k === k) {
+      rimettiBozza(form, b);
+      if (da.blocco) avvisa('Ho rimesso quello che stavi scrivendo');
+    } else if (b && !EFFIE.daCompilare) {
+      form.insertAdjacentHTML('beforebegin', '<div class="banner amber" id="bozza-qui">' + ic('edit', 20) + '<div style="flex:1;min-width:0"><b>Avevi iniziato a scrivere qui</b> ' + esc(quandoBozza(b.quando)) + ', senza salvare.' +
+        (b.foto && !b.file && !(b.pagine || []).length ? ' La foto va rifatta.' : '') +
+        '<div class="two" style="margin-top:10px"><button type="button" class="btn btn-sm btn-primary" data-action="bozza-riprendi">Riprendi</button><button type="button" class="btn btn-sm" data-action="bozza-butta">Butta via</button></div></div></div>');
+    }
+  }
+  if (!via || !accessoFatto() || Date.now() - toastDa < 400) return;   // un altro messaggio appena comparso vale di più
+  avvisa(via.annullato ? 'Chiuso senza salvare' : 'Non è salvato: l\'ho messo da parte', () => { BOZZE.rimetti = { k: via.k, b: via.b }; vai(via.b.hash); }, 'Riprendi');
+}
+function quandoBozza(ms) {
+  const d = new Date(ms), g = iso(d), n = giorniTra(g, oggi());
+  return (n === 0 ? 'oggi' : n === 1 ? 'ieri' : fmtGiorno(g).toLowerCase()) + ' alle ' + fmtOra(pad(d.getHours()) + ':' + pad(d.getMinutes()));
+}
+// Riscrive nel modulo quello che c'era. In una modifica si rimette solo quello che era stato cambiato: se intanto un
+// collega ha corretto altro, la sua correzione resta. In un modulo nuovo si rimettono anche giorno e ora di allora.
+function rimettiBozza(form, b) {
+  const nuovo = !form.dataset.id;
+  const campo = c => [...form.elements].filter(e => e.name === c.n)[c.i];
+  const cambia = (e, ...tipi) => tipi.forEach(t => e.dispatchEvent(new Event(t, { bubbles: true })));
+  const apri = e => { const d = e.closest('details'); if (d) d.open = true; };
+  const usati = b.campi.filter(c => c.c || nuovo);
+  // prima le scelte (alcune cambiano le caselle che seguono), poi quello che è scritto
+  for (const c of usati.filter(c => typeof c.v === 'boolean')) {
+    const e = campo(c);
+    if (!e || e.checked === c.v || (e.type === 'radio' && !c.v)) continue;
+    e.checked = c.v;
+    const lab = e.closest('label');
+    if (lab) lab.classList.remove('in-piu');
+    cambia(e, 'change'); apri(e);
+  }
+  if (form.dataset.form === 'misura') {
+    const righe = Math.max(0, ...usati.filter(c => ['max', 'min', 'valore'].includes(c.n)).map(c => c.i)) + 1;
+    for (let n = form.querySelectorAll('#box-letture .lettura').length; n < righe; n++) azioni['altra-lettura']();
+  }
+  for (const c of usati.filter(c => typeof c.v !== 'boolean')) {
+    const e = campo(c);
+    if (!e || e.value === c.v || (e.tagName === 'SELECT' && ![...e.options].some(o => o.value === c.v))) continue;
+    e.value = c.v;
+    cambia(e, 'input', 'change');
+    if (c.c || e.value !== e.defaultValue) apri(e);
+    const rapide = e.closest('.campo-data');
+    if (rapide) rapide.querySelectorAll('.rapide button').forEach(x => x.classList.toggle('on', dataRapida(x.dataset.g) === e.value));
+  }
+  if ((b.pagine || []).length && form.dataset.form === 'doc') {
+    PAGINE = b.pagine.slice();
+    const box = form.querySelector('#box-pagine');
+    if (box) box.innerHTML = htmlBoxPagine();
+  } else if (b.file) {
+    fileInSospeso = b.file;
+    form.querySelectorAll('[data-nomefile]').forEach(el => { el.textContent = 'La foto di prima: ' + b.file.name; });
+  }
+  if (document.activeElement && form.contains(document.activeElement)) document.activeElement.blur();
+  formSporco = true;    // un aggiornamento dagli altri telefoni non deve cancellarlo
+  form.__mia = true;
+}
+azioni['bozza-riprendi'] = () => {
+  const form = formBozza(), b = form && trovaBozza(form.__bozza), qui = document.getElementById('bozza-qui');
+  if (qui) qui.remove();
+  if (b) { rimettiBozza(form, b); avvisa('Ecco quello che avevi scritto: controlla e salva'); }
+};
+azioni['bozza-butta'] = () => {
+  const form = formBozza(), qui = document.getElementById('bozza-qui');
+  if (qui) qui.remove();
+  if (form) togliBozza(form.__bozza);
+};
+// Mentre si scrive, ogni tanto la bozza va sul telefono: se l'iPhone chiude l'app, si ritrova.
+function segnaBozza(subito) {
+  clearTimeout(BOZZE.timer);
+  const f = () => {
+    const form = formBozza();
+    if (!form || !form.__bozza || form.dataset.occupato === '1' || form.__hash !== location.hash) return;
+    const b = leggiBozza(form);
+    if (b) { form.__mia = true; mettiBozza(form.__bozza, b); } else if (form.__mia) togliBozza(form.__bozza);
+  };
+  if (subito) f(); else BOZZE.timer = setTimeout(f, 700);
+}
+['input', 'change'].forEach(t => document.addEventListener(t, e => {
+  const form = e.target && e.target.closest && e.target.closest('form[data-form]');
+  if (form && form.__bozza) segnaBozza();
+}));
+document.addEventListener('visibilitychange', () => { if (document.hidden) segnaBozza(true); });
+window.addEventListener('pagehide', () => segnaBozza(true));
+
 let formSporco = false;   // qualcuno sta scrivendo: non ridisegnare sotto le dita
 function render() {
+  const bozza = tieniBozza();
   const eraSporco = formSporco;
   formSporco = false;
   urlAperti.forEach(u => URL.revokeObjectURL(u));
@@ -9171,6 +9393,7 @@ function render() {
   const c = document.getElementById('cerca');
   if (c && SY_CERCA[location.hash.split('?')[0]]) { c.value = SY_CERCA[location.hash.split('?')[0]]; filtraRicerca(c.value); }
   if (accessoFatto() && !bloccato && chiaveMia()) aggiornaMiei();
+  bozzaDopoRender(bozza);
   if (EFFIE.daCompilare) effieDopoRender();
 }
 const SY_CERCA = {};
@@ -9229,7 +9452,8 @@ function filtraRicerca(t) {
   const parole = semplifica(t).split(/\s+/).filter(Boolean);
   let visibili = 0;
   document.querySelectorAll('[data-cerca]').forEach(el => {
-    const ok = parole.every(p => el.dataset.cerca.includes(p));
+    const c = el.dataset.cerca, senzaPunti = c.replace(/(\d)\.(?=\d{3}(\D|$))/g, '$1');   // «1250» trova anche «1.250,00»
+    const ok = parole.every(p => c.includes(p) || senzaPunti.includes(p));
     el.classList.toggle('hidden', !ok);
     if (ok) visibili++;
   });
@@ -9348,12 +9572,15 @@ document.addEventListener('submit', async e => {
   const f = moduli[form.dataset.form];
   if (!f) return;
   form.dataset.occupato = '1';
-  try { await f(form, e); } catch (err) { console.error(err); avvisa('Qualcosa non ha funzionato: riprova'); }
+  form.__salvati = quantiSalvati;
+  try { await f(form, e); if (form.__bozza && moduloSalvato(form)) togliBozza(form.__bozza); } catch (err) { console.error(err); avvisa('Qualcosa non ha funzionato: riprova'); }
   finally { delete form.dataset.occupato; }
 });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.closest('form[data-form]') && t.id !== 'cerca') formSporco = true;
+  // 1.8.5: un messaggio scritto a metà si ritrova tornando nella chat (solo in memoria, finché l'app è aperta)
+  if (t.name === 'testo' && t.closest('.scrivi')) SCRITTI_CHAT[utente() + '|' + convAperta()] = t.value;
   if (t.name === 'testo' && t.closest('.scrivi')) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; misuraScrivi(); }
   if (t.id === 'cerca') { SY_CERCA[location.hash.split('?')[0]] = t.value; filtraRicerca(t.value); return; }
   if (t.closest('#box-letture')) aggiornaMedia();
@@ -9443,7 +9670,11 @@ document.addEventListener('drop', e => {
 /* pulsanti + e − dei contatori */
 azioni.piu = el => { const i = document.getElementById(el.dataset.per); if (i) i.value = Math.max(0, (parseInt(i.value, 10) || 0) + 1); };
 azioni.meno = el => { const i = document.getElementById(el.dataset.per); if (i) i.value = Math.max(0, (parseInt(i.value, 10) || 0) - 1); };
-azioni.indietro = () => indietro();
+// «Annulla» in fondo a un modulo vuol dire «non lo voglio»; la freccia in alto vuol dire solo «torno indietro» (1.8.5)
+azioni.indietro = el => {
+  BOZZE.annulla = !!(el && el.closest('form') && !el.classList.contains('indietro'));
+  try { indietro(); } finally { BOZZE.annulla = false; }
+};
 
 /* ==================================================== dati di esempio */
 // Tutto inventato: serve solo a vedere come funziona l'app.
@@ -9567,6 +9798,8 @@ async function caricaEsempio() {
   // Si chiede al telefono di non cancellare mai l'archivio dell'app quando la memoria si riempie.
   try { if (persistente && navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) { /* non supportato */ }
   await carica();
+  // le bozze dei moduli più vecchie di due giorni si cancellano dal telefono (1.8.5)
+  if (S.kv.bozze && Object.keys(S.kv.bozze).length !== Object.keys(bozzeSulTelefono()).length) await setKV('bozze', bozzeSulTelefono());
   bloccato = protetto();
   render();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

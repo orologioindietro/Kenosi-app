@@ -93,6 +93,8 @@ jobs:
         run: python tests/prova_18.py
       - name: Effie, parole che somigliano ai nomi e pagine «solo per me» (1.8.4)
         run: python tests/prova_184.py
+      - name: Moduli lasciati a metà, registro, importi e nomi (1.8.5)
+        run: python tests/prova_185.py
       - name: Pubblicazione del servizio con un Cloudflare finto (1.8.2)
         run: node --no-warnings tests/prova_pubblica.mjs
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)

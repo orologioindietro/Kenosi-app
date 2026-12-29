@@ -34,6 +34,7 @@ python tests/prova_172.py                                      # 1.7.2: document
 python tests/prova_173.py                                      # 1.7.3: più misurazioni di fila (pressione con caselle Massima/Minima), media calcolata e salvata con le singole, arrotondamenti, «Togli», massimo 5, testo grande 390/320
 python tests/prova_18.py                                       # 1.8: Effie con un Claude FINTO (porta 8799) e il servizio locale (8797/8798): nessun nome di ospite esce dal telefono, schede da confermare, errori, testo grande
 python tests/prova_184.py                                      # 1.8.4: Effie (Claude FINTO 8813, servizio 8811/8812): «diario» non diventa «Dario», i nomi battuti male restano nascosti; le pagine «solo per me» con la parola segreta
+python tests/prova_185.py                                      # 1.8.5: i moduli lasciati a metà si riprendono; registro della terapia senza spunta su quello che è più tardi; importi scritti male; tutti gli account tra chi accompagna
 node tests/prova_pubblica.mjs                                  # 1.8.2: lo script che pubblica il servizio, con un Cloudflare FINTO: il registro pubblico non mostra chiavi, identificativi, email, numeri di telefoni né orari
 ```
 
