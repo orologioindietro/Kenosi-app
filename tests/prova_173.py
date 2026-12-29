@@ -124,6 +124,9 @@ with sync_playwright() as p:
     assert 'massima e la minima' in pg.inner_text('#err-valore') and ultima(pg, gid, 'pressione')['n'] == n0
     bene('una misurazione in più lasciata vuota non conta; una scritta a metà (solo la massima) viene segnalata')
 
+    # (dalla 1.8.5 quello che si stava scrivendo non si perde: per ripartire da un modulo vuoto serve «Annulla»)
+    pg.click('form[data-form=misura] button:has-text("Annulla")'); pg.wait_for_timeout(400)
+
     # 5. «Togli», al massimo 5, cambio di tipo
     vai(pg, '#/misura?ospite=' + gid + '&tipo=pressione')
     for i in range(4): altra(pg)

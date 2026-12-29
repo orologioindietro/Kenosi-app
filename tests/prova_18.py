@@ -370,7 +370,7 @@ try:
         q.goto('http://localhost:8770/nuova/index.html'); q.wait_for_timeout(700)
         q.click('button[data-action=acc-esempio]'); q.wait_for_timeout(1200)
         vai(q, '#/effie')
-        assert 'collegata agli altri telefoni' in q.inner_text('main') and q.locator('form[data-form=effie]').count() == 0
+        assert 'questo telefono sia collegato agli altri' in q.inner_text('main') and q.locator('main a[href="#/collega"]').count() == 1 and q.locator('form[data-form=effie]').count() == 0
         assert not q.errs, q.errs
         bene('su un telefono non collegato Effie spiega come fare, senza modulo')
 
