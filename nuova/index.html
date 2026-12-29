@@ -2287,13 +2287,17 @@ function coseDiOggi() {
   if (inAttesa.length) cose.push({ titolo: 'Medicine ordinate, non ancora arrivate', meta: inAttesa.slice(0, 3).map(f => f.nome + ' (ordinato ' + fmt(f.ordinatoIl) + ')').join(', ') + (inAttesa.length > 3 ? '…' : ''),
     azione: { href: '#/servizio/' + ((servizioDiTipo('farmacia') || {}).id || ''), testo: 'Apri', tipo: 'p' }, icona: 'pill', cls: 'amber' });
   const arrivi = coseArrivi();
-  const daPosta = arrivi.filter(c => c.href && c.href.indexOf('#/arrivo/') === 0);
+  // le mail dei medici restano una per una (fino a tre): in mezzo a «5 cose arrivate per posta» non si noterebbero
+  const mail = arrivi.filter(c => c.mail), poche = mail.length <= 3;
+  if (poche) cose.push(...mail);
+  else cose.push({ icona: 'mail', titolo: mail.length + ' mail dei medici da leggere', meta: [...new Set(mail.map(c => c.mittente))].slice(0, 3).join(', '), href: '#/scadenze?vista=posta', freccia: true, cls: 'amber' });
+  const daPosta = arrivi.filter(c => !c.mail && c.href && c.href.indexOf('#/arrivo/') === 0);
   if (daPosta.length > 2) {
     const sol = daPosta.filter(c => c.cls === 'rust').length;
     cose.push({ icona: 'mail', titolo: plur(daPosta.length, 'cosa arrivata', 'cose arrivate') + ' per posta', meta: 'Fatture e PEC da controllare' + (sol ? ' · ' + plur(sol, 'sollecito', 'solleciti') : ''),
       href: '#/scadenze?vista=posta', freccia: true, cls: sol ? 'rust' : 'amber' });
-    cose.push(...arrivi.filter(c => !daPosta.includes(c)));
-  } else cose.push(...arrivi);
+    cose.push(...arrivi.filter(c => !c.mail && !daPosta.includes(c)));
+  } else cose.push(...arrivi.filter(c => !c.mail));
   const adesso = cose.filter(c => !c.ora || c.ora <= ora);
   const dopo = cose.filter(c => c.ora && c.ora > ora).sort((a, b) => a.ora.localeCompare(b.ora));
   // prima le medicine in ritardo, poi le altre cose in ritardo, poi le medicine, poi il resto
@@ -2778,7 +2782,7 @@ function contenutoPosta() {
     (prova ? '<button class="btn btn-sm" data-action="prova-togli">Togli gli esempi</button>' : '<button class="btn btn-sm btn-primary" data-action="prova-arrivi">' + ic('mail', 20) + ' Fammi vedere</button>') + '</div>';
   h += '<div class="box" style="margin-top:16px"><h3>Come funziona</h3><ol class="passi"><li><span>Le bollette e le fatture arrivano come sempre nella posta della cooperativa, anche quelle di Tieni il Conto. Nella posta non si cancella e non si sposta niente.</span></li>' +
     '<li><span>Le fatture elettroniche sono sicure: entrano da sole tra le Scadenze. Anche quelle della lavanderia (coopsocialelibera@gmail.com), che finiscono pure in Casa → Lavanderia.</span></li>' +
-    '<li><span>Le PEC inoltrate alla posta della cooperativa si leggono qui: l\'app riconosce i solleciti e li mette in rosso in Oggi.</span></li><li><span>Gli avvisi scritti nel testo dell\'email li controllate qui, con «Aggiungi» o «Non serve».</span></li></ol></div>';
+    '<li><span>Le PEC inoltrate alla posta della cooperativa si leggono qui: l\'app riconosce i solleciti e li mette in rosso in Oggi.</span></li><li><span>Le mail dei medici compaiono in Oggi: si leggono qui e si segna «Letta». Le ricette si abbinano da sole all\'ospite.</span></li><li><span>Gli avvisi scritti nel testo dell\'email li controllate qui, con «Aggiungi» o «Non serve».</span></li></ol></div>';
   return h;
 }
 function calendario(eventi) {
@@ -7298,11 +7302,22 @@ azioni['drive-scollega'] = async () => {
   DR.stato = null;
   render();
 };
+// I medici scritti nelle schede degli ospiti, nelle medicine e nelle ricette: solo le parole del nome, senza accenti.
+function cognomiMedici() {
+  const m = new Map();
+  const uno = t => { if (/\(esempio\)/i.test(t || '')) return; const w = effieNomiDi(t).slice(0, 4); if (w.length) m.set(w.slice().sort().join(' '), w); };
+  for (const o of S.ospiti) if (o.attivo !== false) uno(o.medico);
+  for (const f of S.farmaci) uno(f.medico);
+  for (const v of S.voci) if (v.ricetta) uno(v.ricetta.medico);
+  return [...m.values()].slice(0, 30);
+}
 // Il codice degli script (Drive, posta) si copia dall'app: quello della posta con la chiave già dentro.
 async function testoScript(file) {
   const r = await fetch('../servizio/' + file, { cache: 'no-store' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   let t = await r.text();
+  // 1.8.6: i cognomi dei medici scritti nell'app, per riconoscere le loro mail. Nel repository, che è pubblico, non ci sono.
+  if (file === 'Kenosis-fatture.gs') t = t.replace('const MEDICI = [];', 'const MEDICI = ' + JSON.stringify(cognomiMedici()) + ';');
   if (file === 'Kenosis-fatture.gs' && confArrivi()) t = t.replace("const CHIAVE = 'INCOLLA-QUI-LA-CHIAVE';", "const CHIAVE = '" + codiceArrivi(confArrivi()) + "';");
   return t;
 }
@@ -7517,7 +7532,7 @@ const COME = {
     '<li><span>Sul computer apri <b>script.google.com</b> con <b>cs.effata@gmail.com</b> e apri lo script di Kenosis.</span></li>' +
     '<li><span>Seleziona tutto il codice (Ctrl+A), cancellalo e incolla quello nuovo (bottone qui sotto: ha già la chiave dentro). Salva.</span></li>' +
     '<li><span>Per leggere le <b>bollette in PDF</b>: a sinistra, accanto a <b>Servizi</b>, premi <b>+</b> → <b>Drive API</b> → <b>Aggiungi</b>. Se c\'è già, vai avanti.</span></li>' +
-    '<li><span>In alto scegli <b>avvia</b> → <b>Esegui</b>. Se Google chiede i permessi, consenti. Rilegge gli ultimi 10 giorni: le bollette saltate compaiono qui.</span></li></ol>',
+    '<li><span>In alto scegli <b>avvia</b> → <b>Esegui</b>. Se Google chiede i permessi, consenti. Rilegge gli ultimi 10 giorni: le bollette e le mail dei medici saltate compaiono in Oggi.</span></li></ol>',
   pec: '<p>Le PEC non si leggono da sole: ogni casella PEC va <b>inoltrata</b> alla posta della cooperativa (cs.effata@gmail.com), una volta sola. La PEC vera resta nella sua casella.</p><ol class="passi">' +
     '<li><span><b>PEC Aruba</b> (indirizzi …@pec.it): entra in <b>webmail.pec.it</b> → Impostazioni → <b>Inoltro</b> → «Inoltra i messaggi in arrivo a» → cs.effata@gmail.com → tieni una copia → Salva.</span></li>' +
     '<li><span><b>Legalmail</b> (…@legalmail.it): entra nella webmail Legalmail → Impostazioni → <b>Filtri e inoltro</b> → inoltro verso cs.effata@gmail.com → Salva.</span></li>' +
@@ -8446,7 +8461,7 @@ function difettoScript() {
   return /pdf no/.test(info) ? 'pdf' : '';
 }
 const AVVISO_SCRIPT = {
-  vecchio: '<b>Lo script della posta è una versione vecchia:</b> può perdere delle bollette. Lo aggiorna Vincenzo dal computer: <a href="#/collegamenti?c=posta">ecco come</a>.',
+  vecchio: '<b>Lo script della posta è una versione vecchia:</b> può perdere delle bollette e le mail dei medici. Lo aggiorna Vincenzo dal computer: <a href="#/collegamenti?c=posta">ecco come</a>.',
   pdf: '<b>Lo script non sa aprire i PDF:</b> le bollette arrivano, ma importo e scadenza vanno scritti a mano. Lo sistema Vincenzo dal computer: <a href="#/collegamenti?c=posta">ecco come</a>.'
 };
 const eAuto = v => !!(v && v.auto);
@@ -8609,6 +8624,7 @@ const mancaDaLeggere = v => [v.importo == null ? 'importo' : null, v.auto.senzaS
 async function applicaArrivo(d, id) {
   if (!d || d.v !== 1 || !ID_OK_ARRIVO.test(id) || voce(id)) return false;
   if (d.tipo === 'pec') return applicaPec(d, id);
+  if (d.tipo === 'mail') return applicaMail(d, id);
   if (d.tipo === 'ricetta') return applicaRicetta(d, id);
   const auto = {
     tipo: d.tipo, fonte: d.fonte, attendibile: !!d.attendibile, fornitore: String(d.fornitore || '').slice(0, 120), piva: d.piva || '',
@@ -8744,6 +8760,12 @@ function coseArrivi() {
         href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: 'Apri', tipo: 'p' }, icona: 'mail', cls: sol ? 'rust' : 'amber', mittente: nomeBreve(p.auto.fornitore) });
       continue;
     }
+    if (p.auto.tipo === 'mail') {
+      const da = nomeBreve(p.auto.fornitore);
+      cose.push({ titolo: 'Mail da ' + da, meta: p.auto.oggetto || 'senza oggetto', href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: 'Leggi', tipo: 'p' },
+        icona: 'mail', cls: 'amber', mittente: da, mail: true });
+      continue;
+    }
     const nota = p.auto.tipo === 'nota';
     if (p.auto.daLeggere) {
       const manca = mancaDaLeggere(p);
@@ -8812,6 +8834,37 @@ async function applicaPec(d, id) {
     creato: adesso(), da: 'Arrivo automatico', auto, attiva: false, proposta: true
   });
   return true;
+}
+// ------------------------------------------------------------------ Le mail dei medici (1.8.6)
+// Una terapia, un certificato, una risposta: non sono ricette né bollette, si leggono e si segnano «Letta».
+async function applicaMail(d, id) {
+  if (d.ricevuto && Date.now() - Date.parse(d.ricevuto) > 10 * 864e5) return false;
+  const da = String(d.fornitore || nomeBreve(d.mittente) || 'il medico').slice(0, 120), oggetto = String(d.oggetto || '').slice(0, 200);
+  await salva('voci', {
+    id, nome: 'Mail — ' + (oggetto || da).slice(0, 90), ancora: null, pag: 'Altro', categoria: 'Salute ospiti', servizio: null, ospiteId: null,
+    prossima: oggi(), ric: null, responsabile: 'Entrambi', domiciliato: false, avviso: 0, chiusura: 'fatto', importo: null, note: null,
+    creato: adesso(), da: 'Arrivo automatico', attiva: false, proposta: true,
+    auto: {
+      tipo: 'mail', fonte: 'email', attendibile: false, fornitore: da, piva: '', numero: '', data: String(d.ricevuto || '').slice(0, 10),
+      mittente: String(d.mittente || '').slice(0, 120), oggetto, ricevuto: d.ricevuto || adesso(), descrizione: '',
+      mail: { testo: String(d.testo || '').slice(0, 1600), allegati: (Array.isArray(d.allegati) ? d.allegati : []).slice(0, 8).map(x => String(x).slice(0, 100)) }
+    }
+  });
+  return true;
+}
+function vArrivoMail(v) {
+  const a = v.auto, m = a.mail || {}, fatto = !v.proposta;
+  let h = testata('È arrivata una mail', { indietro: true, sub: 'Da ' + nomeBreve(a.fornitore) }) + '<main class="pad">';
+  if (fatto) h += banner('green', 'Letta' + (a.lettaDa ? ' da ' + esc(a.lettaDa) : '') + (v.chiusaIl ? ' il ' + esc(fmtLungo(v.chiusaIl)) : '') + '.', 'check');
+  h += '<div class="card"><div class="kv"><span class="k">Da chi</span><span class="v">' + esc(nomeBreve(a.fornitore)) + '</span></div>' +
+    '<div class="kv"><span class="k">Oggetto</span><span class="v" style="font-weight:500">' + esc(a.oggetto || 'senza oggetto') + '</span></div>' +
+    '<div class="kv"><span class="k">Arrivata</span><span class="v">' + esc(fmtLungo(giornoDi(a.ricevuto))) + ' alle ' + esc(oraLoc(a.ricevuto)) + '</span></div>' +
+    (m.allegati && m.allegati.length ? '<div class="kv"><span class="k">Allegati</span><span class="v" style="font-weight:500">' + m.allegati.map(esc).join('<br>') + '</span></div>' : '') + '</div>';
+  h += '<div class="box" style="margin-top:16px"><h3>Cosa dice</h3><p class="testo-pec">' + esc(m.testo || 'La mail non ha testo: guarda gli allegati.') + '</p></div>';
+  h += '<p class="hint">Per rispondere' + (m.allegati && m.allegati.length ? ' o aprire gli allegati' : '') + ' vai nella posta della cooperativa (cs.effata@gmail.com).</p>';
+  if (!fatto) h += '<div class="actions"><button class="btn btn-primary" data-action="arrivo-scarta" data-id="' + v.id + '">' + ic('check', 21, 2.6) + ' Letta</button>' +
+    '<a class="btn" href="#/aggiungi">' + ic('plus', 21, 2.4) + ' Aggiungi qualcosa nell\'app</a></div>';
+  return h + '</main>' + barra('');
 }
 // ------------------------------------------------------------------ Ricette (1.7)
 // Arrivano dalla posta del medico («Notifica avvenuto invio Promemoria»): numero (NRE), data e solo le prime
@@ -8954,6 +9007,7 @@ function vArrivo(id) {
   const v = voce(id);
   if (!v || !v.auto) return nonTrovato();
   if (v.auto.tipo === 'pec') return vArrivoPec(v);
+  if (v.auto.tipo === 'mail') return vArrivoMail(v);
   const a = v.auto;
   const nota = a.tipo === 'nota';
   const fatto = !v.proposta;
@@ -9033,10 +9087,11 @@ azioni['arrivo-scarta'] = async el => {
   if (!v) return;
   const prima = JSON.parse(JSON.stringify(v));
   Object.assign(v, { proposta: false, scartata: true, attiva: false, chiusaIl: oggi() });
+  if (v.auto.tipo === 'mail') v.auto = Object.assign({}, v.auto, { lettaDa: utente() });
   await salva('voci', v);
   dopoModifica();
   vai('#/oggi', true);
-  avvisa(v.auto.tipo === 'nota' ? 'Visto' : v.auto.tipo === 'pec' ? 'Segnata come letta' : 'Messo da parte', async () => { await salva('voci', prima); dopoModifica(); render(); });
+  avvisa(v.auto.tipo === 'nota' ? 'Visto' : v.auto.tipo === 'pec' || v.auto.tipo === 'mail' ? 'Segnata come letta' : 'Messo da parte', async () => { await salva('voci', prima); dopoModifica(); render(); });
 };
 
 /* ---------------------------------------------------------- chi ci manda le fatture */

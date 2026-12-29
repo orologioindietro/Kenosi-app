@@ -124,7 +124,7 @@ async function suPush(d) {
 function mostraGenerico(k, tag) {
   // il telefono non è riuscito a leggere i dettagli (senza rete, servizio lento, app mai aperta): almeno il motivo
   const t = { chat: [SEGNO.msg + ' Nuovo messaggio', 'Apri Kenosis per leggerlo.', './#/messaggi'], novita: [SEGNO.fatti + ' Un collega ha segnato qualcosa', 'Apri Kenosis per vedere cosa.', './'],
-    posta: [SEGNO.posta + ' Dalla posta: fattura o PEC', 'Apri Kenosis per controllarla.', './#/scadenze?vista=posta'], prova: [SEGNO.prova + ' Avviso di prova', 'È arrivato dal servizio: gli avvisi funzionano.', './'],
+    posta: [SEGNO.posta + ' Dalla posta: qualcosa da vedere', 'Apri Kenosis per controllarla.', './#/scadenze?vista=posta'], prova: [SEGNO.prova + ' Avviso di prova', 'È arrivato dal servizio: gli avvisi funzionano.', './'],
     promemoria: [SEGNO.poco + ' Promemoria', 'C\'è qualcosa in programma adesso: apri Kenosis.', './#/oggi'] }[k] || ['Novità in Kenosis', 'Apri l\'app per vederle.', './'];
   return self.registration.showNotification(t[0], { body: t[1], icon: '../icon-192.png', badge: '../icon-192.png', tag, data: { url: t[2] } });
 }
@@ -356,9 +356,9 @@ async function novitaDalServizio(db, rif, tipo) {
   if (posta.length) {
     const u = posta[posta.length - 1];
     const forn = (u.auto && (u.auto.fornitore || u.auto.oggetto)) || u.nome || '';
-    const pec = u.auto && u.auto.tipo === 'pec';
-    await mostraERicorda(db, 'posta', SEGNO.posta + ' ' + (posta.length === 1 ? (pec ? 'Arrivata una PEC' : u.auto && u.auto.daLeggere ? 'Arrivata una bolletta' : 'Arrivata una fattura') : 'Dalla posta: ' + plurale(posta.length, 'cosa nuova', 'cose nuove')), {
-      body: discreti ? 'Apri Kenosis per controllarla.' : posta.length === 1 ? [corto(forn, 60), u.importo != null ? euro(u.importo) : '', u.auto && u.auto.daLeggere ? 'da completare a mano' : 'da controllare'].filter(Boolean).join(' · ') : posta.slice(-4).map(x => corto((x.auto && x.auto.fornitore) || x.nome || '', 40) + (x.importo != null ? ' · ' + euro(x.importo) : '')).join('\n'),
+    const pec = u.auto && u.auto.tipo === 'pec', mail = u.auto && u.auto.tipo === 'mail';
+    await mostraERicorda(db, 'posta', SEGNO.posta + ' ' + (posta.length === 1 ? (mail ? (discreti ? 'Arrivata una mail' : 'Mail da ' + corto(forn, 40)) : pec ? 'Arrivata una PEC' : u.auto && u.auto.daLeggere ? 'Arrivata una bolletta' : 'Arrivata una fattura') : 'Dalla posta: ' + plurale(posta.length, 'cosa nuova', 'cose nuove')), {
+      body: discreti || (mail && posta.length === 1) ? 'Apri Kenosis per ' + (mail && posta.length === 1 ? 'leggerla.' : 'controllarla.') : posta.length === 1 ? [corto(forn, 60), u.importo != null ? euro(u.importo) : '', u.auto && u.auto.daLeggere ? 'da completare a mano' : 'da controllare'].filter(Boolean).join(' · ') : posta.slice(-4).map(x => corto((x.auto && x.auto.fornitore) || x.nome || '', 40) + (x.importo != null ? ' · ' + euro(x.importo) : '')).join('\n'),
       icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + u.id, data: { url: './#/scadenze?vista=posta' }
     });
     fatto = true;
@@ -371,7 +371,7 @@ async function novitaDalServizio(db, rif, tipo) {
     const n = r.ok ? (await r.json()).n || 0 : 0;
     if (n > 0) {
       await self.registration.showNotification(SEGNO.posta + ' ' + (n === 1 ? 'Dalla posta: una cosa nuova' : 'Dalla posta: ' + n + ' cose nuove'), {
-        body: 'Fattura o PEC: apri Kenosis per controllarla.',
+        body: 'Una fattura, una ricetta, una PEC o una mail del medico: apri Kenosis.',
         icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + n, data: { url: './#/scadenze?vista=posta' }
       });
       return true;
