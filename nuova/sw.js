@@ -4,7 +4,7 @@
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-nuova-v20';
+const CACHE = 'kenosis-nuova-v21';
 const FILE = ['./', './index.html', './effie.js', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -357,8 +357,8 @@ async function novitaDalServizio(db, rif, tipo) {
     const u = posta[posta.length - 1];
     const forn = (u.auto && (u.auto.fornitore || u.auto.oggetto)) || u.nome || '';
     const pec = u.auto && u.auto.tipo === 'pec';
-    await mostraERicorda(db, 'posta', SEGNO.posta + ' ' + (posta.length === 1 ? (pec ? 'Arrivata una PEC' : 'Arrivata una fattura') : 'Dalla posta: ' + plurale(posta.length, 'cosa nuova', 'cose nuove')), {
-      body: discreti ? 'Apri Kenosis per controllarla.' : posta.length === 1 ? [corto(forn, 60), u.importo != null ? euro(u.importo) : '', 'da controllare'].filter(Boolean).join(' · ') : posta.slice(-4).map(x => corto((x.auto && x.auto.fornitore) || x.nome || '', 40) + (x.importo != null ? ' · ' + euro(x.importo) : '')).join('\n'),
+    await mostraERicorda(db, 'posta', SEGNO.posta + ' ' + (posta.length === 1 ? (pec ? 'Arrivata una PEC' : u.auto && u.auto.daLeggere ? 'Arrivata una bolletta' : 'Arrivata una fattura') : 'Dalla posta: ' + plurale(posta.length, 'cosa nuova', 'cose nuove')), {
+      body: discreti ? 'Apri Kenosis per controllarla.' : posta.length === 1 ? [corto(forn, 60), u.importo != null ? euro(u.importo) : '', u.auto && u.auto.daLeggere ? 'da completare a mano' : 'da controllare'].filter(Boolean).join(' · ') : posta.slice(-4).map(x => corto((x.auto && x.auto.fornitore) || x.nome || '', 40) + (x.importo != null ? ' · ' + euro(x.importo) : '')).join('\n'),
       icon: '../icon-192.png', badge: '../icon-192.png', tag: 'kenosis-posta-' + u.id, data: { url: './#/scadenze?vista=posta' }
     });
     fatto = true;

@@ -741,6 +741,8 @@ nav.bottom a .num{position:absolute;top:-6px;left:calc(50% + 5px);min-width:19px
 .oggi-testa .kicker{margin:0 0 2px;font-size:15px;font-weight:600;color:var(--ink2);text-transform:none;letter-spacing:0}
 .oggi-testa h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
 .oggi-testa .dx{display:flex;gap:8px;align-items:center;flex:none;padding-bottom:2px}
+/* 1.8.6: sui telefoni più stretti (320) «Aggiungi» usciva dallo schermo */
+@media (max-width:345px){body:not(.grande) .oggi-testa .riga,body:not(.grande) .oggi-testa .dx{gap:6px}body:not(.grande) .oggi-testa h1{font-size:28px}body:not(.grande) .oggi-testa .dx .pill{padding-left:9px;padding-right:9px}}
 .tondo-piu{width:44px;height:44px;border-radius:22px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none}
 /* schede Adesso / Più tardi / Fatto: larghe quanto serve, il numero sempre dentro con il suo margine;
    se lo spazio non basta (320 px, testo grande) il numero va sotto la parola invece di uscire */
@@ -850,7 +852,7 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.8.5';
+const VERSIONE = '1.8.6';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
@@ -2756,7 +2758,8 @@ azioni['prova-togli'] = async () => {
 // 1.6: le cose da controllare sono raggruppate per mittente; il numero è lo stesso di Oggi e della scheda.
 function contenutoPosta() {
   if (collegato() && confArrivi() && !ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
-  let h = '<p class="hint" style="margin:0 4px 12px">Le bollette arrivano come sempre nella posta della cooperativa: l\'app le legge e le mette in ordine qui. ' + esc(statoScript()) + '.</p>';
+  let h = '<p class="hint" style="margin:0 4px 12px">Le bollette arrivano come sempre nella posta della cooperativa: l\'app le legge e le mette in ordine qui. ' + esc(statoScript()) + '.</p>' +
+    (collegato() && confArrivi() && difettoScript() ? banner('amber', AVVISO_SCRIPT[difettoScript()], 'warn') : '');
   // «Da controllare» conta le stesse cose di Oggi e Scadenze; le bollette che non sono arrivate stanno a parte
   const tutte = coseArrivi();
   const da = tutte.filter(c => c.href && c.href.indexOf('#/arrivo/') === 0);
@@ -7494,7 +7497,8 @@ function statoCollegamenti() {
     { k: 'avvisi', titolo: 'Avvisi su questo telefono', ok: perm === 'granted' && (installata() || !suIPhone()), stato: perm === 'granted' ? (installata() || !suIPhone() ? 'permesso dato' : 'apri l\'app dalla Home') : 'da attivare', href: '#/avvisi' },
     { k: 'servizio', titolo: 'Servizio degli avvisi', spiega: 'Fa suonare i telefoni all\'ora giusta', ok: AVV.versione >= 2 && cron, attesa: !AVV.caricato,
       stato: !collegato() ? '—' : !AVV.caricato ? 'controllo…' : AVV.errore === 'vecchio' || !(AVV.versione >= 2) ? 'da aggiornare' : cron ? 'aggiornato, orologio acceso' : 'orologio spento', href: '' },
-    { k: 'posta', titolo: 'Posta della cooperativa', spiega: 'Le fatture e le PEC entrano da sole', ok: posta != null && posta < 3, stato: !confArrivi() ? 'da accendere' : posta == null ? 'lo script non si è fatto sentire' : 'controllata ' + tempoFa(ARR.contatto.quando), href: '' },
+    { k: 'posta', titolo: 'Posta della cooperativa', spiega: 'Le fatture e le PEC entrano da sole', ok: posta != null && posta < 3 && !difettoScript(), attesa: !!confArrivi() && !ARR.tentato,
+      stato: !confArrivi() ? 'da accendere' : posta == null ? (ARR.tentato && !ARR.inCorso ? 'lo script non si è fatto sentire' : 'controllo…') : posta < 3 && difettoScript() ? { vecchio: 'script da aggiornare', pdf: 'non apre i PDF' }[difettoScript()] : 'controllata ' + tempoFa(ARR.contatto.quando), href: '' },
     { k: 'pec', titolo: 'PEC', ok: !!pecUltima, neutro: !pecUltima, stato: pecUltima ? 'ultima arrivata ' + fmt(giornoDi(pecUltima)) : 'nessuna ancora', href: '' },
     { k: 'drive', titolo: 'Archivio sul Drive', spiega: 'Foto e documenti grandi', ok: !!dc, stato: dc ? 'collegato' : 'da collegare', href: '#/drive' },
     { k: 'copie', titolo: 'Copie automatiche', spiega: 'Ogni notte, tenute 7 giorni', ok: !!AVV.copia && giorniTra(AVV.copia, oggi()) <= 1, attesa: !AVV.caricato, neutro: !AVV.copia,
@@ -7509,10 +7513,11 @@ const COME = {
     '<li><span>Nei permessi aggiungi una riga: <b>Account · D1 · Modifica</b>. Poi «Continua al riepilogo» → «Crea token» → <b>copia il token</b>.</span></li>' +
     '<li><span>Su <b>github.com/orologioindietro/Kenosi-app</b> → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>. Nome: <b>CLOUDFLARE_API_TOKEN</b>. Incolla il token → «Add secret».</span></li>' +
     '<li><span>Sempre su GitHub: <b>Actions</b> → «Servizio Cloudflare» → <b>Run workflow</b>. Dopo un minuto qui diventa verde.</span></li></ol>',
-  posta: '<p>Lo script sulla Gmail della cooperativa va aggiornato una volta, per leggere anche la lavanderia e le PEC.</p><ol class="passi">' +
+  posta: '<p>Lo script sulla Gmail della cooperativa <b>non si aggiorna da solo</b>: quando qui c\'è scritto «script da aggiornare», si incolla quello nuovo. Ci vogliono cinque minuti, dal computer.</p><ol class="passi">' +
     '<li><span>Sul computer apri <b>script.google.com</b> con <b>cs.effata@gmail.com</b> e apri lo script di Kenosis.</span></li>' +
     '<li><span>Seleziona tutto il codice (Ctrl+A), cancellalo e incolla quello nuovo (bottone qui sotto: ha già la chiave dentro). Salva.</span></li>' +
-    '<li><span>In alto scegli <b>avvia</b> → <b>Esegui</b>. La prima volta rilegge le fatture della lavanderia e le PEC degli ultimi mesi.</span></li></ol>',
+    '<li><span>Per leggere le <b>bollette in PDF</b>: a sinistra, accanto a <b>Servizi</b>, premi <b>+</b> → <b>Drive API</b> → <b>Aggiungi</b>. Se c\'è già, vai avanti.</span></li>' +
+    '<li><span>In alto scegli <b>avvia</b> → <b>Esegui</b>. Se Google chiede i permessi, consenti. Rilegge gli ultimi 10 giorni: le bollette saltate compaiono qui.</span></li></ol>',
   pec: '<p>Le PEC non si leggono da sole: ogni casella PEC va <b>inoltrata</b> alla posta della cooperativa (cs.effata@gmail.com), una volta sola. La PEC vera resta nella sua casella.</p><ol class="passi">' +
     '<li><span><b>PEC Aruba</b> (indirizzi …@pec.it): entra in <b>webmail.pec.it</b> → Impostazioni → <b>Inoltro</b> → «Inoltra i messaggi in arrivo a» → cs.effata@gmail.com → tieni una copia → Salva.</span></li>' +
     '<li><span><b>Legalmail</b> (…@legalmail.it): entra nella webmail Legalmail → Impostazioni → <b>Filtri e inoltro</b> → inoltro verso cs.effata@gmail.com → Salva.</span></li>' +
@@ -8431,6 +8436,19 @@ function confArrivi() {
   const sv = S.servizi.find(s => s.conf && s.conf.arrivi && s.conf.arrivi.k);
   return (sv && sv.conf.arrivi) || null;
 }
+// 1.8.6: lo script incollato su Google non si aggiorna da solo. Ogni volta che controlla la posta dice il suo numero e se
+// sa leggere i PDF («… · script n. 3 · pdf sì»): se è rimasto indietro, l'app lo dice invece di perdere le mail in silenzio.
+const SCRIPT_POSTA = 3;   // lo stesso numero di SCRIPT_ in servizio/Kenosis-fatture.gs
+function difettoScript() {
+  if (!ARR.contatto || !ARR.contatto.quando) return '';
+  const info = String(ARR.contatto.info || ''), n = info.match(/script n\. (\d+)/);
+  if (!n || Number(n[1]) < SCRIPT_POSTA) return 'vecchio';
+  return /pdf no/.test(info) ? 'pdf' : '';
+}
+const AVVISO_SCRIPT = {
+  vecchio: '<b>Lo script della posta è una versione vecchia:</b> può perdere delle bollette. Lo aggiorna Vincenzo dal computer: <a href="#/collegamenti?c=posta">ecco come</a>.',
+  pdf: '<b>Lo script non sa aprire i PDF:</b> le bollette arrivano, ma importo e scadenza vanno scritti a mano. Lo sistema Vincenzo dal computer: <a href="#/collegamenti?c=posta">ecco come</a>.'
+};
 const eAuto = v => !!(v && v.auto);
 const proposte = () => S.voci.filter(v => v.proposta && !v.scartata).sort((a, b) => (a.creato || '').localeCompare(b.creato || ''));
 
@@ -8572,6 +8590,22 @@ function mediana(l) {
   return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
 }
 
+// Il nome preso dall'indirizzo («Energiaesempio») e quello scritto in fattura («Energia Esempio Srl») sono la stessa ditta.
+// Serve solo per le bollette da leggere: per far entrare da sola una fattura vale sempre stessoFornitore, più severo.
+const compatto = f => semplifica(nomeBreve(f)).replace(/[^a-z0-9]/g, '');
+function somigliaFornitore(a, b) {
+  if (stessoFornitore(a, b)) return true;
+  const x = compatto(a.fornitore), y = compatto(b.fornitore);
+  return Math.min(x.length, y.length) >= 5 && (x.startsWith(y) || y.startsWith(x));
+}
+// Perché lo script non l'ha letta (d.daLeggere), detto a chi la apre
+const DA_LEGGERE = {
+  __proto__: null,
+  pdf: 'È una bolletta in PDF che non sono riuscito ad aprire.',
+  dati: 'Ho aperto la bolletta, ma non ho capito tutto.',
+  link: 'La bolletta non è allegata: nella mail c\'è scritto dove vederla.'
+};
+const mancaDaLeggere = v => [v.importo == null ? 'importo' : null, v.auto.senzaScadenza ? 'scadenza' : null].filter(Boolean).join(' e ');
 async function applicaArrivo(d, id) {
   if (!d || d.v !== 1 || !ID_OK_ARRIVO.test(id) || voce(id)) return false;
   if (d.tipo === 'pec') return applicaPec(d, id);
@@ -8582,9 +8616,16 @@ async function applicaArrivo(d, id) {
     mittente: String(d.mittente || '').slice(0, 120), oggetto: String(d.oggetto || '').slice(0, 140), ricevuto: d.ricevuto || adesso(),
     descrizione: String(d.descrizione || '').slice(0, 220)
   };
+  // 1.8.6: una bolletta riconosciuta dallo script, ma di cui non ha trovato importo o scadenza: li scrive chi la apre
+  if (DA_LEGGERE[d.daLeggere]) {
+    auto.daLeggere = d.daLeggere;
+    // è la copia di cortesia di una fattura elettronica arrivata in questi giorni: non serve chiederla di nuovo
+    if (S.voci.some(v => eAuto(v) && v.auto.tipo === 'fattura' && somigliaFornitore(v.auto, auto) && Math.abs(Date.parse(v.auto.ricevuto) - Date.parse(auto.ricevuto)) < 10 * 864e5)) return false;
+  }
   // Una fattura vera rende inutile l'avviso "è arrivata una fattura" dello stesso fornitore.
   if (d.tipo === 'fattura') {
-    for (const p of proposte().filter(p => p.auto.tipo === 'notifica' && stessoFornitore(p.auto, auto) && (!p.auto.numero || !auto.numero || p.auto.numero === auto.numero))) {
+    for (const p of proposte().filter(p => (p.auto.tipo === 'notifica' && stessoFornitore(p.auto, auto) && (!p.auto.numero || !auto.numero || p.auto.numero === auto.numero)) ||
+      (p.auto.daLeggere && somigliaFornitore(p.auto, auto) && Math.abs(Date.parse(p.auto.ricevuto) - Date.parse(auto.ricevuto)) < 10 * 864e5))) {
       p.proposta = false; p.scartata = true; p.chiusaIl = oggi();
       await salva('voci', p);
     }
@@ -8595,6 +8636,7 @@ async function applicaArrivo(d, id) {
   const breve = nomeBreve(d.fornitore);
   const importo = typeof d.importo === 'number' && isFinite(d.importo) ? Math.round(d.importo * 100) / 100 : null;
   const scad = dataValida(d.scadenza) ? d.scadenza : null;
+  if (auto.daLeggere && !scad) auto.senzaScadenza = true;   // «prossima» è solo il giorno in cui è arrivata
   // Email vecchia (la prima volta lo script rilegge gli ultimi 400 giorni): quello che è
   // già scaduto è storia, serve solo a conoscere i fornitori. Non deve finire in Oggi.
   const vecchia = !!d.ricevuto && Date.now() - Date.parse(d.ricevuto) > 10 * 864e5;
@@ -8703,6 +8745,13 @@ function coseArrivi() {
       continue;
     }
     const nota = p.auto.tipo === 'nota';
+    if (p.auto.daLeggere) {
+      const manca = mancaDaLeggere(p);
+      cose.push({ titolo: 'È arrivata una bolletta: ' + nomeBreve(p.auto.fornitore),
+        meta: [p.importo != null ? euro(p.importo) : null, p.auto.senzaScadenza ? null : 'scade ' + fmt(p.prossima), manca ? manca + ' da scrivere' : 'da controllare'].filter(Boolean).join(' · '),
+        href: '#/arrivo/' + p.id, azione: { href: '#/arrivo/' + p.id, testo: 'Apri', tipo: 'p' }, icona: 'mail', cls: 'amber', mittente: nomeBreve(p.auto.fornitore) });
+      continue;
+    }
     cose.push({
       titolo: (nota ? 'Nota di credito: ' : p.auto.tipo === 'notifica' && p.importo == null ? 'È arrivata una fattura: ' : 'Da controllare: ') + nomeBreve(p.auto.fornitore),
       meta: [p.importo != null ? euro(p.importo) : null, !nota && !(p.auto.tipo === 'notifica' && p.importo == null) ? 'scade ' + fmt(p.prossima) : null,
@@ -8893,6 +8942,14 @@ function sostituisciFissa(v, pag) {
     '<label><input type="radio" name="sostituisci" value="" checked><span>No, nessuna</span></label></div>' +
     '<span class="hint">Ci sono ' + l.length + ' scadenze fisse di questo tipo: scegli quella giusta, o lascia «No».</span></div>';
 }
+// Qualcuno l'ha già scritta a mano? (una bolletta da leggere non ha l'importo per confrontarle: si confronta il nome)
+function giaTraIPagamenti(v) {
+  const c = compatto(v.auto.fornitore), g = giornoDi(v.auto.ricevuto) || oggi();
+  const stessoNome = x => c.length >= 4 && semplifica(x.nome + ' ' + (x.note || '')).replace(/[^a-z0-9]/g, '').includes(c);
+  return S.voci.filter(x => x !== v && ePagamento(x) && x.attiva !== false && !x.proposta && !x.scartata && x.prossima && Math.abs(giorniTra(g, x.prossima)) <= 45 &&
+    (stessoNome(x) || (!PAG_GENERICI.includes(v.pag) && x.pag === v.pag)))
+    .sort((a, b) => stessoNome(b) - stessoNome(a) || Math.abs(giorniTra(g, a.prossima)) - Math.abs(giorniTra(g, b.prossima)))[0] || null;
+}
 function vArrivo(id) {
   const v = voce(id);
   if (!v || !v.auto) return nonTrovato();
@@ -8901,7 +8958,7 @@ function vArrivo(id) {
   const nota = a.tipo === 'nota';
   const fatto = !v.proposta;
   const daDove = a.tipo === 'notifica' ? 'Avviso di Tieni il Conto' : a.fonte === 'email' ? 'Email' : 'Fattura elettronica';
-  let h = testata(nota ? 'Nota di credito' : 'È arrivato un pagamento', { indietro: true, sub: nomeBreve(a.fornitore) }) + '<main class="pad">';
+  let h = testata(nota ? 'Nota di credito' : a.daLeggere ? 'È arrivata una bolletta' : 'È arrivato un pagamento', { indietro: true, sub: nomeBreve(a.fornitore) }) + '<main class="pad">';
   if (fatto) h += banner(v.scartata ? '' : 'green', v.scartata ? 'Messo da parte: non è tra i pagamenti.' : 'Già tra i pagamenti.', v.scartata ? 'info' : 'check');
   h += '<div class="card">' +
     '<div class="kv"><span class="k">Da chi</span><span class="v">' + esc(a.fornitore || '—') + '</span></div>' +
@@ -8916,7 +8973,13 @@ function vArrivo(id) {
     return h + '</main>' + barra('');
   }
   if (fatto) return h + (v.scartata ? '' : '<a class="btn" href="#/voce/' + v.id + '">Apri il pagamento</a>') + '</main>' + barra('');
-  if (a.tipo === 'notifica' && v.importo == null) h += banner('amber', 'Su Tieni il Conto è arrivata una fattura. Guarda lì quanto è e quando scade, e scrivilo qui sotto.', 'info');
+  if (a.daLeggere) {
+    const manca = mancaDaLeggere(v);
+    h += banner('amber', '<b>' + esc(DA_LEGGERE[a.daLeggere] || DA_LEGGERE.dati) + '</b> Aprila nella posta della cooperativa (cs.effata@gmail.com)' +
+      (manca === 'importo' ? ', guarda quanto è e scrivilo qui sotto.' : manca === 'scadenza' ? ', guarda quando scade e scrivilo qui sotto.' : manca ? ', guarda quanto è e quando scade, e scrivilo qui sotto.' : ' e controlla che sia giusto.'), 'mail');
+    const gia = giaTraIPagamenti(v);
+    if (gia) h += banner('', 'Tra i pagamenti c\'è già <a href="#/voce/' + gia.id + '"><b>' + esc(gia.nome) + '</b></a>, scade il ' + esc(fmt(gia.prossima)) + (gia.importo != null ? ', ' + esc(euro(gia.importo)) : '') + '. Se è la stessa, premi «Non serve».', 'info');
+  } else if (a.tipo === 'notifica' && v.importo == null) h += banner('amber', 'Su Tieni il Conto è arrivata una fattura. Guarda lì quanto è e quando scade, e scrivilo qui sotto.', 'info');
   else if (a.tipo === 'fattura' && a.attendibile) h += banner('amber', '<b>È la prima fattura di questo fornitore.</b> Prima di aggiungerla controlla che sia vera, per esempio sul cassetto fiscale o su Tieni il Conto. Le prossime entreranno da sole.', 'warn');
   else h += banner('amber', 'L\'ho letto dall\'email: controlla che importo e scadenza siano giusti.', 'info');
   const pag = CAT_PAG.includes(v.pag) ? v.pag : 'Fornitore';
@@ -8927,7 +8990,7 @@ function vArrivo(id) {
   h += '<form data-form="arrivo" data-id="' + v.id + '" novalidate>' +
     (generico ? diCosa : '<p class="hint" style="margin:14px 2px 0">Di cosa: <b>' + esc(pag) + '</b></p>') +
     campo('importo', 'Quanto?', testo('importo', 'importo', v.importo != null ? importoIt(v.importo) : '', 'inputmode="decimal" placeholder="es. 84,20"')) +
-    campoData('scadenza', 'scadenza', 'Quando scade?', v.importo != null || a.tipo !== 'notifica' ? v.prossima : '') +
+    campoData('scadenza', 'scadenza', 'Quando scade?', !a.senzaScadenza && (v.importo != null || a.tipo !== 'notifica') ? v.prossima : '') +
     (v.domiciliato ? addebito : '') +
     altreOpzioni((generico ? '' : diCosa) + (v.domiciliato ? '' : addebito), generico ? 'Si paga da solo?' : 'Cambia il tipo, addebito in banca') +
     sostituisciFissa(v, pag) +
@@ -8946,6 +9009,7 @@ moduli.arrivo = async form => {
   if (!dataValida(scad)) { errore('err-scadenza', 'Scrivi quando scade.'); return; }
   const pag = String(fd.get('pag') || 'Fornitore');
   const breve = nomeBreve(v.auto.fornitore);
+  if (v.auto.senzaScadenza) delete v.auto.senzaScadenza;
   Object.assign(v, {
     pag, nome: v.auto.tipo === 'pec' ? nomeArrivo(pag, breve) + ' (PEC)' : nomeArrivo(pag, breve), importo, prossima: scad,
     domiciliato: fd.get('domiciliato') === 'on', attiva: true, proposta: false
@@ -9032,7 +9096,7 @@ function boxArrivi() {
   else if (ARR.contatto && ARR.contatto.quando) {
     const ore = (Date.now() - Date.parse(ARR.contatto.quando)) / 36e5;
     stato = '<p style="margin:0 0 4px;font-weight:600;font-size:15px">Lo script ha controllato la posta ' + esc(tempoFa(ARR.contatto.quando)) + '</p>' +
-      (ore > 3 ? banner('rust', 'Da qualche ora lo script non controlla la posta. Apri lo script sul computer e premi di nuovo "Esegui" su avvia.', 'warn') : '');
+      (ore > 3 ? banner('rust', 'Da qualche ora lo script non controlla la posta. Apri lo script sul computer e premi di nuovo "Esegui" su avvia.', 'warn') : difettoScript() ? banner('amber', AVVISO_SCRIPT[difettoScript()], 'warn') : '');
   } else stato = '<p style="margin:0 0 4px;font-weight:600;font-size:15px">' + (ARR.tentato && !ARR.inCorso ? 'Lo script non si è ancora fatto sentire' : 'Controllo…') + '</p>';
   if (!ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
   h += stato + '<p class="hint" style="margin:0 0 10px">Arrivate finora: ' + n + (ARR.errore ? ' · ultimo problema: ' + esc(ARR.errore) : '') + '</p>' +
