@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Prova automatica di Kenosis 1.8.6: una bolletta che lo script della posta riconosce ma non riesce a leggere arriva
-# lo stesso, con importo e scadenza da scrivere; l'app dice se lo script su Google è vecchio o non apre i PDF.
+# lo stesso, con importo e scadenza da scrivere; le mail dei medici arrivano in Oggi; l'app dice se lo script è vecchio.
 # Vedi tests/LEGGIMI.md. Le bollette sono inventate e le prepara lo script vero (prova_posta_script.mjs --arrivi).
 import os, json, datetime, subprocess
 from zoneinfo import ZoneInfo
@@ -102,7 +102,34 @@ with sync_playwright() as p:
     vai(pg, '#/arrivo/' + i8); assert pg.input_value('#f-scadenza') == '2027-01-15' and 'L\'ho letto dall\'email' in pg.inner_text('main')
     bene('le bollette lette bene sono come prima')
 
-    # 5. lo script: vecchio, senza PDF, a posto
+    # 5. le mail dei medici
+    m1, r = arriva(pg, 20, 'medico'); assert r is True
+    vai(pg, '#/oggi'); t = pg.inner_text('main'); assert 'Mail da Dott.ssa Anna Prova' in t and 'Terapia' in t, t[:900]
+    vai(pg, '#/arrivo/' + m1); t = pg.inner_text('main')
+    assert pg.inner_text('h1') == 'È arrivata una mail' and 'da domani la compressa della sera si sospende' in t and 'terapia.pdf' in t and 'cs.effata@gmail.com' in t
+    assert not pg.locator('form[data-form=arrivo]').count(), 'non è un pagamento'
+    vai(pg, '#/scadenze'); assert 'Terapia' not in pg.inner_text('main'); vai(pg, '#/scadenze?vista=posta'); assert 'Mail da Dott.ssa Anna Prova' in pg.inner_text('main')
+    vai(pg, '#/arrivo/' + m1); pg.click('[data-action=arrivo-scarta]'); pg.wait_for_timeout(500); assert 'Segnata come letta' in pg.inner_text('#toast')
+    vai(pg, '#/oggi'); assert 'Mail da Dott' not in pg.inner_text('main')
+    vai(pg, '#/arrivo/' + m1); assert 'Letta da Vincenzo' in pg.inner_text('main').replace('\n', ' ') or 'Letta da ' + pg.evaluate('utente()') in pg.inner_text('main')
+    assert arriva(pg, 20, 'medico')[1] is False and arriva(pg, 21, 'medico', giorni=12)[1] is False
+    bene('la mail della dottoressa è in Oggi e in Posta, si legge e si segna «Letta» (con chi l\'ha letta); non è un pagamento')
+
+    for k in range(3): arriva(pg, 30 + k, 'medico', oggetto='Mail %d' % k)
+    for k in range(3): arriva(pg, 40 + k, 'dati', fornitore='Ditta%d Prova' % k, importo=11 + k)
+    vai(pg, '#/oggi'); t = pg.inner_text('main'); assert t.count('Mail da Dott.ssa Anna Prova') == 3 and 'cose arrivate per posta' in t, t[:1500]
+    arriva(pg, 33, 'medico', oggetto='Mail 3'); vai(pg, '#/oggi'); t = pg.inner_text('main'); assert '4 mail dei medici da leggere' in t and 'Mail da Dott' not in t
+    bene('le mail dei medici non si nascondono tra le altre cose arrivate; se sono tante, una riga sola')
+
+    # il testo della mail non può diventare codice; i cognomi dei medici vanno nello script solo quando si copia
+    m2, _ = arriva(pg, 50, 'medico', testo='<img src=x onerror=alert(1)> ciao', oggetto='<b>x</b>', allegati=['<i>a</i>']); vai(pg, '#/arrivo/' + m2)
+    assert pg.locator('main img, main .testo-pec *').count() == 0 and '<img src=x' in pg.inner_text('main')
+    c = pg.evaluate("""async () => { await salva('ospiti', { id: uid(), nome: 'Prova P.', attivo: true, medico: 'Dott.ssa Anna PROVA, 0833 000000', creato: adesso() });
+      return [cognomiMedici(), (await testoScript('Kenosis-fatture.gs')).match(/^const MEDICI = .*$/m)[0], (await testoScript('Kenosis-drive.gs')).includes('anna')]; }""")
+    assert ['anna', 'prova'] in c[0] and not any('verdi' in x or 'bianchi' in x for x in c[0]) and '["anna","prova"]' in c[1] and c[2] is False, c
+    bene('«Copia lo script» ci mette dentro i medici scritti nell\'app; niente codice nascosto nelle mail')
+
+    # 6. lo script: vecchio, senza PDF, a posto
     def script(info, ore=0.1):
         pg.evaluate("([info, ore]) => { ARR.tentato = true; ARR.attivo = true; ARR.contatto = { quando: new Date(Date.now() - ore * 36e5).toISOString(), info }; }", [info, ore])
         return pg.evaluate("[difettoScript(), statoCollegamenti().find(x => x.k === 'posta').ok]")
@@ -120,12 +147,12 @@ with sync_playwright() as p:
     bene('Collegamenti: dice se lo script è vecchio o non apre i PDF, e come sistemarlo')
     assert not pg.errs, pg.errs
 
-    # 6. schermi piccoli e testo grande
+    # 7. schermi piccoli e testo grande
     for W, H, g in [(390, 844, False), (320, 568, False), (390, 844, True), (320, 568, True)]:
         q = apri(b, W, H, g); nome = f'186_{W}{"g" if g else ""}_'
-        a, _ = arriva(q, 1, 'pdf')
-        q.evaluate("async () => { await salva('voci', { id: uid(), nome: 'Gas a mano', pag: 'Gas', categoria: 'Pagamenti', chiusura: 'pagato', prossima: '2026-12-29', importo: 80, attiva: true, avviso: 3, creato: adesso() }); const v = proposte()[0]; v.pag = 'Gas'; await salva('voci', v); }")
-        for h, n in [('#/oggi', 'oggi'), ('#/arrivo/' + a, 'arrivo'), ('#/scadenze?vista=posta', 'posta'), ('#/collegamenti?c=posta', 'collegamenti')]:
+        a, _ = arriva(q, 1, 'pdf'); m, _ = arriva(q, 2, 'medico')
+        q.evaluate("async () => { await salva('voci', { id: uid(), nome: 'Gas a mano', pag: 'Gas', categoria: 'Pagamenti', chiusura: 'pagato', prossima: '2026-12-29', importo: 80, attiva: true, avviso: 3, creato: adesso() }); const v = proposte().find(x => x.auto.daLeggere); v.pag = 'Gas'; await salva('voci', v); }")
+        for h, n in [('#/oggi', 'oggi'), ('#/arrivo/' + a, 'arrivo'), ('#/arrivo/' + m, 'mail'), ('#/scadenze?vista=posta', 'posta'), ('#/collegamenti?c=posta', 'collegamenti')]:
             vai(q, h); niente_fuori(q, n); q.screenshot(path=os.path.join(CARTELLA, nome + n + '.png'), full_page=True)
         assert not q.errs, q.errs
         q.context.close()
