@@ -29,12 +29,14 @@ python tests/prova_161.py                                      # 1.6.1: niente c
 python tests/prova_162.py                                      # 1.6.2: l'app vera (indirizzo finto kenosis.test) non offre i dati di esempio; su localhost sì (solo il sito locale)
 node tests/prova_ricette_script.mjs servizio/Kenosis-fatture.gs  # 1.7: lo script riconosce le mail delle ricette (numero, data, lettere del CF, medico; inoltrate; doppioni)
 node tests/prova_bollette_script.mjs servizio/Kenosis-fatture.gs # 1.7.1: bollette in PDF che dicono «documento contabile»/«fornitura di gas»; scadenza «delle condizioni economiche» saltata; fornitore non «fatture»
+node tests/prova_posta_script.mjs servizio/Kenosis-fatture.gs    # 1.8.6: una bolletta che non si riesce a leggere arriva lo stesso (Gmail FINTA); pubblicità e ricevute restano fuori; numero dello script e PDF sì/no; bollette scartate ritrovate
 python tests/prova_17.py                                       # 1.7: ricette abbinate all'ospite, in Oggi con «Ritirata», da assegnare a mano e poi ricordate, doppioni, vecchie (solo il sito locale)
 python tests/prova_172.py                                      # 1.7.2: documento con più pagine (fronte e retro → un'immagine sola), «Altra pagina» su un documento già salvato, PDF come prima, massimo 6, testo grande 390/320
 python tests/prova_173.py                                      # 1.7.3: più misurazioni di fila (pressione con caselle Massima/Minima), media calcolata e salvata con le singole, arrotondamenti, «Togli», massimo 5, testo grande 390/320
 python tests/prova_18.py                                       # 1.8: Effie con un Claude FINTO (porta 8799) e il servizio locale (8797/8798): nessun nome di ospite esce dal telefono, schede da confermare, errori, testo grande
 python tests/prova_184.py                                      # 1.8.4: Effie (Claude FINTO 8813, servizio 8811/8812): «diario» non diventa «Dario», i nomi battuti male restano nascosti; le pagine «solo per me» con la parola segreta
 python tests/prova_185.py                                      # 1.8.5: i moduli lasciati a metà si riprendono; registro della terapia senza spunta su quello che è più tardi; importi scritti male; tutti gli account tra chi accompagna
+python tests/prova_186.py                                      # 1.8.6: la bolletta da completare in Oggi e in Posta (importo e scadenza da scrivere), doppioni, fattura vera che la sostituisce; «script da aggiornare» e «non apre i PDF» in Collegamenti
 node tests/prova_pubblica.mjs                                  # 1.8.2: lo script che pubblica il servizio, con un Cloudflare FINTO: il registro pubblico non mostra chiavi, identificativi, email, numeri di telefoni né orari
 ```
 
