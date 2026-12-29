@@ -11,6 +11,8 @@
  *     legge il messaggio originale e riconosce solleciti, diffide e avvisi di pagamento
  *   - le ricette elettroniche del medico ("Notifica avvenuto invio Promemoria"): numero della ricetta,
  *     data e prime lettere del codice fiscale; l'app le abbina all'ospite (1.7)
+ *   - una bolletta che si riconosce ma di cui non si leggono importo o scadenza (PDF chiuso, «è disponibile
+ *     nell'area clienti»…) arriva lo stesso, da completare a mano: prima si perdeva in silenzio (1.8.6)
  * e li manda all'app Kenosis, dove diventano scadenze da pagare o avvisi da leggere.
  *
  * Tutto parte già CIFRATO: il servizio online non può leggere niente.
@@ -29,8 +31,9 @@
  *      lo script l'avete scritto voi e non è passato dal controllo di Google.)
  *   5. Fatto. Nell'app, in Altro, vedrai "Lo script ha controllato la posta …".
  *
- * FACOLTATIVO, per leggere anche le bollette in PDF: a sinistra "Servizi" → "+" →
- * "Drive API" → "Aggiungi". Poi di nuovo "avvia" → "Esegui".
+ * PER LEGGERE LE BOLLETTE IN PDF: a sinistra "Servizi" → "+" → "Drive API" → "Aggiungi".
+ * Poi di nuovo "avvia" → "Esegui". Senza, le bollette in PDF arrivano nell'app ma importo e
+ * scadenza vanno scritti a mano (l'app lo dice in Altro → Collegamenti).
  *
  * Per spegnerlo: funzione "ferma" → "Esegui".
  */
@@ -40,6 +43,9 @@ const CHIAVE = 'INCOLLA-QUI-LA-CHIAVE';
 const PRIMA_VOLTA_GIORNI = 400;   // alla prima accensione guarda le email degli ultimi 400 giorni
 const OGNI_MINUTI = 10;
 const VERSIONE_ = '2';
+// Il numero di questo script: lo manda all'app, che dice se quello incollato su Google è rimasto indietro (1.8.6).
+// Va alzato insieme a SCRIPT_POSTA in nuova/index.html ogni volta che lo script cambia.
+const SCRIPT_ = 3;
 // Alla prima accensione di questa versione: rilegge le fatture della lavanderia e le PEC degli ultimi 120 giorni.
 const RECUPERO_ = '{from:coopsocialelibera@gmail.com subject:"posta certificata" filename:postacert.eml}';
 const RECUPERO_GIORNI = 120;
@@ -124,6 +130,27 @@ function controllaPosta() {
       pr.setProperty('ricette', '1');
     }
 
+    // 1.8.6, una volta sola: rilegge gli ultimi 10 giorni, per ritrovare le bollette che le versioni di prima scartavano
+    // senza dirlo. Quello che era già arrivato ha lo stesso codice: il servizio e l'app non lo prendono due volte.
+    if (pr.getProperty('bollette186') !== '1') {
+      const letti = new Set(JSON.parse(pr.getProperty('letti186') || '[]'));   // se il tempo non basta, si riprende da qui
+      let finito = true;
+      for (const t of GmailApp.search(FILTRO_ + ' newer_than:10d -in:spam -in:trash -in:chats -in:sent', 0, 200)) {
+        for (const msg of t.getMessages()) {
+          if (Date.now() - inizio > 3 * 60 * 1000) { finito = false; continue; }
+          if (letti.has(msg.getId()) || msg.getDate().getTime() < Date.now() - 10 * 864e5 || (io && String(msg.getFrom()).toLowerCase().includes(io))) continue;
+          letti.add(msg.getId());
+          const trovati = leggiMessaggio_(msg);
+          trovate += trovati.length;
+          for (const x of trovati) pacco.push({ id: idArrivo_(ch, x.impronta), dati: cifra_(ch, x.dati) });
+          if (pacco.length >= 40) manda_(ch, pacco.splice(0, pacco.length), '');
+        }
+      }
+      if (pacco.length) manda_(ch, pacco.splice(0, pacco.length), '');
+      if (finito) { pr.setProperty('bollette186', '1'); pr.deleteProperty('letti186'); }
+      else pr.setProperty('letti186', JSON.stringify([...letti].slice(-400)));
+    }
+
     while (true) {
       const A = ultimo;
       let B = Math.min(Date.now() - 60 * 1000, A + 30 * 864e5);
@@ -147,7 +174,7 @@ function controllaPosta() {
       ultimo = Math.max(ultimo, B - 60 * 60 * 1000);   // un'ora di margine: Gmail a volte indicizza in ritardo
       if (B >= Date.now() - 2 * 60 * 1000) break;
     }
-    const info = 'controllate ' + messaggi + ' email, trovate ' + trovate + ' fatture, avvisi o ricette';
+    const info = 'controllate ' + messaggi + ' email, trovate ' + trovate + ' fatture, avvisi o ricette · script n. ' + SCRIPT_ + ' · pdf ' + (pdfAcceso_() ? 'sì' : 'no');
     manda_(ch, pacco, info);   // anche vuoto: dice all'app che lo script è vivo
     if (visti.length > 400) visti = visti.slice(-400);
     pr.setProperties({ ultimo: String(ultimo), visti: JSON.stringify(visti) });
@@ -213,14 +240,40 @@ function leggiMessaggio_(msg) {
     if (pdf) { const t = testoPdf_(pdf); if (t) testo += '\n' + t.slice(0, 20000); }
     return [{ impronta: 'l|' + msg.getId(), dati: leggiLavanderia_(testo, base) }];
   }
-  if (!notifica && !PAROLE_PAGAMENTO_.test(base.oggetto + ' ' + testo.slice(0, 3000))) return [];
+  if (!notifica && !PAROLE_PAGAMENTO_.test(base.oggetto + ' ' + testo.slice(0, 3000) + ' ' + (pdf ? String(pdf.getName() || '').replace(/[_-]+/g, ' ') : ''))) return [];
+  let pdfLetto = false;
   if (pdf) {
     const t = testoPdf_(pdf);
+    pdfLetto = String(t || '').trim().length > 20;
     if (t) testo += '\n' + t.slice(0, 20000);
   }
-  const a = leggiAvviso_(testo, base, notifica);
+  const a = leggiAvviso_(testo, base, notifica) || bollettaDaLeggere_(testo, base, pdf, pdfLetto);
   if (a) out.push({ impronta: 'm|' + msg.getId(), dati: a });
   return out;
+}
+
+/* ---------------------------------------------- le bollette che non si leggono (1.8.6) */
+
+// Una bolletta riconosciuta di cui non si trovano importo o scadenza entra lo stesso: l'app avvisa e li chiede a chi
+// la apre. Meglio una mail in più da mettere da parte («Non serve») che una bolletta persa senza saperlo.
+// daLeggere = il motivo: 'pdf' (allegato che non si è potuto aprire), 'dati' (aperto, ma manca qualcosa), 'link' (non è allegata).
+const BOLLETTA_ = /bollett|fattura\b|fatture\b|documento contabile|fornitura di (?:gas|energia|luce|acqua)|avviso di pagamento|importo dovuto|da pagare|\bf24\b|pago\s?pa|premio (?:assicurativ|di polizza|annu)|quietanzamento/i;
+const NON_BOLLETTA_ = /offert|scont[oi]\b|promo|risparmi|newsletter|webinar|black friday|auguri|ricevuta|quietanza\b|pagamento (?:ricevuto|effettuato|eseguito|riuscito|confermato|completato|andato)|(?:conferma|avvenuto) (?:di |del |dell['’])?(?:avvenuto )?pagamento|grazie per/i;
+function bollettaDaLeggere_(testo, base, pdf, pdfLetto) {
+  if (NON_BOLLETTA_.test(base.oggetto)) return null;
+  const inizio = String(testo).slice(0, 3000);
+  const nome = pdf ? String(pdf.getName() || '').replace(/[_-]+/g, ' ') : '';
+  const si = pdf
+    ? BOLLETTA_.test(base.oggetto) || BOLLETTA_.test(nome) || /(?:la|una) (?:sua|tua|vostra|copia (?:di cortesia )?della|nuova) (?:bolletta|fattura)|documento contabile|avviso di pagamento/i.test(inizio)
+    : /bollett|fattura\b|fatture\b|documento contabile|avviso di pagamento/i.test(base.oggetto) && /disponibil|scaric|consult|visualizz|area (?:clienti|riservata|personale)|emess[ao]/i.test(base.oggetto + ' ' + inizio);
+  if (!si) return null;
+  const tutto = base.oggetto + '\n' + String(testo).replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ');
+  return Object.assign({}, base, {
+    v: 1, tipo: 'avviso', attendibile: false, fonte: 'email', daLeggere: pdf ? (pdfLetto ? 'dati' : 'pdf') : 'link',
+    fornitore: nomeMittente_(base.mittente), piva: '', numero: '', data: base.ricevuto.slice(0, 10),
+    scadenza: leggiData_(tutto, SCADENZE_), stimata: false, importo: leggiImporto_(tutto),
+    domiciliata: DOMICILIATA_.test(tutto), pagopa: /pago\s?pa/i.test(tutto), f24: /\bf24\b/i.test(tutto), descrizione: base.oggetto
+  });
 }
 
 /* ================================================================ Ricette (1.7) */
@@ -252,8 +305,9 @@ function leggiRicetta_(testo, base) {
 }
 
 // Testo di un PDF con il riconoscimento di Google Drive (solo se "Drive API" è attivo).
+function pdfAcceso_() { return typeof Drive !== 'undefined' && !!Drive.Files && !!Drive.Files.create; }
 function testoPdf_(allegato) {
-  if (typeof Drive === 'undefined' || !Drive.Files || !Drive.Files.create) return '';
+  if (!pdfAcceso_()) return '';
   let id = null;
   try {
     const f = Drive.Files.create({ name: 'kenosis-lettura-temporanea', mimeType: 'application/vnd.google-apps.document' }, allegato.copyBlob(), { ocrLanguage: 'it' });
@@ -553,11 +607,13 @@ function nomeMittente_(m) {
   return parte ? parte.charAt(0).toUpperCase() + parte.slice(1) : '';
 }
 
+const SCADENZE_ = ['data di scadenza', 'scadenza', 'scade il', 'scadente il', 'da pagare entro', 'pagare entro', 'entro il', 'termine di pagamento', 'entro e non oltre il'];
+const DOMICILIATA_ = /addebit\w* (?:diretto|automatico|su(?:l)? (?:suo |vostro )?conto|in conto)|domiciliazion|domiciliat[ao]|\bsdd\b|\brid\b/i;
 function leggiAvviso_(testo, base, notifica) {
   const t = String(testo).replace(/ /g, ' ').replace(/[ \t]+/g, ' ');
   const tutto = base.oggetto + '\n' + t;
   const importo = leggiImporto_(tutto);
-  const scadenza = leggiData_(tutto, ['data di scadenza', 'scadenza', 'scade il', 'scadente il', 'da pagare entro', 'pagare entro', 'entro il', 'termine di pagamento', 'entro e non oltre il']);
+  const scadenza = leggiData_(tutto, SCADENZE_);
   let fornitore = '', numero = '';
   if (notifica) {
     const f = t.match(/(?:fornitore|cedente(?:\/prestatore)?|emessa da|mittente|da parte di)\s*[:\-]?\s*([^\n]{2,80}?)(?:\s+(?:p\.?\s?iva|partita|numero|n\.|del\b)|\n|$)/i);
@@ -570,7 +626,7 @@ function leggiAvviso_(testo, base, notifica) {
     v: 1, tipo: notifica ? 'notifica' : 'avviso', attendibile: false, fonte: 'email',
     fornitore: fornitore || nomeMittente_(base.mittente), piva: '', numero,
     data: base.ricevuto.slice(0, 10), scadenza, stimata: false, importo,
-    domiciliata: /addebit\w* (?:diretto|automatico|su(?:l)? (?:suo |vostro )?conto|in conto)|domiciliazion|domiciliat[ao]|\bsdd\b|\brid\b/i.test(t),
+    domiciliata: DOMICILIATA_.test(t),
     pagopa: /pago\s?pa/i.test(tutto), f24: /\bf24\b/i.test(tutto),
     descrizione: base.oggetto
   });

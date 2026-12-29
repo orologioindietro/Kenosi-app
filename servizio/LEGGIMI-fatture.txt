@@ -57,8 +57,16 @@ La prima volta rilegge le email degli ultimi 400 giorni: così l'app impara chi 
 le fatture e ogni quanto. Le fatture vecchie e già scadute finiscono nello storico,
 NON in Oggi: non vi ritrovate centinaia di "scaduti".
 
-Facoltativo, per leggere anche le bollette in PDF: nello script, a sinistra,
+Per leggere anche le bollette in PDF (come quelle di Free Energy): nello script, a sinistra,
 "Servizi" → "+" → "Drive API" → "Aggiungi". Poi di nuovo "avvia" → "Esegui".
+Senza, dalla 1.8.6 la bolletta arriva lo stesso, ma importo e scadenza vanno scritti a mano.
+
+
+QUANDO LO SCRIPT CAMBIA (dalla 1.8.6 l'app lo dice: "script da aggiornare")
+---------------------------------------------------------------------------
+Lo script su Google non si aggiorna da solo. Nell'app: Altro → Collegamenti → Script della
+posta → "Copia lo script" (ha già la chiave dentro). Su script.google.com apri il progetto,
+Ctrl+A, incolla, salva, poi "avvia" → "Esegui". Rilegge gli ultimi 10 giorni.
 
 
 4) FAI ARRIVARE TUTTO A cs.effata@gmail.com
@@ -79,6 +87,8 @@ Facoltativo, per leggere anche le bollette in PDF: nello script, a sinistra,
 
 SE QUALCOSA NON VA
 ------------------
+- Una bolletta non è arrivata nell'app: guarda prima IN QUALE CASELLA è arrivata. Lo script legge
+  solo cs.effata@gmail.com: se è nella posta di Michele o in un'altra, va inoltrata (punto 4).
 - Nell'app c'è scritto "Da qualche ora lo script non controlla la posta":
   apri lo script e premi di nuovo "Esegui" su "avvia".
 - Lo script scrive "La chiave non è più valida": nell'app rifai
