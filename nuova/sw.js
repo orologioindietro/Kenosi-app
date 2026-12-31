@@ -4,7 +4,7 @@
       dal servizio online arriva solo un "campanello" vuoto, all'ora giusta.
       Senza sincronizzazione, Chrome lo sveglia una o due volte al giorno. */
 
-const CACHE = 'kenosis-nuova-v21';
+const CACHE = 'kenosis-nuova-v22';
 const FILE = ['./', './index.html', './effie.js', './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -307,7 +307,7 @@ async function novitaDalServizio(db, rif, tipo) {
   }
   // Le scelte di questo telefono (Impostazioni → Notifiche): il servizio manda il campanello solo per i tipi
   // accesi, ma un campanello della chat trova anche le cose segnate e la posta: qui si mostrano solo quelle volute.
-  const vuoleChat = sync.avvisiChat !== false, vuoleFatti = !!sync.novita, vuolePosta = sync.avvisiPosta !== false;
+  const vuoleChat = sync.avvisiChat !== false, vuoleFatti = !!sync.novita, vuolePosta = sync.avvisiPosta !== false && !(await leggi(db, 'postaNo'));   // 1.9: la posta suona solo a chi se ne occupa
   if (!vuoleChat) chat.length = 0;
   if (!vuoleFatti) fatti.length = 0;
   if (!vuolePosta) posta.length = 0;

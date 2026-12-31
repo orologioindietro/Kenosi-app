@@ -5,6 +5,7 @@ CHROME = os.environ.get('CHROME') or None          # vuoto = il Chromium di Play
 SCHERMATE = os.environ.get('SCHERMATE', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'schermate')) + '/'
 os.makedirs(SCHERMATE, exist_ok=True)
 from playwright.sync_api import sync_playwright
+from scelta import di_tutto
 B = 'http://localhost:8770/nuova/'
 SRV = 'http://127.0.0.1:8787'
 out = SCHERMATE
@@ -29,7 +30,7 @@ with sync_playwright() as p:
     A, ea = telefono(b, 'A')
     A.click('button.persona:has-text("Rita")'); A.wait_for_timeout(300)
     A.click('button:has-text("lo faccio dopo")'); A.wait_for_timeout(600)
-    A.click('button[data-action=acc-crea]'); A.wait_for_timeout(900)
+    A.click('button[data-action=acc-crea]'); A.wait_for_timeout(900); di_tutto(A)
     codice = 'ulivo-mare-pane-sole-47'
     r = A.evaluate("([u, c]) => collegaDispositivo(u, c, true, c)", [SRV, codice])
     print('A crea lo spazio:', json.dumps(r))
@@ -44,7 +45,7 @@ with sync_playwright() as p:
     Bp.click('button.persona:has-text("Michele")'); Bp.wait_for_timeout(300)
     Bp.fill('#f-codice', codice); Bp.click('form[data-form=acc-collega] [type=submit]'); Bp.wait_for_timeout(4000)
     print('B dopo il codice:', Bp.inner_text('h1'))
-    Bp.click('button[data-action=acc-crea]'); Bp.wait_for_timeout(1500)
+    Bp.click('button[data-action=acc-crea]'); Bp.wait_for_timeout(1500); di_tutto(Bp)
     Bp.evaluate("sincronizza()"); Bp.wait_for_timeout(1500)
     print('B vede:', Bp.evaluate("!!voce('vocprova1')"), Bp.evaluate("messaggiChat().map(m => m.da + ': ' + m.testo)"))
 

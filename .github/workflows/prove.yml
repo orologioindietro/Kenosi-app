@@ -17,7 +17,7 @@ permissions:
 jobs:
   prove:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,6 +98,13 @@ jobs:
         run: python tests/prova_185.py
       - name: Bollette che lo script non riesce a leggere (1.8.6)
         run: python tests/prova_186.py
+      - name: Di cosa ti occupi, cosa fanno gli altri, togliere un account (1.9, servizio appena riavviato)
+        run: |
+          pkill -f servizio_locale.mjs || true
+          sleep 1
+          node --no-warnings tests/servizio_locale.mjs > /tmp/servizio5.log 2>&1 &
+          sleep 3
+          python tests/prova_19.py
       - name: Pubblicazione del servizio con un Cloudflare finto (1.8.2)
         run: node --no-warnings tests/prova_pubblica.mjs
       - name: Cancella tutti i dati (per ultima, con il servizio appena riavviato)

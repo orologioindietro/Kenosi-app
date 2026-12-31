@@ -4,6 +4,7 @@
 # python tests/prova_16.py
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
+from scelta import di_tutto
 CHROME = os.environ.get('CHROME') or None
 B = 'http://localhost:8770/nuova/'; SRV = 'http://127.0.0.1:8787'
 UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Mobile Safari/537.36'
@@ -48,7 +49,7 @@ def collegato(b, nome, codice, permessi=None):
     pg.goto(B); pg.wait_for_timeout(900); pg.evaluate("u => setKV('syncUrl', u)", SRV)
     pg.click('button.persona:has-text("' + nome + '")'); pg.wait_for_timeout(300)
     pg.click('button:has-text("lo faccio dopo")'); pg.wait_for_timeout(600)
-    pg.click('button[data-action=acc-crea]'); pg.wait_for_timeout(900)
+    pg.click('button[data-action=acc-crea]'); pg.wait_for_timeout(900); di_tutto(pg)
     pg.evaluate("([u, c]) => collegaDispositivo(u, c, true, c)", [SRV, codice]); pg.evaluate("sincronizza()"); pg.wait_for_timeout(1500)
     return pg
 

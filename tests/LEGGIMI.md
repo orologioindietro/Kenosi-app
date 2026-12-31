@@ -37,6 +37,7 @@ python tests/prova_18.py                                       # 1.8: Effie con 
 python tests/prova_184.py                                      # 1.8.4: Effie (Claude FINTO 8813, servizio 8811/8812): «diario» non diventa «Dario», i nomi battuti male restano nascosti; le pagine «solo per me» con la parola segreta
 python tests/prova_185.py                                      # 1.8.5: i moduli lasciati a metà si riprendono; registro della terapia senza spunta su quello che è più tardi; importi scritti male; tutti gli account tra chi accompagna
 python tests/prova_186.py                                      # 1.8.6: la bolletta da completare in Oggi e in Posta (importo e scadenza da scrivere), doppioni, fattura vera che la sostituisce; le mail dei medici in Oggi, «Letta»; «script da aggiornare» e «non apre i PDF» in Collegamenti
+python tests/prova_19.py                                       # 1.9: «Di cosa ti occupi?» dopo il nome, Oggi/Scadenze/Casa con le proprie cose, urgenti e voci scoperte a tutti, «Faccio io», «Cosa vuoi fare tu?», promemoria, togliere e rimettere un account; due telefoni (servizio locale appena avviato)
 node tests/prova_pubblica.mjs                                  # 1.8.2: lo script che pubblica il servizio, con un Cloudflare FINTO: il registro pubblico non mostra chiavi, identificativi, email, numeri di telefoni né orari
 ```
 
@@ -44,4 +45,5 @@ node tests/prova_pubblica.mjs                                  # 1.8.2: lo scrip
 - Le schermate finiscono in `tests/schermate/` (non salvate nel repository).
 - Le prove con il browser stampano cosa vedono e terminano con errore se la pagina segnala errori JavaScript;
   la maggior parte dei controlli va ancora letta a occhio nell'uscita: trasformarli in asserzioni è un lavoro da fare.
+- Dalla 1.9, la prima volta, dopo il nome l'app chiede di cosa ci si occupa: le prove che entrano davvero la superano con `di_tutto(pagina)` di `tests/scelta.py`.
 - `prova_due_telefoni.py` vuole il servizio locale appena avviato (crea lo spazio della comunità).

@@ -5,6 +5,7 @@ CHROME = os.environ.get('CHROME') or None          # vuoto = il Chromium di Play
 SCHERMATE = os.environ.get('SCHERMATE', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'schermate')) + '/'
 os.makedirs(SCHERMATE, exist_ok=True)
 from playwright.sync_api import sync_playwright
+from scelta import di_tutto
 out = SCHERMATE
 B = 'http://localhost:8770/nuova/'
 with sync_playwright() as p:
@@ -41,7 +42,7 @@ with sync_playwright() as p:
     pg.click('button:has-text("lo faccio dopo")'); pg.wait_for_timeout(600)
     print('1b', pg.inner_text('h1'), '|', pg.locator('button[data-action=acc-crea]').inner_text())
     pg.screenshot(path=out + 'a2-proteggi.png')
-    pg.click('button[data-action=acc-crea]'); pg.wait_for_timeout(1200)
+    pg.click('button[data-action=acc-crea]'); pg.wait_for_timeout(1200); di_tutto(pg)
     print('1c dopo Face ID:', pg.evaluate('location.hash'), pg.evaluate('utente()'), json.dumps(pg.evaluate('Object.keys(accesso().chiavi || {})')))
     # 2) riapro: chiede Face ID
     pg.reload(); pg.wait_for_timeout(1200)
@@ -67,7 +68,7 @@ with sync_playwright() as p:
     print('4b nuovo account:', pg.inner_text('h1'), json.dumps(pg.evaluate('UTENTI')))
     pg.click('button[data-p=proteggi]') if pg.locator('button[data-p=proteggi]').count() else None
     pg.wait_for_timeout(500)
-    pg.click('button[data-action=acc-senza]'); pg.wait_for_timeout(600)
+    pg.click('button[data-action=acc-senza]'); pg.wait_for_timeout(600); di_tutto(pg)
     print('4c dentro come:', pg.evaluate('utente()'))
     # torno Rita: chiede il suo Face ID
     pg.evaluate("location.hash = '#/impostazioni'"); pg.wait_for_timeout(300)

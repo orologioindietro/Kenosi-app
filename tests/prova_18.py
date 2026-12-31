@@ -7,6 +7,7 @@
 import os, json, re, subprocess, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from playwright.sync_api import sync_playwright
+from scelta import di_tutto
 
 CHROME = os.environ.get('CHROME') or None
 B = 'http://localhost:8770/nuova/'
@@ -149,7 +150,7 @@ try:
         A = telefono(b)
         A.click('button.persona:has-text("Rita")'); A.wait_for_timeout(300)
         A.click('button:has-text("lo faccio dopo")'); A.wait_for_timeout(600)
-        A.click('button[data-action=acc-crea]'); A.wait_for_timeout(900)
+        A.click('button[data-action=acc-crea]'); A.wait_for_timeout(900); di_tutto(A)
         codice = 'brocca-acqua-ulivo-sole-18'
         A.evaluate("([u, c]) => collegaDispositivo(u, c, true, c)", [SRV, codice]); A.wait_for_timeout(1200)
         A.evaluate("""async () => {

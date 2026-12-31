@@ -836,6 +836,46 @@ nav.bottom a .num{position:absolute;top:-6px;left:calc(50% + 5px);min-width:19px
   body.grande .segm a{white-space:nowrap;font-size:14px;min-height:44px}
   body.grande main .sec:first-of-type{margin-top:4px}
 }
+/* 1.9: di cosa ti occupi */
+.oc-carte{display:grid;gap:8px}
+.oc-scelta{display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--card);border:1.5px solid var(--line);border-radius:20px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit;min-height:80px}
+.oc-scelta.si{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+.oc-tondo{width:28px;height:28px;flex:none;border-radius:50%;border:2px solid #8A7660;display:grid;place-items:center;background:#fff}
+.oc-tondo.si{border-color:var(--green)}
+.oc-tondo.si::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--green)}
+.oc-riga{display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;border-top:1px solid var(--line);background:transparent;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:68px}
+.oc-riga:first-child{border-top:0}
+.oc-riga>svg{flex:none}
+.oc-spunta{width:30px;height:30px;flex:none;border-radius:9px;border:2px solid #8A7660;background:#fff;color:#fff;display:grid;place-items:center}
+.oc-spunta.si{background:var(--green);border-color:var(--green)}
+.oc-nota{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--amberbg);border:1px solid var(--amberline);color:var(--amber);font-size:16px;line-height:1.4}
+.oc-nota svg{flex:none;margin-top:1px}
+.compiti .btn-grande{margin-top:8px}
+.oc-fondo{position:sticky;bottom:calc(var(--barra-tot,72px) + 10px);z-index:4;box-shadow:0 0 0 6px var(--ground)}
+.oc-fondo.inizio{bottom:calc(14px + env(safe-area-inset-bottom))}
+.oc-piu{color:var(--green)}
+.oc-tue{display:flex;align-items:center;gap:10px;margin:0 16px 12px;padding:4px 4px 4px 14px;min-height:52px;border-radius:16px;background:#EFE5D6;font-size:16px;line-height:1.3}
+.oc-tue span{flex:1;min-width:0}
+.oc-tue a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:13px;background:var(--card);border:1px solid var(--btnline);font-weight:700;color:var(--green);text-decoration:none}
+.oc-adesso{color:var(--ink)!important;font-weight:600}
+.oc-chi{display:flex;align-items:center;gap:12px;margin:22px 2px 4px}
+.oc-chi>div{min-width:0}
+.oc-chi b{display:block;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+.oc-chi small{display:block;font-size:16px;color:var(--ink2);line-height:1.35}
+.oc-fatto{display:flex;align-items:flex-start;gap:8px;padding:4px 6px;color:#24613D;font-size:16px;font-weight:600;line-height:1.35}
+.oc-fatto svg{flex:none}
+.oc-niente{margin:4px 6px;font-size:16px;color:var(--ink2)}
+.oc-altre{padding:10px 6px;font-size:16px;font-weight:600;min-height:44px}
+.cosa-az.oc-io{white-space:nowrap}
+.oc-inter{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-radius:16px;background:#EFE5D6;color:var(--green);font-size:16px;font-weight:700;text-decoration:none;line-height:1.3}
+.oc-inter span{flex:1}
+.oc-inter svg{flex:none}
+.row-nota{display:block;font-size:15px;font-weight:700;color:var(--ink2);margin-top:2px}
+.persona b{min-width:0;overflow-wrap:anywhere}
+.persona.togli{gap:12px}
+.persona-via{flex:none;display:inline-flex;align-items:center;gap:6px;color:var(--rust);font-size:16px;font-weight:700}
+.persona-via svg{color:inherit}
+@media (max-width:359px){.persona.togli{padding:12px;gap:10px}.persona.togli .avatar{width:42px;height:42px}.persona-via svg{display:none}}
 </style>
 </head>
 <body>
@@ -852,16 +892,21 @@ const moduli = {};   // gestori dei moduli (data-form)
 const azioni = {};   // gestori dei pulsanti (data-action)
 
 
-const VERSIONE = '1.8.6';
+const VERSIONE = '1.9.0';
 // 1.6.2: l'app vera non offre più i dati di esempio. Restano solo dove si prova: sul computer di chi la
 // sviluppa (localhost) o aprendo l'indirizzo con ?esempio. Chi li ha già caricati li può sempre togliere da Altro.
 const SI_PROVA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]esempio\b/.test(location.search);
 const UTENTI = ['Rita', 'Michele', 'Vincenzo'];
 const UTENTI_BASE = UTENTI.slice();
 // Gli account aggiunti dall'app («Aggiungi account») si sommano ai tre di sempre, su tutti i telefoni.
+// 1.9: un account si può togliere dalla schermata iniziale: il record resta, segnato «tolta», e si può rimettere.
+function personaTolta(nome) {
+  const r = (S.persone || []).filter(p => p.tipo === 'persona' && p.nome === nome);
+  return r.length > 0 && r.every(p => p.tolta);
+}
 function aggiornaPersone() {
-  const extra = (S.persone || []).filter(p => p.tipo === 'persona' && !p.tolta && p.nome && !UTENTI_BASE.includes(p.nome)).map(p => p.nome).sort((a, b) => a.localeCompare(b, 'it'));
-  UTENTI.splice(0, UTENTI.length, ...UTENTI_BASE, ...extra);
+  const extra = [...new Set((S.persone || []).filter(p => p.tipo === 'persona' && !p.tolta && p.nome && !UTENTI_BASE.includes(p.nome)).map(p => p.nome))].sort((a, b) => a.localeCompare(b, 'it'));
+  UTENTI.splice(0, UTENTI.length, ...UTENTI_BASE.filter(n => !personaTolta(n)), ...extra);
 }
 const elencoNomi = l => l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
 const idNome = n => semplifica(n).replace(/[^a-z0-9]/g, '').slice(0, 30);
@@ -1306,6 +1351,7 @@ function prossimaDopo(v, dataFatto) {
 }
 function mieVoci() {
   const u = utente();
+  if (parziale()) { const f = filtroMio(); return attive().filter(v => f(cosaVoce(v))); }
   return attive().filter(v => u === 'Vincenzo' || !v.responsabile || v.responsabile === 'Entrambi' || v.responsabile === u);
 }
 const vociServizio = id => attive().filter(v => sid(v.servizio) === id).sort(perData);
@@ -1655,7 +1701,11 @@ function momenti(giorni = 14) {
   const c = S.kv.sync || {};
   const oraMattino = c.ora || '08:30';
   const mie = mieVoci();
-  const previste = visitePreviste();
+  // 1.9: chi si occupa solo di alcune cose riceve i promemoria delle sue. Le medicine no: suonano su tutti i telefoni.
+  const vedo = filtroMio();
+  const previste = visitePreviste().filter(v => vedo(cosaVisita(v)));
+  const uscite = trasportiPrevisti().filter(e => vedo(cosaUscita(e)));
+  const mieMedicine = vedo({ aree: ['med'] });
   const aggiungi = (d, ora, x, testo, k) => {
     if (d === t0 && ora <= ora0) return;
     out.push({ t: d + 'T' + ora, x, testo, k: k || null });
@@ -1668,12 +1718,12 @@ function momenti(giorni = 14) {
     const visArrivo = previste.filter(v => { const n = giorniTra(d, v.data); return n > 0 && n <= Math.max(1, v.avviso || 0); }).length;
     const slots = slotDel(d);
     const pezzi = [];
-    if (i === 0) { const ch = dosiDaChiarire().length; if (ch) pezzi.push(plur(ch, 'medicina dei giorni scorsi da chiarire', 'medicine dei giorni scorsi da chiarire')); }
+    if (i === 0 && mieMedicine) { const ch = dosiDaChiarire().length; if (ch) pezzi.push(plur(ch, 'medicina dei giorni scorsi da chiarire', 'medicine dei giorni scorsi da chiarire')); }
     if (scad) pezzi.push(plur(scad, 'cosa da fare', 'cose da fare'));
     if (avvisi) pezzi.push(plur(avvisi, 'scadenza in arrivo', 'scadenze in arrivo'));
     if (vis) pezzi.push(plur(vis, 'visita', 'visite'));
     if (visArrivo) pezzi.push(plur(visArrivo, 'visita in arrivo', 'visite in arrivo'));
-    if (i === 0) { const fd = farmaciDaControllare().length; if (fd) pezzi.push(plur(fd, 'farmaco da ordinare', 'farmaci da ordinare')); }
+    if (i === 0 && mieMedicine) { const fd = farmaciDaControllare().length; if (fd) pezzi.push(plur(fd, 'farmaco da ordinare', 'farmaci da ordinare')); }
     if (pezzi.length) aggiungi(d, oraMattino, 'm', 'Oggi: ' + pezzi.join(' · '));
     for (const s of slots) {
       if (!s.mancano) continue;   // già tutto segnato
@@ -1683,14 +1733,14 @@ function momenti(giorni = 14) {
     }
     const fuori = rifiutiStasera(d);
     const sv = servizioDiTipo('rifiuti');
-    if (fuori.length && sv) aggiungi(d, (sv.conf && sv.conf.ora) || '20:00', 'r', 'Stasera porta fuori: ' + fuori.join(', ').toLowerCase());
+    if (fuori.length && sv && vedo(cosaRifiuti(d))) aggiungi(d, (sv.conf && sv.conf.ora) || '20:00', 'r', 'Stasera porta fuori: ' + fuori.join(', ').toLowerCase());
     for (const v of previste.filter(v => v.data === d && v.ora)) {
       const p = piuMinuti(d, v.ora, -60);
       aggiungi(p.data, p.ora, 'v', 'Tra un\'ora c\'è una visita');
     }
     // la sera prima di una visita a digiuno, un promemoria apposta
     if (previste.some(v => v.data === piuGiorni(d, 1) && /digiun/i.test((v.portare || '') + ' ' + (v.note || '')))) aggiungi(d, '20:00', 'v', 'Domani c\'è una visita a digiuno');
-    for (const e of trasportiPrevisti().filter(e => e.data === d && e.ora)) {
+    for (const e of uscite.filter(e => e.data === d && e.ora)) {
       const p = piuMinuti(d, e.ora, -60);
       aggiungi(p.data, p.ora, 'v', 'Tra un\'ora c\'è un accompagnamento');
     }
@@ -2060,7 +2110,8 @@ function cosaOggi(c) {
     az = c.azione.href ? '<a class="cosa-az ' + (verde ? 'ok' : 'p') + '" href="' + c.azione.href + '">' + dentro + '</a>'
       : '<button class="cosa-az ' + (verde ? 'ok' : 'p') + '" data-action="' + c.azione.action + '"' + Object.entries(c.azione.dati || {}).map(([k, v]) => ' data-' + k + '="' + esc(v) + '"').join('') + '>' + dentro + '</button>';
   }
-  const corpo = sx + '<span class="row-main"><span class="row-title">' + esc(c.titolo) + '</span>' + (c.stato ? '<span class="quando-scade ' + (c.statoCls || '') + '">' + esc(c.stato) + '</span>' : '') + (c.meta ? '<span class="row-meta">' + esc(c.meta) + '</span>' : '') + '</span>';
+  if (c.az) az = c.az;
+  const corpo = sx + '<span class="row-main"><span class="row-title">' + esc(c.titolo) + '</span>' + (c.stato ? '<span class="quando-scade ' + (c.statoCls || '') + '">' + esc(c.stato) + '</span>' : '') + (c.meta ? '<span class="row-meta">' + esc(c.meta) + '</span>' : '') + (c.nota ? '<span class="row-nota">' + esc(c.nota) + '</span>' : '') + '</span>';
   const freccia = c.freccia && c.href ? '<span class="chev">' + ic('chev', 20) + '</span>' : '';
   return '<div class="cosa ' + cls + '">' + (c.href ? '<a class="cosa-link" href="' + c.href + '">' + corpo + freccia + '</a>' : '<span class="cosa-link">' + corpo + '</span>') + az + '</div>';
 }
@@ -2240,16 +2291,26 @@ function daSapereVisita(v) {
   return t ? (t.length > 70 ? t.slice(0, 68) + '…' : t) : null;
 }
 // Tutto quello che c'è da fare oggi, in un'unica lista: prima le medicine in ritardo.
-function coseDiOggi() {
+// 1.9: con soloMie, solo le cose di chi usa il telefono, più quelle urgenti (che vedono sempre tutti).
+function coseDiOggi(soloMie) {
   const t = oggi(), ora = oraAdesso();
   const cose = [];
+  const mio = soloMie ? filtroMio() : () => true;
+  const metti = (d, c, urgente) => {
+    const m = mio(d);
+    if (!m && !urgente) return;
+    if (!m) c.nota = 'Urgente: la vedono tutti';
+    const p = c.html ? '' : d.presa;
+    if (p) c.meta = [c.meta, p === utente() ? 'te ne occupi tu' : 'se ne occupa ' + p].filter(Boolean).join(' · ');
+    cose.push(c);
+  };
   for (const s of slotDel(t)) {
     if (!s.mancano) continue;
     const nomi = nomiMancanti(s);
     const rit = scartoMinuti(s.ora);
     const inRitardo = rit > 30;
-    cose.push({ ora: s.ora, titolo: 'Medicine delle ' + fmtOra(s.ora), meta: plur(s.mancano, 'da dare', 'da dare') + (nomi ? ' · ' + nomi : '') + (inRitardo ? ' · ' + descRitardo(rit) : ''),
-      href: giroHref(s), azione: { href: giroHref(s), testo: 'Apri', tipo: 'p' }, medicine: true, icona: 'pill', cls: inRitardo ? 'rust' : '' });
+    metti(cosaSlot(s), { ora: s.ora, titolo: 'Medicine delle ' + fmtOra(s.ora), meta: plur(s.mancano, 'da dare', 'da dare') + (nomi ? ' · ' + nomi : '') + (inRitardo ? ' · ' + descRitardo(rit) : ''),
+      href: giroHref(s), azione: { href: giroHref(s), testo: 'Apri', tipo: 'p' }, medicine: true, icona: 'pill', cls: inRitardo ? 'rust' : '' }, inRitardo);
   }
   // 1.6: le cose «Importante» entrano in Oggi una settimana prima
   for (const v of attive().filter(v => v.prossima <= t || (v.importante && dataValida(v.prossima) && giorniTra(t, v.prossima) <= 7))) {
@@ -2259,34 +2320,41 @@ function coseDiOggi() {
     const meta = [v.importo != null ? euro(v.importo) : null, rit ? (ePagamento(v) ? 'scadeva ' : 'era per ') + fmt(v.prossima) : null,
       v.domiciliato ? 'addebito in banca: controlla che ci sia' : inc || (v.responsabile && v.responsabile !== 'Entrambi' ? v.responsabile : null), o && !v.nome.includes(o.nome) ? o.nome : null, ...etichetteAuto(v)].filter(Boolean).join(' · ');
     void meta;
-    cose.push({ html: rigaVoce(v), cls: rit ? 'rust' : '', titolo: v.nome, importante: !!v.importante });
+    metti(cosaVoce(v), { html: rigaVoce(v), cls: rit ? 'rust' : '', titolo: v.nome, importante: !!v.importante }, !!v.importante);
   }
   for (const v of visitePreviste().filter(v => v.data <= t)) {
     const o = ospite(v.ospiteId);
     const prima = v.data < t;
-    cose.push({ ora: prima ? null : v.ora, titolo: 'Visita: ' + (v.tipo || ''), meta: [o ? o.nome : null, prima ? 'era ' + fmt(v.data) + ': com\'è andata?' : v.accompagna && v.accompagna !== 'Da decidere' ? 'accompagna ' + v.accompagna : null, prima ? null : daSapereVisita(v)].filter(Boolean).join(' · '),
+    metti(cosaVisita(v), { ora: prima ? null : v.ora, titolo: 'Visita: ' + (v.tipo || ''), meta: [o ? o.nome : null, prima ? 'era ' + fmt(v.data) + ': com\'è andata?' : v.accompagna && v.accompagna !== 'Da decidere' ? 'accompagna ' + v.accompagna : null, prima ? null : daSapereVisita(v)].filter(Boolean).join(' · '),
       href: '#/visita/' + v.id, azione: { href: '#/esito/' + v.id, testo: 'Apri', tipo: 'p' }, icona: 'steth', cls: prima ? 'amber' : '' });
   }
   for (const e of trasportiPrevisti().filter(e => e.data <= t)) {
     const o = ospite(e.ospiteId);
-    cose.push({ ora: e.data === t ? e.ora : null, titolo: 'Uscita: ' + (e.dove || ''), meta: [o ? o.nome : null, e.accompagna && e.accompagna !== 'Da decidere' ? 'accompagna ' + e.accompagna : null].filter(Boolean).join(' · '),
+    metti(cosaUscita(e), { ora: e.data === t ? e.ora : null, titolo: 'Uscita: ' + (e.dove || ''), meta: [o ? o.nome : null, e.accompagna && e.accompagna !== 'Da decidere' ? 'accompagna ' + e.accompagna : null].filter(Boolean).join(' · '),
       href: '#/trasporto?id=' + e.id, azione: { action: 'trasporto-fatto', dati: { id: e.id }, testo: 'Fatto' }, icona: 'car', cls: e.data < t ? 'rust' : '' });
   }
-  for (const e of guastiAperti().filter(e => e.urgente)) {
-    cose.push({ titolo: 'Guasto urgente: ' + e.cosa, meta: [e.dove, STATI_GUASTO[e.stato], 'segnalato ' + fmt(e.data) + (e.chi ? ' da ' + e.chi : '')].filter(Boolean).join(' · '),
-      href: '#/guasto?id=' + e.id, azione: { href: '#/guasto?id=' + e.id, testo: 'Apri', tipo: 'p' }, icona: 'tool', cls: 'rust' });
+  for (const e of guastiAperti().filter(e => e.urgente || soloMie)) {
+    metti(cosaGuasto(e), { titolo: (e.urgente ? 'Guasto urgente: ' : 'Guasto: ') + e.cosa, meta: [e.dove, STATI_GUASTO[e.stato], 'segnalato ' + fmt(e.data) + (e.chi ? ' da ' + e.chi : '')].filter(Boolean).join(' · '),
+      href: '#/guasto?id=' + e.id, azione: { href: '#/guasto?id=' + e.id, testo: 'Apri', tipo: 'p' }, icona: 'tool', cls: e.urgente ? 'rust' : '' }, !!e.urgente);
   }
   const fuori = rifiutiStasera(t);
   if (fuori.length && !S.eventi.some(e => e.tipo === 'rifiuti' && e.data === t)) {
     const sv = servizioDiTipo('rifiuti');
-    cose.push({ ora: (sv && sv.conf && sv.conf.ora) || '20:00', titolo: 'Portare fuori: ' + fuori.join(', ').toLowerCase(), meta: 'Domani mattina passa la raccolta', azione: { action: 'rifiuti-fuori', dati: { servizio: sv ? sv.id : '' }, testo: 'Fatto' } });
+    metti(cosaRifiuti(t), { ora: (sv && sv.conf && sv.conf.ora) || '20:00', titolo: 'Portare fuori: ' + fuori.join(', ').toLowerCase(), meta: 'Domani mattina passa la raccolta', azione: { action: 'rifiuti-fuori', dati: { servizio: sv ? sv.id : '' }, testo: 'Fatto' } });
   }
   const ordinare = farmaciDaControllare().filter(x => (x.s.daRiordinare || x.s.finito) && !x.f.ordinatoIl);
-  if (ordinare.length) cose.push({ titolo: 'Ordinare le medicine', meta: ordinare.slice(0, 3).map(x => x.f.nome).join(', ') + (ordinare.length > 3 ? '…' : ''), azione: { href: '#/ordina', testo: 'Apri', tipo: 'p' }, icona: 'pill', cls: 'amber' });
+  if (ordinare.length) metti(cosaOrdinare(), { titolo: 'Ordinare le medicine', meta: ordinare.slice(0, 3).map(x => x.f.nome).join(', ') + (ordinare.length > 3 ? '…' : ''), azione: { href: '#/ordina', testo: 'Apri', tipo: 'p' }, icona: 'pill', cls: 'amber' });
   const inAttesa = ordiniInRitardo();
-  if (inAttesa.length) cose.push({ titolo: 'Medicine ordinate, non ancora arrivate', meta: inAttesa.slice(0, 3).map(f => f.nome + ' (ordinato ' + fmt(f.ordinatoIl) + ')').join(', ') + (inAttesa.length > 3 ? '…' : ''),
+  if (inAttesa.length) metti({ aree: ['med'] }, { titolo: 'Medicine ordinate, non ancora arrivate', meta: inAttesa.slice(0, 3).map(f => f.nome + ' (ordinato ' + fmt(f.ordinatoIl) + ')').join(', ') + (inAttesa.length > 3 ? '…' : ''),
     azione: { href: '#/servizio/' + ((servizioDiTipo('farmacia') || {}).id || ''), testo: 'Apri', tipo: 'p' }, icona: 'pill', cls: 'amber' });
-  const arrivi = coseArrivi();
+  if (soloMie) {
+    // chi fa poche cose le trova tutte in Oggi, anche quelle che di solito si vedono solo in Casa
+    const sp = servizioDiTipo('spesa'), n = sp ? S.lista.filter(x => x.servizio === sp.id && !x.preso).length : 0;
+    if (n) metti(cosaSpesa(), { icona: 'cart', titolo: 'Spesa', meta: plur(n, 'cosa da comprare', 'cose da comprare'), href: '#/servizio/' + sp.id, freccia: true });
+    const lv = servizioDiTipo('lavanderia'), b = lv ? lavanderiaInCorso().length : 0;
+    if (b) metti(cosaBucato(), { icona: 'shirt', titolo: 'Lavanderia', meta: plur(b, 'bucato da finire', 'bucati da finire'), href: '#/servizio/' + lv.id, freccia: true });
+  }
+  const arrivi = arriviMiei(soloMie);
   // le mail dei medici restano una per una (fino a tre): in mezzo a «5 cose arrivate per posta» non si noterebbero
   const mail = arrivi.filter(c => c.mail), poche = mail.length <= 3;
   if (poche) cose.push(...mail);
@@ -2327,14 +2395,15 @@ function strisciaOggi() {
 // I prossimi 7 giorni: scadenze, visite, uscite, in ordine di data.
 function righeInArrivo(t) {
   const out = [];
+  const vedo = filtroMio();
   // 1.6: le cose «Importante» sono già in Adesso: qui non si ripetono
-  for (const v of attive().filter(v => v.prossima > t && giorniTra(t, v.prossima) <= 7 && v.tipo !== 'misura' && !v.importante)) out.push({ k: v.prossima, h: rigaVoce(v) });
-  for (const v of visitePreviste().filter(v => v.data > t && giorniTra(t, v.data) <= 7)) {
+  for (const v of attive().filter(v => v.prossima > t && giorniTra(t, v.prossima) <= 7 && v.tipo !== 'misura' && !v.importante && vedo(cosaVoce(v)))) out.push({ k: v.prossima, h: rigaVoce(v) });
+  for (const v of visitePreviste().filter(v => v.data > t && giorniTra(t, v.data) <= 7 && vedo(cosaVisita(v)))) {
     const o = ospite(v.ospiteId);
     out.push({ k: v.data + (v.ora || ''), h: cosaOggi({ data: v.data, titolo: 'Visita: ' + (v.tipo || '') + (o ? ' — ' + o.nome : ''), stato: fmtGiorno(v.data) + (v.ora ? ' alle ' + fmtOra(v.ora) : ''), statoCls: giorniTra(t, v.data) <= 1 ? 'amber' : '',
       meta: [v.accompagna && v.accompagna !== 'Da decidere' ? 'accompagna ' + v.accompagna : null, daSapereVisita(v)].filter(Boolean).join(' · '), href: '#/visita/' + v.id, azione: { href: '#/visita/' + v.id, testo: 'Apri', tipo: 'p' } }) });
   }
-  for (const e of trasportiPrevisti().filter(e => e.data > t && giorniTra(t, e.data) <= 7)) {
+  for (const e of trasportiPrevisti().filter(e => e.data > t && giorniTra(t, e.data) <= 7 && vedo(cosaUscita(e)))) {
     const o = ospite(e.ospiteId);
     out.push({ k: e.data + (e.ora || ''), h: cosaOggi({ data: e.data, titolo: 'Uscita: ' + (e.dove || ''), stato: fmtGiorno(e.data) + (e.ora ? ' alle ' + fmtOra(e.ora) : ''), statoCls: '',
       meta: [o ? o.nome : null, e.accompagna && e.accompagna !== 'Da decidere' ? 'accompagna ' + e.accompagna : null].filter(Boolean).join(' · '), href: '#/trasporto?id=' + e.id, azione: { href: '#/trasporto?id=' + e.id, testo: 'Apri', tipo: 'p' } }) });
@@ -2346,8 +2415,9 @@ function vOggi(q) {
   let tab = q && q.get('t');
   if (tab === 'arrivo') tab = 'dopo';
   if (!['adesso', 'dopo', 'fatto'].includes(tab)) tab = 'adesso';
-  const { adesso, dopo } = coseDiOggi();
-  const chiarire = dosiDaChiarire();
+  const poche = parziale();
+  const { adesso, dopo } = coseDiOggi(poche);
+  const chiarire = !poche || filtroMio()({ aree: ['med'] }) ? dosiDaChiarire() : [];
   const consegne = consegneDaLeggere();
   const nl = nonLetti();
   let rigaMsg = [];
@@ -2368,7 +2438,7 @@ function vOggi(q) {
   const listaDopo = dopo.map(cosaOggi);
   const listaArrivo = righeInArrivo(t).concat(mieDaFare(piuGiorni(t, 7)).filter(o => o.entro > t).map(cosaMia));
   const listaFatto = vociFatto('', '').filter(x => x.data === t && !x.registro).sort((a, b) => (b.ord || '').localeCompare(a.ord || '')).map(it => rigaDiario(it));
-  const doppi = bannerDoppi();
+  const doppi = !poche || filtroMio()({ aree: ['pag'] }) ? bannerDoppi() : '';
   const giorno = fmtTitolo(t);
   titoloPagina = 'Oggi';
   // 1.6: niente tondo con l'iniziale (chi lo vede non capisce cosa c'è dentro): «Altro» scritto, sulla riga della
@@ -2376,7 +2446,7 @@ function vOggi(q) {
   let h = '<header class="oggi-testa"><div class="riga-data"><div class="kicker">' + esc(giorno.charAt(0).toUpperCase() + giorno.slice(1)) + '</div>' +
     '<a class="altro" href="#/impostazioni" aria-label="Altro: impostazioni, avvisi, copie">Altro</a></div><div class="riga"><h1>Oggi</h1><div class="dx">' +
     effiePill('oggi') + '<a class="pill pieno" href="#/aggiungi">' + ic('plus', 22, 2.6) + '<span>Aggiungi</span></a></div></div></header>';
-  h += strisciaOggi();
+  h += strisciaOggi() + (poche ? strisciaTue() : '');
   const ritardo = listaAdesso.filter(x => x.indexOf('<div class="cosa rust') === 0).length;
   const n = listaAdesso.length;
   const schede = [['adesso', 'Adesso', n, ritardo > 0], ['dopo', 'Più tardi', listaDopo.length + listaArrivo.length], ['fatto', 'Fatto', listaFatto.length]];
@@ -2386,6 +2456,7 @@ function vOggi(q) {
   if (tab === 'adesso') {
     if (doppi) h += doppi;
     h += n ? listaAdesso.join('') : '<p class="vuoto-lista">Per adesso è tutto fatto.' + (listaDopo.length ? ' Più tardi: ' + plur(listaDopo.length, 'cosa', 'cose') + '.' : '') + '</p>';
+    if (poche) h += altriInOggi();
     // 1.8: Effie sotto la lista, non sopra: le medicine da dare restano la prima cosa che si vede (regola della 1.6)
     h += effieIngresso();
     h += '<a class="btn btn-sm" style="margin-top:20px" href="#/consegne">' + ic('chat', 20) + ' Lascia le consegne di fine turno</a>';
@@ -2419,6 +2490,7 @@ azioni['fatto-veloce'] = async el => {
   const e = { id: uid(), voceId: v.id, servizio: sid(v.servizio), ospiteId: v.ospiteId || null, data: oggi(), ora: oraAdesso(), chi: utente(), tipo: 'fatto', scadenza: v.prossima, creato: adesso() };
   await salva('eventi', e);
   if (v.ric) v.prossima = prossimaDopo(v, oggi()); else { v.attiva = false; v.chiusaIl = oggi(); }
+  if (v.incarico) v.incarico = null;
   await salva('voci', v);
   dopoModifica();
   render();
@@ -2672,14 +2744,16 @@ const nomeMese = k => { const [y, m] = k.split('-').map(Number); return MESI_L[m
 // 1.6: tre schede, Da pagare · Da fare · Posta (decise da Vincenzo). «Già fatte» non è più una scheda: la pagina
 // resta, aperta da «Già pagati e fatti ›» in fondo alle liste (e dal suo indirizzo di sempre).
 function vScadenze(q) {
-  const vista = ['pagare', 'fare', 'posta', 'fatte'].includes(q.get('vista')) ? q.get('vista') : 'pagare';
+  // 1.9: chi si occupa solo di alcune cose vede le sue; «anche quelle degli altri» è un tocco più in là
+  const poche = parziale(), tutti = !poche || q.get('tutti') === '1', vedo = tutti ? () => true : filtroMio();
+  const vista = ['pagare', 'fare', 'posta', 'fatte'].includes(q.get('vista')) ? q.get('vista') : poche && !filtroMio()({ aree: ['pag'] }) ? 'fare' : 'pagare';
   const cat = q.get('cat');
   if (cat) {
     const lista = attive().filter(v => categoria(v) === cat).sort(perData);
     return testata(cat, { indietro: true, aggiungi: '#/nuova-voce?cat=' + encodeURIComponent(cat) }) + '<main class="pad">' + (lista.length ? lista.map(v => rigaVoce(v)).join('') : '<p class="empty">Nessuna scadenza in questa categoria.</p>') + '</main>' + barra('scadenze');
   }
   const mod = q.get('modifica') === '1' && (vista === 'pagare' || vista === 'fare');
-  const base = '#/scadenze?vista=' + vista;
+  const base = '#/scadenze?vista=' + vista + (poche && tutti ? '&tutti=1' : '');
   if (vista === 'fatte') {
     let h = testata('Già pagati e fatti', { indietro: true }) + '<main class="pad">';
     h += ricercaBox('Cerca: luce, assicurazione, un nome');
@@ -2703,11 +2777,13 @@ function vScadenze(q) {
   // in alto un solo pulsante (Aggiungi); «togli più scadenze» scende in fondo all'elenco
   let h = testata('Scadenze', mod ? { fine: base } : { aggiungi: '#/aggiungi?da=scadenze', sinistra: '<a class="link-su" href="#/scadenze?vista=fatte">Già pagati e fatti ›</a>' }) + '<main class="pad">';
   if (mod) h += '<p class="hint" style="margin:0 0 16px">Tocca «Elimina» sulla scadenza da togliere. Per qualche secondo puoi ancora annullare.</p>';
-  const nPosta = coseArrivi().filter(c => c.href && c.href.indexOf('#/arrivo/') === 0).length;
-  h += '<nav class="segm" aria-label="Scadenze">' + [['pagare', 'Da pagare'], ['fare', 'Da fare'], ['posta', 'Posta']].map(([k, t]) => '<a href="#/scadenze?vista=' + k + '"' + (k === vista ? ' class="on" aria-current="page"' : '') + '>' + esc(t) + (k === 'posta' && nPosta ? ' <i class="n-posta">' + nPosta + '</i>' : '') + '</a>').join('') + '</nav>';
-  if (vista === 'posta') return h + contenutoPosta() + '</main>' + barra('scadenze');
-  const l = attive().filter(v => vista === 'pagare' ? ePagamento(v) : !ePagamento(v)).sort(perData);
-  if (!l.length) h += '<p class="vuoto-lista">' + (vista === 'pagare' ? 'Niente da pagare.' : 'Niente da fare.') + '</p>';
+  const nPosta = arriviMiei(!tutti).filter(c => c.href && c.href.indexOf('#/arrivo/') === 0).length;
+  h += '<nav class="segm" aria-label="Scadenze">' + [['pagare', 'Da pagare'], ['fare', 'Da fare'], ['posta', 'Posta']].map(([k, t]) => '<a href="#/scadenze?vista=' + k + (poche && tutti ? '&tutti=1' : '') + '"' + (k === vista ? ' class="on" aria-current="page"' : '') + '>' + esc(t) + (k === 'posta' && nPosta ? ' <i class="n-posta">' + nPosta + '</i>' : '') + '</a>').join('') + '</nav>';
+  const tutteV = attive().filter(v => vista === 'pagare' ? ePagamento(v) : !ePagamento(v)).sort(perData);
+  const l = tutteV.filter(v => vedo(cosaVoce(v)));
+  if (poche && !mod) h += interruttoreAltri(vista, tutti, vista === 'posta' ? arriviMiei(false).length - arriviMiei(true).length : tutteV.filter(v => !filtroMio()(cosaVoce(v))).length);
+  if (vista === 'posta') return h + contenutoPosta(!tutti) + '</main>' + barra('scadenze');
+  if (!l.length) h += '<p class="vuoto-lista">' + (vista === 'pagare' ? 'Niente da pagare' : 'Niente da fare') + (tutti ? '' : ' per te') + '.</p>';
   const scad = l.filter(v => v.prossima < oggi());
   if (scad.length) h += sezione(vista === 'pagare' ? 'Scaduti' : 'In ritardo', scad.length, 'rust') + scad.map(v => rigaVoce(v, { elimina: mod })).join('');
   const mesi = {};
@@ -2760,12 +2836,12 @@ azioni['prova-togli'] = async () => {
 
 // Tutto quello che arriva dalla posta della cooperativa: è la scheda «Posta» di Scadenze.
 // 1.6: le cose da controllare sono raggruppate per mittente; il numero è lo stesso di Oggi e della scheda.
-function contenutoPosta() {
+function contenutoPosta(soloMie) {
   if (collegato() && confArrivi() && !ARR.tentato) setTimeout(() => controllaArrivi(true), 0);
   let h = '<p class="hint" style="margin:0 4px 12px">Le bollette arrivano come sempre nella posta della cooperativa: l\'app le legge e le mette in ordine qui. ' + esc(statoScript()) + '.</p>' +
     (collegato() && confArrivi() && difettoScript() ? banner('amber', AVVISO_SCRIPT[difettoScript()], 'warn') : '');
   // «Da controllare» conta le stesse cose di Oggi e Scadenze; le bollette che non sono arrivate stanno a parte
-  const tutte = coseArrivi();
+  const tutte = arriviMiei(soloMie);
   const da = tutte.filter(c => c.href && c.href.indexOf('#/arrivo/') === 0);
   const mancano = tutte.filter(c => !da.includes(c));
   const perMittente = new Map();
@@ -2935,7 +3011,7 @@ function vFormVoce(q) {
   if (!pag) altre += '<div class="field"><label for="f-categoria">Che genere di cosa?</label>' + selezione('categoria', CATEGORIE, cat) + '</div>' +
     '<div class="field"><label for="f-servizio">Mostrala anche in Casa, nel riquadro</label>' + selezione('servizio', [['', 'Nessuno']].concat(serviziOrdinati().map(x => [x.id, x.nome])), servizioId) + '</div>';
   altre += '<div class="field"><label for="f-ospite">Riguarda un ospite?</label><select name="ospite" id="f-ospite">' + opzioniOspiti(v ? v.ospiteId : q.get('ospite')) + '</select></div>' +
-    '<div class="field"><span class="lab">Chi se ne occupa?</span>' + chipsRadio('responsabile', sceltaResponsabile(v && v.responsabile), v ? v.responsabile || 'Entrambi' : 'Entrambi') + '</div>' +
+    '<div class="field"><span class="lab">Chi se ne occupa?</span>' + chipsRadio('responsabile', sceltaResponsabile(v && v.responsabile), v ? v.responsabile || 'Entrambi' : q.get('mia') === '1' ? utente() : 'Entrambi') + '</div>' +
     campoAvviso(v ? v.avviso || 0 : (pag ? 7 : 1)) +
     (pag || libera ? '' : '<div class="field"><span class="lab">Per chiuderla serve</span>' + chipsRadio('chiusura', [['fatto', 'Segnarla fatta'], ['pagato', 'Pagarla']], v ? v.chiusura : 'fatto') + '</div>') +
     '<div class="field"><label for="f-note">Note</label><textarea id="f-note" name="note" maxlength="1000" placeholder="es. numero del tecnico, codice cliente, IBAN">' + esc(v ? v.note || '' : '') + '</textarea></div>';
@@ -3084,6 +3160,7 @@ moduli.segna = async form => {
   });
   let msg = v && v.domiciliato ? 'Segnato: addebitato' : pagato ? 'Segnato come pagato' : 'Segnato come fatto';
   if (v) {
+    if (v.incarico) v.incarico = null;
     if (v.ric) { v.prossima = prossimaDopo(v, data); msg += ' · prossima ' + fmt(v.prossima); }
     else { v.attiva = false; v.chiusaIl = data; }
     v.incarico = null;
@@ -4591,7 +4668,7 @@ azioni['effie-si'] = async el => {
       // se c'era da fare proprio questa misura, il promemoria passa alla prossima volta
       const prom = attive().find(v => v.tipo === 'misura' && v.ospiteId === sc.ospiteId && v.parametro === sc.misura && v.ric && v.prossima <= oggi());
       let primaProm = null;
-      if (prom) { primaProm = JSON.parse(JSON.stringify(prom)); prom.prossima = prossimaDopo(prom, oggi()); await salva('voci', prom); }
+      if (prom) { primaProm = JSON.parse(JSON.stringify(prom)); prom.prossima = prossimaDopo(prom, oggi()); if (prom.incarico) prom.incarico = null; await salva('voci', prom); }
       dopoModifica();
       sc.stato = 'fatta'; sc.esito = 'Misura salvata';
       avvisa('Misura salvata: ' + sc.valore, async () => { await togli('parametri', id); if (primaProm) await salva('voci', primaProm); sc.stato = null; dopoModifica(); render(); }, 'Annulla');
@@ -4651,7 +4728,7 @@ moduli.misura = async form => {
   await salva('parametri', Object.assign({ id: uid(), ospiteId, tipo, valore, data, ora, chi: utente(), nota: String(fd.get('nota') || '').trim() || null, creato: adesso() },
     letture.length > 1 ? { letture } : {}));
   const v = form.dataset.voce ? voce(form.dataset.voce) : null;
-  if (v && v.ric) { v.prossima = prossimaDopo(v, data); await salva('voci', v); }
+  if (v && v.ric) { v.prossima = prossimaDopo(v, data); if (v.incarico) v.incarico = null; await salva('voci', v); }
   dopoModifica();
   avvisa(letture.length > 1 ? 'Salvata la media: ' + valore : 'Misura salvata');
   vai('#/parametro/' + ospiteId + '/' + encodeURIComponent(tipo), true);
@@ -4712,6 +4789,7 @@ azioni['elimina-misura'] = async el => {
 
 function vServizi(q) {
   const mod = q.get('modifica') === '1';
+  if (!mod && parziale()) return vCasaMia();
   let h = testata('Casa', mod ? { fine: '#/casa', sub: 'Tocca un riquadro per rinominarlo, − per toglierlo, le frecce per spostarlo.' } : { aggiungi: '#/aggiungi?da=casa', destra: effiePill('casa'), sub: 'Le cose di tutti i giorni' }) + '<main class="pad"><div class="tiles">';
   const lista = serviziOrdinati();
   h += lista.map((sv, i) => {
@@ -5487,7 +5565,7 @@ function vManutenzioni(sv) {
 }
 const STATI_GUASTO = { aperto: 'Da sistemare', chiamato: 'Chiamato il tecnico', risolto: 'Risolto' };
 function rigaGuasto(e) {
-  const meta = [STATI_GUASTO[e.stato] || '', e.dove, e.urgente ? 'urgente' : null, 'segnalato ' + fmt(e.data) + (e.chi ? ' da ' + e.chi : '')].filter(Boolean).join(' · ');
+  const meta = [STATI_GUASTO[e.stato] || '', e.dove, e.urgente ? 'urgente' : null, e.stato !== 'risolto' && e.incarico && persona(e.incarico.chi) ? 'se ne occupa ' + e.incarico.chi : null, 'segnalato ' + fmt(e.data) + (e.chi ? ' da ' + e.chi : '')].filter(Boolean).join(' · ');
   return '<a class="row ' + (e.urgente && e.stato !== 'risolto' ? 'row-rust' : '') + '" href="#/guasto?id=' + e.id + '"><span class="dicon ' + (e.stato === 'risolto' ? '' : 'amber') + '">' + ic('tool', 21) + '</span><span class="row-main"><span class="row-title">' + esc(e.cosa) + '</span><span class="row-meta">' + esc(meta) + '</span></span>' + ic('chev', 20) + '</a>';
 }
 function vGuasto(q) {
@@ -6343,8 +6421,8 @@ function tipiAvvisiBox() {
   return '<div class="tipi-avvisi"><span class="lab">Cosa ti avvisa su questo telefono</span>' +
     riga('avv-chat', c.avvisiChat !== false, '💬', 'Messaggi', 'Ogni messaggio della chat') +
     riga('avv-novita', !!c.novita, '✅', 'Cose segnate dai colleghi', 'Pagato, fatto, medicine date, note') +
-    riga('avv-posta', c.avvisiPosta !== false, '📩', 'Posta arrivata', 'Fatture e PEC da controllare') +
-    '<div class="tipo-avviso fisso"><span class="ta-segno" aria-hidden="true">💊</span><span class="row-main"><span class="row-title">Promemoria</span><span class="row-meta">Medicine, scadenze, riepilogo del mattino: sempre attivi</span></span></div></div>';
+    riga('avv-posta', c.avvisiPosta !== false, '📩', 'Posta arrivata', vuolePosta() ? 'Fatture e PEC da controllare' : 'Per ora non suona: della posta si occupano gli altri') +
+    '<div class="tipo-avviso fisso"><span class="ta-segno" aria-hidden="true">💊</span><span class="row-main"><span class="row-title">Promemoria</span><span class="row-meta">' + (parziale() ? 'Medicine: su tutti i telefoni. Il resto: solo le tue cose' : 'Medicine, scadenze, riepilogo del mattino: sempre attivi') + '</span></span></div></div>';
 }
 function vImpostazioni() {
   const pinOk = !!(window.crypto && crypto.subtle);
@@ -6353,9 +6431,11 @@ function vImpostazioni() {
   const prot = protezioneDi(utente());
   h += '<div class="box conto">' + avatar(utente()) + '<div class="row-main"><span class="row-title">' + esc(utente()) + '</span><span class="row-meta">' +
     (prot === 'faceid' ? 'Entri con ' + esc(nomeSblocco()) : prot === 'pin' ? 'Entri con il PIN' : 'Senza protezione') + '</span></div></div>' +
-    '<div class="two" style="margin:8px 0 0">' + (prot ? '<button class="btn btn-sm" data-action="acc-cambia">Cambia persona</button>' : '<button class="btn btn-sm btn-primary" data-action="proteggi-ora">' + ic('lock', 20) + ' Proteggi</button>') +
-    '<button class="btn btn-sm" data-action="esci">Esci</button></div>' +
+    (prot ? '' : '<button class="btn btn-sm btn-primary" style="margin-top:8px" data-action="proteggi-ora">' + ic('lock', 20) + ' Proteggi</button>') +
+    '<div class="two" style="margin:8px 0 0"><button class="btn btn-sm" data-action="acc-cambia">Cambia account</button><button class="btn btn-sm" data-action="esci">Esci</button></div>' +
     '<button class="link-btn" style="width:100%" data-action="cancella-da-qui">Computer condiviso? Togli Kenosis da qui</button>';
+  h += '<div class="group" style="margin-top:16px"><a class="gi" href="#/compiti">' + ic('user', 24) + '<span class="row-main"><span class="row-title">Di cosa ti occupi?</span><span class="row-meta">' + esc(descCompiti(utente())) + '</span></span>' + ic('chev', 20) + '</a>' +
+    '<a class="gi" href="#/altri">' + ic('users', 24) + '<span class="row-main"><span class="row-title">Cosa fanno gli altri</span></span>' + ic('chev', 20) + '</a></div>';
   const lc = statoCollegamenti();
   const okc = lc.filter(x => x.ok).length;
   h += '<a class="box" href="#/collegamenti" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;margin-top:16px"><span class="dicon ' + (okc < lc.length - 1 ? 'amber' : '') + '">' + ic('link', 24) + '</span>' +
@@ -6377,6 +6457,7 @@ function vImpostazioni() {
     '<div class="actions" style="margin-top:0"><button class="btn btn-sm btn-primary" data-action="esporta">' + (copiaChiusa ? 'Salva una copia chiusa' : 'Salva una copia') + '</button>' +
     '<label class="btn btn-sm" style="position:relative;overflow:hidden">Ripristina da una copia<input type="file" name="importa" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>' +
     (copiaChiusa ? '<button class="link-btn" style="width:100%" data-action="esporta-aperta">Copia leggibile senza codice…</button>' : '') + '</div>';
+  if (UTENTI.length > 1) altre += '<div class="box"><h3>Il tuo account</h3><p class="hint" style="margin:0 0 10px">Se non usi più Kenosis puoi toglierti: quello che hai segnato resta nel diario. Gli altri account si tolgono da «Chi sei?».</p><button class="btn btn-sm" data-action="acc-togli" data-nome="' + esc(utente()) + '">Togli il mio account</button></div>';
   altre += '<div class="box"><h3>Riquadri della Casa</h3><p class="hint" style="margin:0 0 10px">Rinomina, sposta, togli o aggiungi i riquadri (vale per tutti i telefoni collegati).</p><a class="btn btn-sm" href="#/casa?modifica=1">' + ic('edit', 20) + ' Cambia i riquadri</a></div>';
   const esempio = datiDiEsempio();
   if (esempio.length) altre += '<div class="box"><h3>Dati di esempio</h3><p class="hint" style="margin:0 0 10px">Ci sono ' + plur(esempio.length, 'cosa di esempio', 'cose di esempio') + ' (ospiti, terapie, scadenze inventate). Toglierle non tocca i dati veri.</p><button class="btn btn-sm" data-action="togli-esempio">Togli i dati di esempio</button></div>';
@@ -6436,6 +6517,7 @@ function datiDiEsempio() {
     // dei servizi si tolgono solo le "vostre voci" di esempio: i riquadri della Casa restano
     if (st === 'servizi') { for (const x of S.servizi) if (x.tipo === 'modello' && (x.esempio || ha(x))) out.push([st, x]); continue; }
     for (const x of S[st]) {
+      if (st === 'persone') continue;   // 1.9: chi c'è e di cosa si occupa non è un esempio da togliere
       if (x.esempio || (st === 'ospiti' && ospitiEs.has(x.id)) || (st === 'farmaci' && farmaciEs.has(x.id)) ||
         (x.ospiteId && ospitiEs.has(x.ospiteId)) || (x.farmacoId && farmaciEs.has(x.farmacoId)) || ha(x)) out.push([st, x]);
     }
@@ -6630,6 +6712,369 @@ async function importaCopia(file) {
   vai('#/oggi', true);
 }
 
+/* ================================================ di cosa ti occupi (1.9) */
+
+// Ognuno sceglie se occuparsi di tutto (l'app di sempre) o solo di alcune cose. La scelta sta nella raccolta «persone»
+// che c'è già (tipo «compiti», un record a testa, con un codice fisso): nessun cambio alla struttura, e la vedono tutti.
+// Tre regole: le cose urgenti le vedono sempre tutti; quelle che nessuno ha scelto le vedono tutti; quelle degli altri
+// restano a un tocco («Cosa fanno gli altri»).
+const AREE = [['pag', 'euro', 'Pagamenti e bollette', 'Pagamenti'], ['spesa', 'cart', 'Spesa', 'Spesa'], ['med', 'pill', 'Medicine', 'Medicine'],
+  ['vis', 'steth', 'Visite e salute degli ospiti', 'Visite'], ['pul', 'spark', 'Pulizie, bucato e rifiuti', 'Pulizie'], ['gua', 'tool', 'Guasti e manutenzioni', 'Guasti'],
+  ['usc', 'car', 'Uscite', 'Uscite'], ['doc', 'folder', 'Documenti e certificati', 'Documenti']];
+const TUTTE_LE_AREE = AREE.map(a => a[0]);
+const areaBreve = k => (AREE.find(a => a[0] === k) || [])[3] || '';
+const AREA_SERVIZIO = { pagamenti: 'pag', spesa: 'spesa', lavanderia: 'pul', pulizie: 'pul', rifiuti: 'pul', manutenzioni: 'gua', trasporti: 'usc', farmacia: 'med' };
+const AREA_CATEGORIA = { 'Pagamenti': ['pag'], 'Servizi della casa': ['gua'], 'Salute ospiti': ['vis'], 'Personale': ['doc'], 'Autorizzazioni e certificati': ['doc'], 'Ospiti': ['vis', 'doc'] };
+
+const codiceNome = n => idNome(n) || [...String(n)].map(c => c.codePointAt(0).toString(16)).join('').slice(0, 30);
+const recCompiti = nome => (S.persone || []).find(p => p.tipo === 'compiti' && p.nome === nome) || null;
+// Chi non ha ancora scelto vede tutto, come prima: conta come «di tutto» solo se ha un telefono collegato. Un account
+// che nessuno usa non copre niente: altrimenti una voce sembrerebbe seguita da qualcuno e non la vedrebbe nessuno.
+const usaLApp = n => (S.comuni || []).some(t => t.tipo === 'telefono' && t.chi === n);
+function faTutto(n) { const r = recCompiti(n); return r ? !!r.tutto : usaLApp(n); }
+function areeDi(n) { const r = recCompiti(n); return faTutto(n) ? TUTTE_LE_AREE : r ? (r.cose || []).filter(k => TUTTE_LE_AREE.includes(k)) : []; }
+const haScelto = n => !!recCompiti(n);
+const parziale = () => haScelto(utente()) && !faTutto(utente());
+const persona = n => n && UTENTI.includes(n) ? n : '';   // un account tolto non si occupa più di niente
+const descAree = (l, max = 9) => { const n = l.map(areaBreve).map((x, i) => i ? x.toLowerCase() : x); return l.length > max ? n.slice(0, max - 1).join(', ') + ' e altre ' + (l.length - max + 1) : elencoNomi(n); };
+const descCompiti = n => faTutto(n) ? 'Di tutto' : areeDi(n).length ? descAree(areeDi(n)) : 'Non ha ancora scelto';
+
+// Di chi è una cosa: le voci a cui appartiene (aree), a chi è assegnata (chi), chi ha detto «Faccio io» (presa).
+function areeVoce(v) {
+  const tipo = v.auto && v.auto.tipo;
+  if (tipo === 'pec') return ['pag', 'doc'];
+  if (tipo === 'mail' || eRicetta(v)) return ['med', 'vis'];
+  if (ePagamento(v) || v.proposta) return ['pag'];
+  const sv = servizio(v.servizio), a = sv && AREA_SERVIZIO[sv.tipo], c = categoria(v);
+  const l = (a ? [a] : []).concat(v.tipo === 'misura' ? ['vis'] : [], a && c === 'Servizi della casa' ? [] : AREA_CATEGORIA[c] || []);
+  return [...new Set(l)];
+}
+const idPresa = k => 'presa' + k.replace(/[^a-z0-9]/gi, '').slice(0, 34);
+const presaDi = k => { const r = trova('comuni', idPresa(k)); return r && r.tipo === 'presa' ? persona(r.chi) : ''; };
+const cosaVoce = v => ({ k: 'voce|' + v.id, aree: areeVoce(v), chi: persona(v.responsabile), presa: persona(v.incarico && v.incarico.chi) });
+const cosaVisita = v => ({ k: 'visita|' + v.id, aree: ['vis'], chi: persona(v.accompagna) });
+const cosaUscita = e => ({ k: 'uscita|' + e.id, aree: ['usc'], chi: persona(e.accompagna) });
+const cosaGuasto = e => ({ k: 'guasto|' + e.id, aree: ['gua'], presa: persona(e.incarico && e.incarico.chi) });
+const conPresa = (k, area) => ({ k, aree: [area], presa: presaDi(k) });
+const cosaSlot = s => conPresa('med|' + s.data + '|' + s.ora, 'med');
+const cosaRifiuti = d => conPresa('rif|' + d, 'pul');
+const cosaOrdinare = () => conPresa('ord|' + oggi(), 'med');
+const cosaBucato = () => conPresa('lav|' + oggi(), 'pul');
+const cosaSpesa = () => { const sp = servizioDiTipo('spesa'), g = sp && giroSpesa(sp); return Object.assign(conPresa('spesa|' + oggi(), 'spesa'), g ? { presa: persona(g.chi) } : {}); };
+
+// Una funzione che dice se una cosa la deve vedere chi usa il telefono (chi fa tutto vede tutto).
+function filtroMio(nome = utente()) {
+  if (!haScelto(nome) || faTutto(nome)) return () => true;
+  const mie = new Set(areeDi(nome)), coperte = new Set(UTENTI.flatMap(areeDi));
+  return d => {
+    if (d.presa === nome || d.chi === nome) return true;
+    if (d.aree.some(k => mie.has(k))) return true;
+    if (d.presa || d.chi) return false;
+    return !d.aree.some(k => coperte.has(k));   // senza una voce, o di una voce che nessuno ha scelto: la vedono tutti
+  };
+}
+
+// La scelta: la prima volta subito dopo il nome (e il PIN), poi in Altro.
+let SCELTA = null;
+function statoScelta() {
+  if (!SCELTA || SCELTA.chi !== utente()) { const r = recCompiti(utente()); SCELTA = { chi: utente(), tutto: r ? !!r.tutto : true, cose: new Set(r && !r.tutto ? areeDi(utente()) : []) }; }
+  return SCELTA;
+}
+function rigaCasella(az, k, si, icona, titolo, meta) {
+  return '<button type="button" class="oc-riga" role="checkbox" aria-checked="' + si + '" data-action="' + az + '" data-k="' + esc(k) + '"><span class="oc-spunta' + (si ? ' si' : '') + '">' + (si ? ic('check', 20, 3.2) : '') + '</span>' +
+    ic(icona, 24) + '<span class="row-main"><span class="row-title">' + esc(titolo) + '</span>' + (meta ? '<span class="row-meta">' + esc(meta) + '</span>' : '') + '</span></button>';
+}
+// Dopo un tocco su una casella la pagina si ridisegna: il fuoco resta lì (tastiera e VoiceOver).
+function ridisegnaQui(az, k) {
+  render();
+  const b = [...document.querySelectorAll('[data-action="' + az + '"]')].find(x => x.dataset.k === k);
+  if (b) b.focus({ preventScroll: true });
+}
+function chiFa(k, tranne) { return UTENTI.filter(n => n !== tranne && areeDi(n).includes(k)); }
+function vCompiti(inizio) {
+  const s = statoScelta(), io = utente();
+  const carta = (v, t, m) => '<button type="button" class="oc-scelta' + (s.tutto === v ? ' si' : '') + '" role="radio" aria-checked="' + (s.tutto === v) + '" data-action="compiti-modo" data-v="' + (v ? 'tutto' : 'poche') + '"><span class="oc-tondo' + (s.tutto === v ? ' si' : '') + '"></span>' +
+    '<span class="row-main"><span class="row-title">' + t + '</span><span class="row-meta">' + m + '</span></span></button>';
+  let h = inizio
+    ? '<header class="top"><div class="barra-su"><div class="bs-sx"><button class="indietro" data-action="acc-cambia">' + ic('back', 24, 2.4) + '<span>Chi sei</span></button></div><div class="bs-dx"></div></div>' +
+      '<div class="tt"><div class="kicker">Ciao, ' + esc(io) + '</div><h1>Di cosa ti occupi?</h1><div class="sub">Si sceglie una volta sola. Per cambiare: Altro.</div></div></header>'
+    : testata('Di cosa ti occupi?', { indietro: true, sub: 'Cambi quando vuoi. Gli altri lo vedono.' });
+  h += '<main class="pad compiti"><div role="radiogroup" aria-label="Di cosa ti occupi?" class="oc-carte">' + carta(true, 'Di tutto', 'L\'app resta com\'è sempre stata') + carta(false, 'Solo di alcune cose', 'Vedi le tue. Quelle degli altri restano a un tocco') + '</div>';
+  if (!s.tutto) {
+    h += sezione('Le tue cose') + '<div class="group">' + AREE.map(([k, i, t]) => {
+      const altri = chiFa(k, io), si = s.cose.has(k);
+      return rigaCasella('compiti-voce', k, si, i, t, altri.length ? (si ? 'Anche ' : '') + elencoNomi(altri) : si ? 'Solo tu' : 'Per ora nessuno: la vedono tutti');
+    }).join('') + '</div><div class="oc-nota">' + ic('warn', 22) + '<span>Le cose urgenti, come una medicina in ritardo, le vedono sempre tutti.</span></div>';
+  }
+  h += '<p class="err" id="err-compiti" role="alert"></p><button class="btn btn-primary btn-grande oc-fondo' + (inizio ? ' inizio' : '') + '" data-action="compiti-salva" data-inizio="' + (inizio ? 1 : '') + '">' + (inizio ? 'Entra' : 'Salva') + '</button></main>';
+  return h + (inizio ? '' : barra(''));
+}
+azioni['compiti-modo'] = el => { statoScelta().tutto = el.dataset.v === 'tutto'; render(); };
+azioni['compiti-voce'] = el => { const c = statoScelta().cose, k = el.dataset.k; if (c.has(k)) c.delete(k); else c.add(k); ridisegnaQui('compiti-voce', k); };
+azioni['compiti-salva'] = async el => {
+  const s = statoScelta();
+  if (!s.tutto && !s.cose.size) { errore('err-compiti', 'Tocca almeno una cosa, oppure scegli «Di tutto».'); return; }
+  await salvaCompiti(utente(), s.tutto, [...s.cose]);
+  const inizio = !!el.dataset.inizio;
+  avvisa(faTutto(utente()) ? 'Ti occupi di tutto' : 'Ti occupi di: ' + descAree(areeDi(utente())).toLowerCase());
+  SCELTA = null;
+  if (inizio) { ultimaRotta = ''; render(); } else indietro(true);
+};
+async function salvaCompiti(nome, tutto, cose) {
+  const v = recCompiti(nome);
+  const tutte = tutto || TUTTE_LE_AREE.every(k => cose.includes(k));
+  await salva('persone', Object.assign({}, v || { id: 'compiti' + codiceNome(nome), tipo: 'compiti', nome, creato: adesso() }, { tutto: tutte, cose: tutte ? [] : TUTTE_LE_AREE.filter(k => cose.includes(k)), esempio: undefined }));
+  dopoModifica();
+}
+
+// In Oggi, per chi fa poche cose: quali sono le sue, e cosa fanno gli altri.
+function strisciaTue() {
+  return '<div class="oc-tue"><span>Le tue cose: <b>' + esc(descAree(areeDi(utente()), 3)) + '</b></span><a href="#/compiti">Cambia</a></div>';
+}
+const pulsanteAggiungiMie = () => '<a class="btn btn-sm" href="#/faccio-io">' + ic('plus', 20, 2.4) + ' Aggiungi una cosa da fare tu</a>';
+function altriInOggi() {
+  const g = gruppiAltri();
+  if (!g.length) return '<div style="margin-top:16px">' + pulsanteAggiungiMie() + '</div>';
+  return sezione('Cosa fanno gli altri') + '<div class="group">' + g.map(x => '<a class="gi" href="#/altri">' + avatar(x.nomi[0]) + '<span class="row-main"><span class="row-title">' + esc(elencoNomi(x.nomi)) + '</span>' +
+    '<span class="row-meta">' + esc(x.tutto ? 'Di tutto' : descCompiti(x.nomi[0])) + '</span>' + (x.cose.length ? '<span class="row-meta oc-adesso">' + (x.cose[0].ord < '3' ? 'Adesso: ' : 'Poi: ') + esc(minuscola(x.cose[0].titolo)) + '</span>' : '') + '</span>' + ic('chev', 20) + '</a>').join('') + '</div>' + pulsanteAggiungiMie();
+}
+const minuscola = t => /^[A-ZÀ-Ü]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
+
+// Tutte le cose aperte, di oggi e dei prossimi 7 giorni, con di chi sono.
+function coseAperte() {
+  const t = oggi(), fine = piuGiorni(t, 7), out = [];
+  const quando = d => d < t ? 'era per ' + fmt(d) : d === t ? 'oggi' : fmtGiorno(d).toLowerCase();
+  const m = (...x) => { const r = x.filter(Boolean).join(' · '); return r.charAt(0).toUpperCase() + r.slice(1); };
+  // prima le medicine in ritardo, poi le cose di oggi (o scadute), poi quelle con un orario, poi i prossimi giorni
+  const ord = (d, ora) => d > t ? '3' + d + (ora || '') : ora && d === t ? '2' + ora : '1' + d;
+  const metti = (c, x) => out.push(Object.assign({ ord: '1~' }, c, x));
+  for (const s of slotDel(t)) if (s.mancano) {
+    const rit = scartoMinuti(s.ora), tardi = rit > 30;
+    metti(cosaSlot(s), { ora: s.ora, icona: 'pill', titolo: 'Medicine delle ' + fmtOra(s.ora), meta: s.mancano + ' da dare' + (tardi ? ' · ' + descRitardo(rit) : ''), href: giroHref(s), ord: tardi ? '0' + s.ora : '2' + s.ora, cls: tardi ? 'rust' : '' });
+  }
+  for (const v of attive().filter(v => v.prossima <= fine && !v.domiciliato && !v.proposta && !v.scartata).sort(perData)) {
+    metti(cosaVoce(v), { data: v.prossima, icona: ePagamento(v) ? 'euro' : 'cal', titolo: v.nome, meta: m(ePagamento(v) ? (v.prossima < t ? 'scadeva ' + fmt(v.prossima) : 'da pagare ' + (v.prossima === t ? 'oggi' : 'entro ' + fmt(v.prossima))) : quando(v.prossima), v.importo != null ? euro(v.importo) : ''), href: '#/voce/' + v.id, ord: ord(v.prossima) });
+  }
+  for (const v of proposte()) metti(cosaVoce(v), { icona: 'mail', titolo: (v.auto.tipo === 'pec' ? 'PEC: ' : v.auto.tipo === 'mail' ? 'Mail da ' : 'Da controllare: ') + (v.auto.tipo === 'pec' ? v.auto.oggetto || nomeBreve(v.auto.fornitore) : nomeBreve(v.auto.fornitore)), meta: 'Arrivata per posta', href: '#/arrivo/' + v.id });
+  for (const v of visitePreviste().filter(v => v.data <= fine)) metti(cosaVisita(v), { data: v.data, icona: 'steth', titolo: 'Visita: ' + (v.tipo || ''), meta: m(quando(v.data) + (v.ora ? ' alle ' + fmtOra(v.ora) : ''), (ospite(v.ospiteId) || {}).nome), href: '#/visita/' + v.id, ord: ord(v.data, v.ora) });
+  for (const e of trasportiPrevisti().filter(e => e.data <= fine)) metti(cosaUscita(e), { data: e.data, icona: 'car', titolo: 'Uscita: ' + (e.dove || ''), meta: m(quando(e.data) + (e.ora ? ' alle ' + fmtOra(e.ora) : ''), (ospite(e.ospiteId) || {}).nome), href: '#/trasporto?id=' + e.id, ord: ord(e.data, e.ora) });
+  for (const e of guastiAperti()) metti(cosaGuasto(e), { icona: 'tool', titolo: e.cosa, meta: m(e.urgente ? 'guasto urgente' : 'guasto', e.dove), href: '#/guasto?id=' + e.id });
+  const r = rifiutiStasera(t), sr = servizioDiTipo('rifiuti');
+  if (r.length && !S.eventi.some(e => e.tipo === 'rifiuti' && e.data === t)) { const ora = (sr && sr.conf && sr.conf.ora) || '20:00'; metti(cosaRifiuti(t), { ora, icona: 'trash', titolo: 'Portare fuori: ' + r.join(', ').toLowerCase(), meta: 'Oggi alle ' + fmtOra(ora), href: sr ? '#/servizio/' + sr.id : '', ord: '2' + ora }); }
+  const sp = servizioDiTipo('spesa'), n = sp ? S.lista.filter(x => x.servizio === sp.id && !x.preso).length : 0;
+  if (n) metti(cosaSpesa(), { icona: 'cart', titolo: 'Spesa', meta: plur(n, 'cosa da comprare', 'cose da comprare'), href: '#/servizio/' + sp.id });
+  const lv = servizioDiTipo('lavanderia'), b = lv ? lavanderiaInCorso().length : 0;
+  if (b) metti(cosaBucato(), { icona: 'shirt', titolo: 'Lavanderia', meta: plur(b, 'bucato da finire', 'bucati da finire'), href: '#/servizio/' + lv.id });
+  const o = farmaciDaControllare().filter(x => (x.s.daRiordinare || x.s.finito) && !x.f.ordinatoIl).length;
+  if (o) metti(cosaOrdinare(), { icona: 'pill', titolo: 'Ordinare le medicine', meta: plur(o, 'medicina', 'medicine'), href: '#/ordina' });
+  return out.sort((a, c) => a.ord.localeCompare(c.ord));
+}
+// Chi fa una cosa: chi l'ha presa, chi è scritto, chi ha scelto proprio quella voce; altrimenti chi si occupa di tutto.
+function chiLaFa(c) {
+  if (c.presa || c.chi) return c.presa || c.chi;
+  return UTENTI.find(n => !faTutto(n) && c.aree.some(k => areeDi(n).includes(k))) || '';
+}
+function gruppiAltri() {
+  const io = utente(), mio = filtroMio(), tutta = !parziale();
+  const g = UTENTI.filter(n => n !== io && !faTutto(n) && areeDi(n).length).map(n => ({ nomi: [n], tutto: false, cose: [] }));
+  const chiTutto = UTENTI.filter(n => n !== io && faTutto(n));
+  if (chiTutto.length) g.push({ nomi: chiTutto, tutto: true, cose: [] });
+  for (const c of coseAperte()) {
+    const chi = chiLaFa(c);
+    if (chi === io || (tutta ? !chi : mio(c))) continue;
+    const x = g.find(y => !y.tutto && y.nomi[0] === chi) || g.find(y => y.tutto);
+    if (x) x.cose.push(c);
+  }
+  return g;
+}
+// Cosa ha già fatto oggi una persona: dal diario, in poche parole.
+function fattoOggiDa(nomi) {
+  const t = oggi(), l = [];
+  for (const e of S.eventi) {
+    if (e.data !== t || !nomi.includes(e.chi) || ['correzione', 'nota', 'consegna'].includes(e.tipo) || (e.tipo === 'trasporto' && !e.fatto) || (e.tipo === 'guasto' && e.stato !== 'risolto')) continue;
+    l.push({ ora: e.ora || '', chi: e.chi, t: testoEvento(e).titolo });
+  }
+  const slot = new Map();
+  for (const x of S.somministrazioni) if (x.data === t && nomi.includes(x.chi) && !x.bisogno) slot.set(x.ora + x.chi, { ora: x.ora, chi: x.chi, t: 'Medicine delle ' + fmtOra(x.ora) });
+  return l.concat([...slot.values()]).sort((a, b) => b.ora.localeCompare(a.ora));
+}
+const rigaAltri = c => cosaOggi({ ora: c.ora, data: c.ora ? null : c.data, icona: c.icona, titolo: c.titolo, meta: c.meta, cls: c.cls || '', nota: c.presa ? 'Se ne occupa ' + c.presa : c.chi ? 'Assegnata a ' + c.chi : '', href: c.href,
+  az: '<button class="cosa-az p oc-io" data-action="faccio-io" data-k="' + esc(c.k) + '" aria-label="' + esc('Faccio io: ' + c.titolo) + '">' + ic('user', 20, 2.2) + '<span>Faccio io</span></button>' });
+function vAltri() {
+  const g = gruppiAltri();
+  let h = testata('Cosa fanno gli altri', { indietro: true, sub: 'Vuoi dare una mano? Tocca «Faccio io».' }) + '<main class="pad">';
+  for (const x of g) {
+    h += '<div class="oc-chi">' + avatar(x.nomi[0]) + '<div><b>' + esc(elencoNomi(x.nomi)) + '</b><small>' + esc(x.tutto ? (x.nomi.length > 1 ? 'Si occupano di tutto' : 'Si occupa di tutto') + (parziale() ? '' : ', come te') : 'Si occupa di: ' + descCompiti(x.nomi[0]).toLowerCase()) + '</small></div></div>';
+    h += x.cose.slice(0, 12).map(rigaAltri).join('') + (x.cose.length > 12 ? '<p class="hint" style="margin:4px 6px">E altre ' + (x.cose.length - 12) + ' nei prossimi giorni.</p>' : '');
+    if (!x.cose.length && !(x.tutto && !parziale())) h += '<p class="oc-niente">Niente da fare adesso.</p>';
+    const f = fattoOggiDa(x.nomi);
+    h += f.slice(0, 3).map(e => '<div class="oc-fatto">' + ic('check', 20, 2.8) + '<span>' + esc((x.nomi.length > 1 ? e.chi + ': ' : '') + e.t + (e.ora ? ', alle ' + fmtOra(e.ora) : '')) + '</span></div>').join('');
+    if (f.length > 3) h += '<a class="oc-altre" href="#/fatto">E ' + (f.length === 4 ? 'un\'altra cosa fatta' : 'altre ' + (f.length - 3) + ' cose fatte') + ' oggi ›</a>';
+  }
+  if (!g.length) h += '<p class="vuoto-lista">Per ora ci sei solo tu.</p>';
+  if (parziale()) h += '<div style="margin-top:20px">' + pulsanteAggiungiMie() + '</div>';
+  return h + '</main>' + barra('oggi');
+}
+
+// «Faccio io»: solo questa volta (la cosa resta della sua voce, ma tutti vedono chi la fa) oppure sempre.
+async function segnaPresa(k, chi) {
+  const [tipo, id] = k.split('|');
+  const oraP = adesso();
+  if (tipo === 'voce') { const v = voce(id); if (!v) return false; v.incarico = chi ? { chi, quando: oraP } : null; if (!chi && v.responsabile === utente()) v.responsabile = 'Entrambi'; await salva('voci', v); return true; }
+  if (tipo === 'guasto') { const e = evento(id); if (!e) return false; e.incarico = chi ? { chi, quando: oraP } : null; await salva('eventi', e); return true; }
+  if (tipo === 'uscita') { const e = evento(id); if (!e) return false; e.accompagna = chi || 'Da decidere'; await salva('eventi', e); return true; }
+  if (tipo === 'visita') { const v = visita(id); if (!v) return false; v.accompagna = chi || 'Da decidere'; await salva('visite', v); return true; }
+  const r = trova('comuni', idPresa(k));
+  await salva('comuni', Object.assign({}, r || { id: idPresa(k), tipo: 'presa', cosa: k, creato: oraP }, { chi: chi || null, quando: oraP }));
+  return true;
+}
+function recordDi(k) {
+  const [tipo, id] = k.split('|');
+  const store = { voce: 'voci', guasto: 'eventi', uscita: 'eventi', visita: 'visite' }[tipo] || 'comuni', o = trova(store, store === 'comuni' ? idPresa(k) : id);
+  return [store, o ? JSON.parse(JSON.stringify(o)) : null];
+}
+azioni['faccio-io'] = async el => {
+  const k = el.dataset.k, io = utente();
+  let c = coseAperte().find(x => x.k === k);
+  if (!c) { render(); avvisa('Nel frattempo è stata fatta'); return; }
+  const ora = c.presa || c.chi || (chiLaFa(c) ? chiLaFa(c) : ''), nuove = parziale() ? c.aree.filter(a => !areeDi(io).includes(a)) : [];
+  const r = await chiedi({ titolo: 'Lo fai tu?', icona: 'user', testo: '<p>' + esc(c.titolo) + '.' + (ora && ora !== io ? ' Adesso se ne occupa ' + esc(ora) + ': vedrà che lo fai tu.' : ' Gli altri vedranno che lo fai tu.') + '</p>',
+    scelte: [{ valore: 'una', testo: nuove.length ? 'Solo questa volta' : 'Sì, faccio io', tipo: 'primary' }].concat(nuove.length ? [{ valore: 'sempre', testo: 'Sempre: aggiungi «' + areaBreve(nuove[0]) + '» alle mie cose' }] : []) });
+  if (!r) return;
+  // prima si chiede agli altri telefoni: nel frattempo può averla fatta o presa qualcun altro
+  await aggiornaPrima(0);
+  c = coseAperte().find(x => x.k === k);
+  if (!c) { render(); avvisa('Nel frattempo è stata fatta'); return; }
+  if (c.presa && c.presa !== io && c.presa !== ora && !(await conferma('Se ne occupa già ' + c.presa, 'L\'ha appena detto. Vuoi farla tu al suo posto?', 'Sì, faccio io'))) { render(); return; }
+  if (r === 'sempre') {
+    const prima = areeDi(io).slice();
+    await salvaCompiti(io, false, prima.concat(nuove[0]));
+    render();
+    avvisa('«' + areaBreve(nuove[0]) + '» adesso è anche tua', async () => { await salvaCompiti(io, false, prima); render(); });
+    return;
+  }
+  const [store, prima] = recordDi(k);
+  await segnaPresa(k, io);
+  dopoModifica(); render();
+  avvisa('Ora la fai tu: la trovi in Oggi', async () => { if (prima) await salva(store, prima); else await segnaPresa(k, null); dopoModifica(); render(); });
+};
+
+// «Cosa vuoi fare tu?»: come la scelta iniziale, con le caselle.
+let FARE = null;
+function statoFare() {
+  if (!FARE || FARE.chi !== utente()) FARE = { chi: utente(), una: new Map(), sempre: new Set(), prima: areeDi(utente()).slice() };
+  return FARE;
+}
+function vFaccioIo() {
+  const io = utente(), s = statoFare();
+  let h = testata('Cosa vuoi fare tu?', { indietro: true, sub: 'Tocca quelle che vuoi. Gli altri lo vedono subito.' }) + '<main class="pad compiti">';
+  if (!parziale()) return h + '<p class="vuoto-lista">Ti occupi già di tutto.</p><a class="btn" href="#/altri">Cosa fanno gli altri</a><a class="btn btn-sm" style="margin-top:8px" href="#/compiti">Cambia di cosa ti occupi</a></main>' + barra('oggi');
+  const presaMia = c => (c.presa || c.chi) === io && !c.aree.some(k => s.prima.includes(k));
+  const mio = filtroMio(), tutteU = coseAperte().filter(c => presaMia(c) || !mio(c)), una = tutteU.filter((c, i) => i < 8 || s.tutte || presaMia(c) || s.una.has(c.k)), resto = tutteU.length - una.length;
+  const altre = AREE.filter(([k]) => !s.prima.includes(k));
+  if (una.length) h += sezione('Solo questa volta') + '<div class="group">' + una.map(c => rigaCasella('fare-una', c.k, s.una.has(c.k) ? s.una.get(c.k) : presaMia(c), c.icona, c.titolo, [c.meta, presaMia(c) ? 'la fai tu' : chiLaFa(c) || elencoNomi(UTENTI.filter(n => n !== io && faTutto(n)))].filter(Boolean).join(' · '))).join('') + (resto ? '<button type="button" class="oc-riga oc-piu" data-action="fare-tutte">' + ic('plus', 22, 2.4) + '<span class="row-main"><span class="row-title">' + (resto === 1 ? 'Mostra un\'altra cosa' : 'Mostra altre ' + resto + ' cose') + '</span></span></button>' : '') + '</div>';
+  if (altre.length) h += sezione('Sempre') + '<div class="group">' + altre.map(([k, i, t]) => rigaCasella('fare-sempre', k, s.sempre.has(k), i, t, elencoNomi(chiFa(k, io)) || 'Per ora nessuno')).join('') + '</div>';
+  h += sezione('Non è in elenco?') + '<div class="group"><a class="gi" href="#/nuova-voce?libera=1&mia=1">' + ic('edit', 24) + '<span class="row-main"><span class="row-title">Scrivi un\'altra cosa</span><span class="row-meta">Per esempio: comprare le lampadine</span></span>' + ic('chev', 20) + '</a></div>';
+  const piu = [...s.una.values()].filter(Boolean).length + s.sempre.size, meno = [...s.una.values()].filter(x => !x).length;
+  h += '<p class="err" id="err-fare" role="alert"></p><button class="btn btn-primary btn-grande' + (piu || meno ? ' oc-fondo' : '') + '" data-action="fare-salva">' + (meno ? 'Salva' : piu ? 'Aggiungi ' + plur(piu, 'cosa', 'cose') + ' alle mie' : 'Aggiungi alle mie') + '</button>';
+  return h + '</main>' + barra('oggi');
+}
+azioni['fare-tutte'] = () => { statoFare().tutte = true; render(); };
+azioni['fare-una'] = el => { const s = statoFare(), k = el.dataset.k, si = el.getAttribute('aria-checked') === 'true'; if (s.una.has(k)) s.una.delete(k); else s.una.set(k, !si); ridisegnaQui('fare-una', k); };
+azioni['fare-sempre'] = el => { const s = statoFare().sempre, k = el.dataset.k; if (s.has(k)) s.delete(k); else s.add(k); ridisegnaQui('fare-sempre', k); };
+azioni['fare-salva'] = async el => {
+  const s = statoFare(), io = utente();
+  if (!s.una.size && !s.sempre.size) { errore('err-fare', 'Tocca almeno una cosa.'); return; }
+  el.disabled = true;
+  await aggiornaPrima(0);
+  let n = 0, perse = 0;
+  for (const [k, si] of s.una) { const c = coseAperte().find(x => x.k === k); if (!c) { perse++; continue; } if (await segnaPresa(k, si ? io : null)) n++; }
+  if (s.sempre.size) { await salvaCompiti(io, false, areeDi(io).concat([...s.sempre])); n += s.sempre.size; }
+  FARE = null;
+  dopoModifica();
+  avvisa((n === 1 ? 'Fatto: una cosa cambiata' : 'Fatto: ' + n + ' cose cambiate') + (perse ? '. ' + (perse === 1 ? 'Una l\'aveva già fatta un collega' : perse + ' le avevano già fatte i colleghi') : ''));
+  vai('#/oggi', true);
+};
+
+// Scadenze: le mie, o anche quelle degli altri.
+function interruttoreAltri(vista, tutti, quante) {
+  if (!tutti && !quante) return '';
+  return '<a class="oc-inter" href="#/scadenze?vista=' + vista + (tutti ? '' : '&tutti=1') + '">' + ic(tutti ? 'user' : 'users', 22) + '<span>' + (tutti ? 'Vedi solo le tue' : 'Vedi anche quelle degli altri (' + quante + ')') + '</span>' + ic('chev', 20) + '</a>';
+}
+// Casa: i miei riquadri, poi cosa fanno gli altri.
+function vCasaMia() {
+  const mio = filtroMio(), lista = serviziOrdinati(), href = sv => sv.tipo === 'pagamenti' ? '#/scadenze' : '#/servizio/' + sv.id;
+  const areaSv = sv => AREA_SERVIZIO[sv.tipo], miei = lista.filter(sv => mio({ aree: areaSv(sv) ? [areaSv(sv)] : [] })), altri = lista.filter(sv => !miei.includes(sv));
+  let h = testata('Casa', { aggiungi: '#/aggiungi?da=casa', destra: effiePill('casa'), sub: 'Le tue cose' }) + '<main class="pad">';
+  h += miei.length ? '<div class="tiles">' + miei.map(sv => { const info = riassuntoServizio(sv); return '<a class="riq ' + (info.urgente ? 'rust' : '') + '" href="' + href(sv) + '"><span class="dicon">' + ic(sv.icona || 'grid', 28) + '</span><b>' + esc(sv.nome) + '</b><small>' + esc(info.testo) + '</small></a>'; }).join('') + '</div>'
+    : '<p class="vuoto-lista">Qui non hai riquadri tuoi: le tue cose sono in Oggi.</p>';
+  h += pulsanteAggiungiMie();
+  if (altri.length) h += sezione('Cosa fanno gli altri') + '<div class="group">' + altri.map(sv => { const chi = chiFa(areaSv(sv), utente()); return '<a class="gi" href="' + href(sv) + (sv.tipo === 'pagamenti' ? '?vista=pagare&tutti=1' : '') + '">' + ic(sv.icona || 'grid', 24) + '<span class="row-main"><span class="row-title">' + esc(sv.nome) + '</span><span class="row-meta">' + esc([elencoNomi(chi), riassuntoServizio(sv).testo].filter(Boolean).join(' · ')) + '</span></span>' + ic('chev', 20) + '</a>'; }).join('') + '</div>';
+  h += '<div class="group" style="margin-top:10px">' +
+    '<a class="gi" href="#/archivio?vista=casa">' + ic('folder', 24) + '<span class="row-main"><span class="row-title">Documenti della casa</span><span class="row-meta">Contratti, polizze, ricevute</span></span>' + ic('chev', 20) + '</a>' +
+    '<a class="gi" href="#/fatto?f=servizi">' + ic('book', 24) + '<span class="row-main"><span class="row-title">Diario della casa</span><span class="row-meta">Spesa, lavanderia, pulizie, guasti</span></span>' + ic('chev', 20) + '</a></div>';
+  return h + '</main>' + barra('casa');
+}
+
+/* ------------------------------------------------ togliere un account (1.9) */
+
+// Un account tolto sparisce da «Chi sei?» e dalle scelte, su tutti i telefoni. Quello che ha segnato resta nel diario;
+// le cose assegnate a lui tornano di tutti. Il record non si cancella: con «Aggiungi account» si rimette.
+function assegnateA(nome) {
+  const t = oggi(), l = [];
+  for (const v of S.voci) if (v.attiva !== false && (v.responsabile === nome || (v.incarico && v.incarico.chi === nome))) l.push(['voci', v]);
+  for (const v of S.visite) if (v.accompagna === nome && v.data >= t && v.stato !== 'fatta' && v.stato !== 'annullata') l.push(['visite', v]);
+  for (const e of S.eventi) if ((e.tipo === 'trasporto' && !e.fatto && e.accompagna === nome) || (e.tipo === 'guasto' && e.stato !== 'risolto' && e.incarico && e.incarico.chi === nome)) l.push(['eventi', e]);
+  return l;
+}
+async function togliAccount(nome) {
+  if (!UTENTI.includes(nome)) return;
+  if (UTENTI.length < 2) { avvisa('Almeno un account deve restare'); return; }
+  const dentro = accessoFatto() && !bloccato, io = accesso().chi === nome;
+  const n = assegnateA(nome).length;
+  const si = await chiedi({ titolo: io && dentro ? 'Togli il tuo account?' : 'Togliere ' + nome + '?', icona: 'user', tono: 'rust',
+    testo: '<p><b>' + esc(nome) + '</b> non comparirà più in «Chi sei?» e nelle scelte' + (collegato() ? ', su tutti i telefoni' : '') + '. Quello che ha segnato resta nel diario con il suo nome.' + (n ? ' ' + esc(plur(n, 'cosa assegnata', 'cose assegnate')) + ' a ' + esc(nome) + (n === 1 ? ' torna' : ' tornano') + ' di tutti.' : '') + '</p>' +
+      '<p class="hint">Si può rimettere con «Aggiungi account».' + (collegato() ? ' Se una persona non deve più vedere niente, cambia anche il codice della comunità: Altro → Collegamenti.' : '') + '</p>',
+    scelte: [{ valore: true, testo: 'Sì, togli ' + nome, tipo: 'danger' }], annulla: 'No, lascia' });
+  if (!si) return;
+  if (!dentro && !(await permesso('Per togliere ' + nome + ' ci vuole il permesso di chi usa già questo telefono' + (collegato() ? ', oppure il codice della comunità' : '') + '.', nome))) return;
+  const copie = assegnateA(nome).map(([st, o]) => [st, JSON.parse(JSON.stringify(o))]);
+  const rec = S.persone.filter(p => p.tipo === 'persona' && p.nome === nome), primaA = accesso();
+  if (!rec.length) await salva('persone', { id: 'persona' + codiceNome(nome), tipo: 'persona', nome, tolta: true, creato: adesso() });
+  for (const p of rec) await salva('persone', Object.assign({}, p, { tolta: true }));
+  for (const [st, c] of copie) {
+    const o = trova(st, c.id);
+    if (o.responsabile === nome) o.responsabile = 'Entrambi';
+    if (o.incarico && o.incarico.chi === nome) o.incarico = null;
+    if (o.accompagna === nome) o.accompagna = 'Da decidere';
+    await salva(st, o);
+  }
+  await dimenticaAccesso(nome);
+  if (io) Object.assign(ACC, { chi: '', errore: '' });
+  if (!accessoFatto()) ACC.passo = 'chi';
+  dopoModifica(); render();
+  avvisa(nome + ' non è più tra gli account', async () => {
+    for (const p of S.persone.filter(x => x.tipo === 'persona' && x.nome === nome)) await salva('persone', Object.assign({}, p, { tolta: false }));
+    for (const [st, c] of copie) await salva(st, c);
+    // l'accesso di chi è stato tolto torna com'era, ma nessuno rientra da solo
+    const a = Object.assign({}, accesso());
+    for (const c of ['chiavi', 'pin']) if ((primaA[c] || {})[nome]) a[c] = Object.assign({}, a[c], { [nome]: primaA[c][nome] });
+    await setKV('accesso', a);
+    dopoModifica(); render();
+  });
+}
+// Su questo telefono: via la protezione di chi non c'è più (e fuori, se era dentro).
+async function dimenticaAccesso(nome) {
+  const a = Object.assign({}, accesso());
+  a.chiavi = Object.assign({}, a.chiavi); a.pin = Object.assign({}, a.pin);
+  delete a.chiavi[nome]; delete a.pin[nome];
+  if (a.chi === nome) { a.chi = null; bloccato = false; }
+  // se qui non resta nessun altro protetto, per entrare con un altro nome ci vuole il codice della comunità
+  if (collegato() && !Object.keys(a.chiavi).length && !Object.keys(a.pin).length) a.serveCodice = true;
+  await setKV('accesso', a);
+}
+azioni['acc-togli'] = el => togliAccount(el.dataset.nome);
+
 /* ================================================ accesso: chi sei, e Face ID */
 
 const ACC = { passo: '', chi: '', errore: '', inCorso: false };
@@ -6678,6 +7123,7 @@ async function salvaProtezione(nome, tipo, valore) {
   const a = Object.assign({}, accesso());
   a.chiavi = Object.assign({}, a.chiavi); a.pin = Object.assign({}, a.pin);
   delete a.chiavi[nome]; delete a.pin[nome];
+  if (tipo) delete a.serveCodice;
   if (tipo === 'faceid') a.chiavi[nome] = valore;
   if (tipo === 'pin') a.pin[nome] = valore;
   await setKV('accesso', a);
@@ -6718,11 +7164,17 @@ function vAccedi() {
       campo('pin2', 'Ripeti il PIN', '<input type="password" id="f-pin2" name="pin2" inputmode="numeric" autocomplete="off" maxlength="8">') + err +
       '<div class="actions"><button class="btn btn-primary btn-grande" type="submit">Salva il PIN</button></div></form>' + (collegato() ? '<button class="link-btn" data-action="acc-cambia">Indietro</button>' : '<button class="link-btn" data-action="acc-senza">Più tardi</button>') + '</main>';
   }
+  if (p === 'togli') {
+    return '<main class="accesso">' + testaAccesso('Togli un account', 'Quello che ha segnato resta nel diario.') + '<div class="persone">' +
+      UTENTI.map(n => '<button class="persona togli" data-action="acc-togli" data-nome="' + esc(n) + '" aria-label="' + esc('Togli ' + n) + '">' + avatar(n) + '<b>' + esc(n) + '</b><span class="persona-via">' + ic('trash', 22, 2.2) + ' Togli</span></button>').join('') + '</div>' +
+      '<button class="btn" data-action="acc-passo" data-p="chi">Indietro</button></main>';
+  }
   // chi sei?
   const persone = UTENTI.map(n => '<button class="persona" data-action="acc-chi" data-nome="' + esc(n) + '">' + avatar(n) + '<b>' + esc(n) + '</b>' + (protezioneDi(n) ? ic('lock', 20) : '') + '</button>').join('');
-  const vuoto = !STORES_CONDIVISI.some(st => (S[st] || []).some(x => x.agg !== ANTICO && st !== 'servizi'));
-  return '<main class="accesso">' + testaAccesso('Kenosis', 'Chi sei?') + avvisoAzzerato() + '<div class="persone">' + persone + '</div>' +
+  const vuoto = !STORES_CONDIVISI.some(st => (S[st] || []).some(x => x.agg !== ANTICO && st !== 'servizi' && st !== 'persone'));
+  return '<main class="accesso">' + testaAccesso('Kenosis', 'Chi sei?') + avvisoAzzerato() + err + '<div class="persone">' + persone + '</div>' +
     '<button class="btn" data-action="acc-passo" data-p="nuovo">' + ic('plus', 22) + ' Aggiungi account</button>' +
+    (UTENTI.length > 1 ? '<button class="link-btn" data-action="acc-passo" data-p="togli">Togli un account</button>' : '') +
     (SI_PROVA && vuoto && !collegato() ? '<button class="link-btn" data-action="acc-esempio">Solo per provare: entra con dati di esempio</button>' : '') + '</main>';
 }
 function vSblocca(nome, scelta) {
@@ -6736,7 +7188,7 @@ function vSblocca(nome, scelta) {
   } else {
     h += err + '<div class="actions"><button class="btn btn-primary btn-grande" data-action="acc-sblocca" data-nome="' + esc(nome) + '">' + ic('lock', 22) + ' Entra con ' + esc(nomeSblocco()) + '</button></div>';
   }
-  h += '<button class="link-btn" data-action="acc-cambia">' + (scelta ? 'Indietro' : 'Non sei ' + esc(nome) + '? Cambia persona') + '</button>';
+  h += '<button class="link-btn" data-action="acc-cambia">' + (scelta ? 'Indietro' : 'Non sei ' + esc(nome) + '? Cambia account') + '</button>';
   h += '<details class="aiuto"><summary>Non riesco a entrare</summary><p class="hint">Se ' + esc(nomeSblocco()) + ' non funziona più (telefono cambiato, impostazioni cancellate), si può rifare: ' +
     'i dati non si perdono. Serve però il codice della comunità, che si chiede a Vincenzo.</p><button class="btn btn-sm" data-action="acc-rifai" data-nome="' + esc(nome) + '">Rifai l\'accesso su questo telefono</button></details>';
   return h + '</main>';
@@ -6748,14 +7200,18 @@ azioni['acc-passo'] = el => { ACC.passo = el.dataset.p; ACC.errore = ''; render(
 async function permessoNuovaPersona(nome) {
   if (!collegato()) return true;
   const protetti = UTENTI.filter(n => n !== nome && protezioneDi(n));
-  if (!protetti.length) return true;
-  const chi = protetti[0];
-  const r = await chiedi({ titolo: 'Serve un permesso', icona: 'lock',
-    testo: '<p>Su questo telefono entra già ' + esc(elencoNomi(protetti)) + '. Per aggiungere ' + esc(nome) + ' scrivi il codice della comunità, oppure fatti sbloccare da ' + esc(chi) + '.</p>',
-    campo: { etichetta: 'Codice della comunità', ph: 'es. ulivo-mare-pane-sole-47', controlla: (t, v) => v === 'sblocco' || t ? '' : 'Scrivi il codice.' },
-    scelte: [{ valore: 'codice', testo: 'Continua', tipo: 'primary' }, { valore: 'sblocco', testo: 'Sblocca come ' + chi }], annulla: 'Indietro' });
+  if (!protetti.length) return accesso().serveCodice ? permesso('Per entrare come ' + nome + ' su questo telefono scrivi il codice della comunità.', '', []) : true;
+  return permesso('Su questo telefono entra già ' + elencoNomi(protetti) + '. Per aggiungere ' + nome + ' scrivi il codice della comunità, oppure fatti sbloccare da ' + protetti[0] + '.', '', protetti);
+}
+// Il codice della comunità (se il telefono è collegato) o lo sblocco di qualcuno che qui è già protetto.
+async function permesso(testo, prima, protetti = UTENTI.filter(n => protezioneDi(n))) {
+  const chi = protetti.includes(prima) ? prima : protetti[0], codice = collegato();
+  if (!chi && !codice) return true;
+  const r = await chiedi({ titolo: 'Serve un permesso', icona: 'lock', testo: '<p>' + esc(testo) + '</p>',
+    campo: codice ? { etichetta: 'Codice della comunità', ph: 'es. ulivo-mare-pane-sole-47', controlla: (t, v) => v === 'sblocco' || t ? '' : 'Scrivi il codice.' } : null,
+    scelte: (codice ? [{ valore: 'codice', testo: 'Continua', tipo: 'primary' }] : []).concat(chi ? [{ valore: 'sblocco', testo: 'Sblocca come ' + chi, tipo: codice ? '' : 'primary' }] : []), annulla: 'Indietro' });
   if (!r) return false;
-  if (r.valore === 'sblocco') {
+  if ((r.valore || r) === 'sblocco') {
     if (protezioneDi(chi) === 'faceid') { try { await FACEID.verifica(accesso().chiavi[chi]); return true; } catch (e) { avvisa('Non ti ho riconosciuto'); return false; } }
     const p = await chiedi({ titolo: 'Il PIN di ' + chi, icona: 'lock', testo: '<p>Scrivi il PIN di ' + esc(chi) + '.</p>',
       campo: { etichetta: 'PIN', tipo: 'pin', obbligatorio: true, errore: 'Scrivi il PIN.' }, scelte: [{ valore: true, testo: 'Continua', tipo: 'primary' }] });
@@ -6832,7 +7288,9 @@ moduli['acc-nuovo'] = async form => {
   if (nome.length < 2) { errore('err-nome', 'Scrivi il nome.'); return; }
   if (UTENTI.some(n => semplifica(n) === semplifica(nome))) { errore('err-nome', 'C\'è già qualcuno con questo nome.'); return; }
   if (!(await permessoNuovaPersona(nome))) return;
-  await salva('persone', { id: 'pers' + uid(), tipo: 'persona', nome: nome.charAt(0).toUpperCase() + nome.slice(1), creato: adesso() });
+  const tolto = (S.persone || []).find(p => p.tipo === 'persona' && p.tolta && semplifica(p.nome) === semplifica(nome));   // 1.9: rimesso, è quello di prima
+  if (tolto) await salva('persone', Object.assign({}, tolto, { tolta: false }));
+  else await salva('persone', { id: 'pers' + uid(), tipo: 'persona', nome: nome.charAt(0).toUpperCase() + nome.slice(1), creato: adesso() });
   Object.assign(ACC, { chi: UTENTI.find(n => semplifica(n) === semplifica(nome)), errore: '' });
   ACC.passo = !collegato() ? 'collega' : 'proteggi';
   render();
@@ -8072,6 +8530,8 @@ async function cambiaTipoAvvisi(t) {
   avvisa((t.checked ? 'Avvisi ' + cosa + ' accesi' : 'Avvisi ' + cosa + ' spenti') + ' su questo telefono');
   try { await aggiornaDispositivo(true); } catch (e) { /* si riprova al prossimo collegamento: l'impronta è cambiata */ }
 }
+// 1.9: la posta (fatture, PEC, mail dei medici) suona solo a chi si occupa di pagamenti, visite, medicine o documenti
+const vuolePosta = () => filtroMio()({ aree: ['pag', 'vis', 'med', 'doc'] });
 async function aggiornaDispositivo(forza) {
   const c = conn();
   if (!c) return;
@@ -8091,7 +8551,8 @@ async function aggiornaDispositivo(forza) {
   }
   const mm = momenti();
   await setKV('momenti', mm);
-  const dati = { id: c.dispositivo, sub: sub ? sub.toJSON() : null, ora: c.ora || '08:30', momenti: mm.map(m => m.t + '|' + m.x + (m.k ? '|' + m.k : '')), novita: !!c.novita, chat: c.avvisiChat !== false, posta: c.avvisiPosta !== false };
+  await setKV('postaNo', !vuolePosta());
+  const dati = { id: c.dispositivo, sub: sub ? sub.toJSON() : null, ora: c.ora || '08:30', momenti: mm.map(m => m.t + '|' + m.x + (m.k ? '|' + m.k : '')), novita: !!c.novita, chat: c.avvisiChat !== false, posta: c.avvisiPosta !== false && vuolePosta() };
   const impronta = JSON.stringify(dati);
   SY.push = !!sub;
   if (!forza && impronta === S.kv.syncDisp && Date.now() - (S.kv.syncDispQuando || 0) < 6 * 3600 * 1000) return;
@@ -8332,7 +8793,10 @@ async function collegaDispositivo(url, codice, crea, grezzo) {
     }
     if (!ok) return { errore: 'Codice sbagliato: controlla le parole e il numero. Deve essere lo stesso degli altri telefoni.' };
   }
-  const ciSonoDati = STORES_CONDIVISI.some(s => S[s].some(x => x.agg !== ANTICO));
+  // 1.9: chi usa il telefono e di cosa si occupa non sono «dati da decidere»: vengono con la persona, senza domande
+  // (prima un account appena creato su un telefono nuovo si perdeva scegliendo «Tieni solo quelli degli altri»).
+  const gente = S.persone.filter(x => x.agg !== ANTICO && !x.esempio && (x.nome === ACC.chi || x.nome === utente() || crea));
+  const ciSonoDati = STORES_CONDIVISI.some(s => s !== 'persone' && S[s].some(x => x.agg !== ANTICO));
   let invia = true;
   if (ciSonoDati) {
     // Risposte scritte per esteso: con OK/Annulla era facile mandare a tutti i dati di prova.
@@ -8358,10 +8822,11 @@ async function collegaDispositivo(url, codice, crea, grezzo) {
     await DB.del('kv', 'seminato');
     await DB.del('kv', 'bozze');
     await carica();
+    for (const x of gente) await salva('persone', x);
   } else if (ciSonoDati) {
     for (const d of S.documenti) { delete d.fileSu; delete d.fileGrande; await DB.put('documenti', d); }
     await accodaTutto();
-  }
+  } else for (const x of gente) await mettiInCoda('persone', x.id, false);
   await contaCoda();
   COLLEGA.stato = null;
   COLLEGA.codice = null;
@@ -8749,6 +9214,12 @@ azioni['arrivo-mancante-visto'] = async el => {
 };
 
 // Le cose da mostrare in Oggi.
+function arriviMiei(soloMie) {
+  const l = coseArrivi();
+  if (!soloMie) return l;
+  const f = filtroMio();
+  return l.filter(c => { const m = String(c.href || '').match(/^#\/arrivo\/(.+)$/), v = m && voce(m[1]); return f(v ? cosaVoce(v) : { aree: ['pag'] }); });
+}
 function coseArrivi() {
   const cose = [];
   for (const p of proposte()) {
@@ -9248,6 +9719,9 @@ const VISTE = {
   ospiti: (p, q) => vOspiti(q),
   ospite: (p, q) => vOspite(p[1], p[2], q),
   consegne: () => vConsegne(),
+  compiti: () => vCompiti(false),
+  altri: () => vAltri(),
+  'faccio-io': () => vFaccioIo(),
   'nuovo-ospite': (p, q) => vFormOspite(q),
   farmaco: p => vFarmaco(p[1]),
   'nuovo-farmaco': (p, q) => vFormFarmaco(q),
@@ -9473,11 +9947,19 @@ function render() {
   urlAperti.forEach(u => URL.revokeObjectURL(u));
   urlAperti = [];
   document.body.classList.toggle('grande', !!S.kv.grande);
-  document.body.classList.toggle('in-chat', (rotta().parti[0] || '') === 'messaggi');
+  document.body.classList.toggle('in-chat', (rotta().parti[0] || '') === 'messaggi' && haScelto(utente()));
   const app = document.getElementById('app');
   let html;
   const { parti, q } = rotta();
   aggiornaPilaTitoli(parti[0] || 'oggi');
+  // 1.9: un collega ha tolto questo account da un altro telefono: si torna a «Chi sei?»
+  if (accesso().chi && personaTolta(accesso().chi)) {
+    const via = accesso().chi;
+    dimenticaAccesso(via).catch(() => {});
+    Object.assign(ACC, { passo: 'chi', chi: '', errore: 'L\'account di ' + via + ' è stato tolto da un collega.' });
+  }
+  let scelta = false;
+  if (parti[0] !== 'faccio-io' && parti[0] !== 'nuova-voce') FARE = null;
   if (!accessoFatto()) html = vAccedi();
   else if (bloccato) html = vSblocca();
   else if (collegato() && !protezioneDi(accesso().chi)) {
@@ -9485,7 +9967,10 @@ function render() {
     if (ACC.passo !== 'proteggi' || ACC.chi !== accesso().chi) Object.assign(ACC, { chi: accesso().chi, passo: 'proteggi', errore: '' });
     html = vAccedi();
   }
+  // 1.9: la prima volta, subito dopo il nome, ognuno sceglie di cosa si occupa
+  else if (!haScelto(utente())) { scelta = true; html = vCompiti(true); }
   else {
+    if (parti[0] !== 'compiti') SCELTA = null;
     const f = VISTE[parti[0]] || VISTE.oggi;
     try { html = f(parti, q); } catch (e) { console.error(e); html = nonTrovato(); }
   }
@@ -9498,7 +9983,7 @@ function render() {
   const nb = app.querySelector('nav.bottom');
   if (nb) document.documentElement.style.setProperty('--barra-tot', nb.offsetHeight + 'px');
   misuraScrivi();
-  if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato) dopoChat(nuovaPagina);
+  if (!uguale && (parti[0] || '') === 'messaggi' && accessoFatto() && !bloccato && !scelta) dopoChat(nuovaPagina);
   if (pilaTit.length) pilaTit[pilaTit.length - 1].t = { oggi: 'Oggi', messaggi: 'Messaggi', collegamenti: 'Collegamenti', drive: 'Drive', scadenze: 'Scadenze', fatto: 'Diario', diario: 'Diario', casa: 'Casa', servizi: 'Casa', ospiti: 'Ospiti', aggiungi: 'Aggiungi', 'avviso-pagamento': 'Pagamento', 'nuova-voce': 'Indietro', impostazioni: 'Altro' }[parti[0] || 'oggi'] || titoloPagina;
   if (PAGINE.length && parti[0] !== 'nuovo-doc') PAGINE = [];
   if (fileInSospeso) {
@@ -9803,6 +10288,7 @@ async function caricaEsempio() {
   const ora = oraAdesso();
   const ieri = piuGiorni(t, -1);
   const nuovo = (store, o) => salva(store, Object.assign({ id: uid(), creato: adesso(), esempio: true }, o));
+  for (const n of UTENTI_BASE) if (!recCompiti(n)) { await salvaCompiti(n, true, []); await salva('persone', Object.assign({}, recCompiti(n), { esempio: true })); }
   // le medicine di esempio sono "nell'app" da tre giorni: c'è un po' di storico da vedere
   const inizio = new Date(); inizio.setDate(inizio.getDate() - 3); inizio.setHours(7, 0, 0, 0);
   const inizioIso = inizio.toISOString();
