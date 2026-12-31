@@ -5,6 +5,7 @@
 # Vuole il servizio locale appena avviato.
 import json, os, time, urllib.request, urllib.parse
 from playwright.sync_api import sync_playwright
+from scelta import di_tutto
 CHROME = os.environ.get('CHROME') or None
 B = 'http://localhost:8770/nuova/'; SRV = 'http://127.0.0.1:8787'
 def sql(q): return json.loads(urllib.request.urlopen('http://127.0.0.1:8788/' + urllib.parse.quote(q)).read())
@@ -45,13 +46,13 @@ with sync_playwright() as p:
     A, cA, logA, ea = telefono(b, 'A')
     A.click('button.persona:has-text("Rita")'); A.wait_for_timeout(300)
     A.click('button:has-text("lo faccio dopo")'); A.wait_for_timeout(600)
-    A.click('button[data-action=acc-crea]'); A.wait_for_timeout(900)
+    A.click('button[data-action=acc-crea]'); A.wait_for_timeout(900); di_tutto(A)
     codice = 'campanello-prova-mare-sole-3'
     A.evaluate("([u, c]) => collegaDispositivo(u, c, true, c)", [SRV, codice]); A.evaluate("sincronizza()"); A.wait_for_timeout(1500)
     Bp, cB, logB, eb = telefono(b, 'B')
     Bp.click('button.persona:has-text("Michele")'); Bp.wait_for_timeout(300)
     Bp.fill('#f-codice', codice); Bp.click('form[data-form=acc-collega] [type=submit]'); Bp.wait_for_timeout(4000)
-    Bp.click('button[data-action=acc-crea]'); Bp.wait_for_timeout(1500)
+    Bp.click('button[data-action=acc-crea]'); Bp.wait_for_timeout(1500); di_tutto(Bp)
     tante_note(Bp, 400, 'Nota di prova ')
     print('record sul servizio:', sql('SELECT COUNT(*) n FROM record')[0]['n'])
 

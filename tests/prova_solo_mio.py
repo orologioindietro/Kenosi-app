@@ -8,6 +8,7 @@ CHROME = os.environ.get('CHROME') or None
 SCHERMATE = os.environ.get('SCHERMATE', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'schermate')) + '/'
 os.makedirs(SCHERMATE, exist_ok=True)
 from playwright.sync_api import sync_playwright
+from scelta import di_tutto
 B = 'http://localhost:8770/nuova/'
 SRV = 'http://127.0.0.1:8787'
 CODICE = 'mirto-luna-grano-sasso-58'
@@ -34,7 +35,7 @@ def telefono(b, nome, w=390, h=844):
     return pg, errs
 def pin(pg):
     pg.wait_for_selector('#f-pin2', timeout=15000)
-    pg.fill('#f-pin', '1234'); pg.fill('#f-pin2', '1234'); pg.click('form[data-form=acc-pin-nuovo] [type=submit]'); pg.wait_for_timeout(1200)
+    pg.fill('#f-pin', '1234'); pg.fill('#f-pin2', '1234'); pg.click('form[data-form=acc-pin-nuovo] [type=submit]'); pg.wait_for_timeout(1200); di_tutto(pg)
 def entraConCodice(pg, nome, codice):
     pg.click('button.persona:has-text("' + nome + '")'); pg.wait_for_timeout(300)
     pg.fill('#f-codice', codice); pg.click('form[data-form=acc-collega] [type=submit]'); pg.wait_for_timeout(4000)

@@ -10,6 +10,7 @@
 import os, datetime, threading, functools, http.server
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
+from scelta import di_tutto
 
 CHROME = os.environ.get('CHROME') or None
 UA = ('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
@@ -61,8 +62,9 @@ with sync_playwright() as p:
         salta = pg.locator('button:has-text("dopo"), button:has-text("Salta"), button:has-text("Più tardi"), [data-action=acc-senza]')
         if pg.locator('nav.bottom').count() or not salta.count(): break
         salta.first.click(); pg.wait_for_timeout(700)
+        di_tutto(pg)
     if not pg.locator('nav.bottom').count():
-        pg.evaluate("async () => { await setKV('utente', 'Michele'); location.hash = '#/oggi'; render(); }"); pg.wait_for_timeout(600)
+        pg.evaluate("async () => { await setKV('utente', 'Michele'); location.hash = '#/oggi'; render(); }"); pg.wait_for_timeout(600); di_tutto(pg)
     pg.evaluate("location.hash = '#/impostazioni'"); pg.wait_for_timeout(700)
     t = pg.inner_text('#app')
     assert pg.evaluate("document.querySelector('h1').innerText.trim()") == 'Altro' and 'Altre impostazioni' in t, t[:300]
